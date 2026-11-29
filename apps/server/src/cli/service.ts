@@ -316,7 +316,9 @@ const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe
               ? `Queued a restart of the ${FORK_DISPLAY_NAME} service${onVersion}. This session runs inside the service and disconnects when it goes down.\nLogs: ${status.logPath}`
               : status.otherBaseDir !== undefined
                 ? `The ${FORK_DISPLAY_NAME} service serves ${status.otherBaseDir}, so it was not restarted. Pass \`${BootService.formatBootServiceBaseDirOption(status.otherBaseDir)}\` to restart it.`
-                : `${FORK_DISPLAY_NAME} service is not installed.`,
+                : status.installed
+                  ? `A ${FORK_DISPLAY_NAME} service definition was found, but its ${FORK_DISPLAY_NAME} home could not be determined, so it was not restarted. Check ${status.unitPath}.`
+                  : `${FORK_DISPLAY_NAME} service is not installed.`,
         );
       }),
     ),

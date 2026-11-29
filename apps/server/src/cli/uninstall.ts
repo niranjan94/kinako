@@ -40,6 +40,8 @@ export class CliUninstallError extends Schema.TaggedError<CliUninstallError>()(
 export interface UninstallPlan {
   readonly service: boolean;
   readonly otherHomeService: string | undefined;
+  /** The unit of an installed service whose T3 home could not be read. */
+  readonly unknownHomeService: string | undefined;
   readonly versionsDir: string;
   readonly launchers: ReadonlyArray<string>;
   readonly runtimeDir: string | undefined;
@@ -130,8 +132,10 @@ export const findRecordedLaunchers = Effect.fn("cli.uninstall.find_recorded_laun
 
 // cmd.exe needs verbatim quoting and literal paths, with delayed expansion disabled. The shell
 // starts in System32 and runs ping from there, whatever directory `kinako uninstall` was run in.
+// Without headless conhost, ping would open a console window from the detached shell.
 export function spawnWindowsRemoval(environment: NodeJS.ProcessEnv, dir: string) {
   const ping = windowsSystem32Path(environment, "ping.exe");
+  const conhost = windowsSystem32Path(environment, "conhost.exe");
   return NodeChildProcess.spawn(
     environment["ComSpec"] ?? environment["COMSPEC"] ?? windowsSystem32Path(environment, "cmd.exe"),
     [
@@ -139,11 +143,16 @@ export function spawnWindowsRemoval(environment: NodeJS.ProcessEnv, dir: string)
       "/v:off",
       "/s",
       "/c",
-      '""%T3_UNINSTALL_PING%" -n 3 127.0.0.1 >nul & rmdir /s /q "%T3_UNINSTALL_RUNTIME%""',
+      '"start "" /wait "%T3_UNINSTALL_CONHOST%" --headless "%T3_UNINSTALL_PING%" -n 3 127.0.0.1 >nul & rmdir /s /q "%T3_UNINSTALL_RUNTIME%""',
     ],
     {
       cwd: NodePath.win32.dirname(ping),
-      env: { ...process.env, T3_UNINSTALL_PING: ping, T3_UNINSTALL_RUNTIME: dir },
+      env: {
+        ...process.env,
+        T3_UNINSTALL_CONHOST: conhost,
+        T3_UNINSTALL_PING: ping,
+        T3_UNINSTALL_RUNTIME: dir,
+      },
       windowsVerbatimArguments: true,
       detached: true,
       stdio: "ignore",
@@ -169,6 +178,10 @@ const planUninstall = Effect.fn("cli.uninstall.plan")(function* (input: {
   const plan: UninstallPlan = {
     service: servesThisHome,
     otherHomeService: servesThisHome ? undefined : installedBaseDir,
+    unknownHomeService:
+      status.supported && status.installed && installedBaseDir === undefined
+        ? status.unitPath
+        : undefined,
     versionsDir,
     launchers: [
       ...new Set([
@@ -208,12 +221,16 @@ export const uninstallCommand = Command.make("uninstall", {
   ),
 );
 
-const logOtherHomeService = (plan: UninstallPlan) =>
-  plan.otherHomeService === undefined
-    ? Effect.void
-    : Console.log(
-        `The ${FORK_DISPLAY_NAME} service serves ${plan.otherHomeService}, so it was not removed. Pass \`${BootService.formatBootServiceBaseDirOption(plan.otherHomeService)}\` to remove it.`,
-      );
+const logLeftService = (plan: UninstallPlan) =>
+  plan.unknownHomeService !== undefined
+    ? Console.log(
+        `A ${FORK_DISPLAY_NAME} service definition was found, but its ${FORK_DISPLAY_NAME} home could not be determined, so it was not removed. Check ${plan.unknownHomeService}.`,
+      )
+    : plan.otherHomeService === undefined
+      ? Effect.void
+      : Console.log(
+          `The ${FORK_DISPLAY_NAME} service serves ${plan.otherHomeService}, so it was not removed. Pass \`${BootService.formatBootServiceBaseDirOption(plan.otherHomeService)}\` to remove it.`,
+        );
 
 const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
   readonly baseDir: string;
@@ -234,7 +251,7 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
         `  This ${FORK_CLI_NAME} runs from a Node script, so it was built from source. Remove it by deleting the checkout.`,
       );
     }
-    yield* logOtherHomeService(plan);
+    yield* logLeftService(plan);
     return;
   }
 
@@ -310,5 +327,5 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
   }
   yield* Console.log("");
   yield* Console.log(`${FORK_CLI_NAME} is uninstalled. Thanks for trying ${FORK_DISPLAY_NAME}.`);
-  yield* logOtherHomeService(plan);
+  yield* logLeftService(plan);
 });

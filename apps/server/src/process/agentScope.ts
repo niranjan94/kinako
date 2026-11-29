@@ -3,6 +3,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeOS from "node:os";
 
 import {
+  type AgentControlGroups,
   AgentScope,
   agentScopeCommand,
   type AgentScopeShape,
@@ -22,6 +23,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import * as ProviderProcesses from "./providerProcesses.ts";
 
 const AGENT_SLICE = `app-${FORK_SERVICE_NAME}-agents.slice`;
+const AGENT_SCOPE_PREFIX = `${FORK_SERVICE_NAME}-`;
 // Owns every agent slice and competes with the server's unit or scope under app.slice.
 const AGENTS_PARENT_SLICE = `app-${FORK_SERVICE_NAME}.slice`;
 // Low weights yield CPU and disk to the server under contention, where the user manager
@@ -422,6 +424,44 @@ export const make = Effect.gen(function* () {
     return killed._tag === "Some" && killed.value.code === 0;
   });
 
+  let sliceControlGroup: string | undefined;
+  const controlGroups: AgentScopeShape["controlGroups"] = Effect.gen(function* () {
+    const scope = yield* systemd;
+    if (scope === undefined) return undefined;
+    if (sliceControlGroup === undefined) {
+      const shown = yield* run(scope.systemctl, [
+        "--user",
+        "show",
+        AGENT_SLICE,
+        "--property=ControlGroup",
+      ]);
+      const controlGroup =
+        shown._tag === "Some" ? parseKeyValues(shown.value.stdout).get("ControlGroup") : undefined;
+      // Empty until the first agent starts the slice.
+      if (controlGroup === undefined || controlGroup.length === 0) return undefined;
+      sliceControlGroup = controlGroup;
+    }
+    const ownedControlGroup = path.join(sliceControlGroup, ownedSlice);
+    const entries = yield* fileSystem
+      .readDirectory(path.join("/sys/fs/cgroup", ownedControlGroup))
+      .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+    const threadByUnit = new Map(
+      [...scopeByThread].flatMap(([threadId, tracked]) =>
+        tracked.shared ? [] : [[tracked.unit, threadId] as const],
+      ),
+    );
+    return {
+      slice: sliceControlGroup,
+      scopes: entries.flatMap((unit) => {
+        if (!unit.startsWith(AGENT_SCOPE_PREFIX)) return [];
+        const agent = /^(.+)-[0-9a-f]{8}\.scope$/.exec(unit.slice(AGENT_SCOPE_PREFIX.length))?.[1];
+        return agent === undefined
+          ? []
+          : [{ path: path.join(ownedControlGroup, unit), threadId: threadByUnit.get(unit), agent }];
+      }),
+    } satisfies AgentControlGroups;
+  });
+
   const clear: AgentScopeShape["clear"] = Effect.fn("agentScope.clear")(function* (threadId) {
     if (!scopeByThread.has(threadId)) return;
     const scope = yield* systemd;
@@ -443,7 +483,7 @@ export const make = Effect.gen(function* () {
       const scope = yield* systemd;
       if (scope === undefined) return agentScopeCommand({ command: resolved, args, shell });
       yield* scope.applyMemoryLimits;
-      const unit = `${FORK_SERVICE_NAME}-${name}-${NodeCrypto.randomUUID().slice(0, 8)}.scope`;
+      const unit = `${AGENT_SCOPE_PREFIX}${name}-${NodeCrypto.randomUUID().slice(0, 8)}.scope`;
       // A continuing shared scope cannot attribute a tool's OOM to one thread.
       // Clear the launch thread's previous scope instead.
       const continuing = shared === true && scope.supportsOomPolicy;
@@ -478,6 +518,7 @@ export const make = Effect.gen(function* () {
     oomKilled,
     stop,
     kill,
+    controlGroups,
     clear,
   } satisfies AgentScopeShape;
 });

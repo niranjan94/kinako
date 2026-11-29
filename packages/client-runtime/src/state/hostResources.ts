@@ -55,8 +55,9 @@ export function hostResourceMeters(
     },
     byteMeter("memory", snapshot.availableMemoryBytes, snapshot.totalMemoryBytes, resolve),
   ];
-  if (snapshot.diskAvailableBytes !== undefined && snapshot.diskTotalBytes !== undefined) {
-    meters.push(byteMeter("disk", snapshot.diskAvailableBytes, snapshot.diskTotalBytes, resolve));
+  const diskFree = snapshot.diskFreeBytes ?? snapshot.diskAvailableBytes;
+  if (diskFree !== undefined && snapshot.diskTotalBytes != null) {
+    meters.push(byteMeter("disk", diskFree, snapshot.diskTotalBytes, resolve));
   }
   return meters;
 }
@@ -66,8 +67,7 @@ export function hostResourceMeterDetail(
   formatBytes: (bytes: number) => string,
 ) {
   if (meter.kind === "cpu") return `${meter.cpuCount} ${meter.cpuCount === 1 ? "CPU" : "CPUs"}`;
-  const detail = `${formatBytes(meter.usedBytes)} of ${formatBytes(meter.totalBytes)}`;
-  return meter.kind === "disk" ? `${detail} on the data volume` : detail;
+  return `${formatBytes(meter.usedBytes)} of ${formatBytes(meter.totalBytes)}`;
 }
 
 type HostResourceSeries = readonly (number | null)[];

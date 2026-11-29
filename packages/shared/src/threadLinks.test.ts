@@ -139,6 +139,84 @@ describe("thread links", () => {
       );
       expect(relabelThreadLinks(link, local, () => undefined)).toBe("Original");
     }
+    for (const threadId of ["mcp:launch:qa(1)", "feature(a(b))"]) {
+      const thread = ref("there", threadId);
+      const unbracketed = `[Original](t3-thread://v2/there/${threadId})`;
+      expect(threadLinkRefs(unbracketed, local)).toEqual([thread]);
+      expect(relabelThreadLinks(unbracketed, local, () => "Renamed")).toBe(
+        `[Renamed](<t3-thread://v2/there/${threadId}>)`,
+      );
+      expect(relabelThreadLinks(unbracketed, local, () => undefined)).toBe("Original");
+    }
+    expect(threadLinkRefs("[Original](t3-thread://v2/there/feature\\(test\\))", local)).toEqual([
+      ref("there", "feature(test)"),
+    ]);
+    expect(
+      relabelThreadLinks(
+        "[Original](t3-thread://v2/there/feature\\(test\\))",
+        local,
+        () => undefined,
+      ),
+    ).toBe("Original");
+    const unbalanced = "[Original](t3-thread://v2/there/feature(test)";
+    expect(threadLinkRefs(unbalanced, local)).toEqual([]);
+    expect(relabelThreadLinks(unbalanced, local, () => "Renamed")).toBe(unbalanced);
+  });
+
+  it.each(["Release", "Release [draft]"])("keeps literal thread IDs with label %j", (label) => {
+    for (const [href, id] of [
+      ["t3-thread://v2/there/a&amp;b", "a&amp;b"],
+      ["<t3-thread://v2/there/a&amp;b>", "a&amp;b"],
+      [String.raw`t3-thread://v2/there/task\(a\)`, "task(a)"],
+    ] as const) {
+      expect(threadLinkRefs(`[${label}](${href})`, local)).toEqual([ref("there", id)]);
+    }
+  });
+
+  it.each(["Release", "Release [draft]"])("keeps titled links with label %j", (label) => {
+    for (const href of ["t3-thread://v2/there/t1", `${FORK_THREAD_LINK_ORIGIN}/threads/there/t1`]) {
+      const markdown = `[${label}](${href} "Title")`;
+      expect(replaceThreadLinks(markdown, () => "linked")).toBe(markdown);
+    }
+  });
+
+  it.each(["", "!"])("rewrites a plain multiline label (%j)", (prefix) => {
+    const markdown = `${prefix}[Release\nnotes](${FORK_THREAD_LINK_ORIGIN}/threads/there/t1)`;
+    expect(replaceThreadLinks(markdown, (_link, label) => `{${label}}`)).toBe(
+      `${prefix}{Release\nnotes}`,
+    );
+  });
+
+  it.each([
+    ["Release [draft]", String.raw`${FORK_THREAD_LINK_ORIGIN}/threads/there/task\.foo`, "task.foo"],
+    ["Release [draft]", `${FORK_THREAD_LINK_ORIGIN}/threads/there/task&#46;foo`, "task.foo"],
+    ['Release <i title="][">', `${FORK_THREAD_LINK_ORIGIN}/threads/there/t1`, "t1"],
+    ["Release [draft]\nnotes", `${FORK_THREAD_LINK_ORIGIN}/threads/there/t1`, "t1"],
+    ["Release [draft]", ` ${FORK_THREAD_LINK_ORIGIN}/threads/there/t1 `, "t1"],
+    ["Release `[` notes", `${FORK_THREAD_LINK_ORIGIN}/threads/there/t1`, "t1"],
+    [String.raw`Release [[draft]] \[notes\]`, "<t3-thread://v2/there/t1>", "t1"],
+    ["Release [draft]", "t3-thread://v2/there/task(a)", "task(a)"],
+    ["Release [draft]", `<${FORK_THREAD_LINK_ORIGIN}/threads/there/t1>`, "t1"],
+  ])("rewrites the whole link with nested label %s and destination %s", (label, href, threadId) => {
+    expect(
+      replaceThreadLinks(`See [${label}](${href}).`, (link, text) => `{${link.threadId}: ${text}}`),
+    ).toBe(`See {${threadId}: ${label}}.`);
+  });
+
+  it.each(["", "!"])("keeps a thread URL inside an ordinary destination (%j)", (prefix) => {
+    const markdown = `${prefix}[Read [draft] ${FORK_THREAD_LINK_ORIGIN}/threads/there/t1](https://example.com)`;
+    expect(replaceThreadLinks(markdown, () => "linked")).toBe(markdown);
+  });
+
+  it("rewrites a thread destination on a nested-bracket image like a flat image", () => {
+    const markdown = `![Release [draft]](${FORK_THREAD_LINK_ORIGIN}/threads/there/t1)`;
+    expect(replaceThreadLinks(markdown, (_link, label) => `{${label}}`)).toBe("!{Release [draft]}");
+  });
+
+  it("rewrites a nested label when Markdown nesting exceeds GFM's stack", () => {
+    const quotes = ">".repeat(6000);
+    const markdown = `${quotes} [Release [draft]](${FORK_THREAD_LINK_ORIGIN}/threads/there/t1)`;
+    expect(replaceThreadLinks(markdown, () => "linked")).toBe(`${quotes} linked`);
   });
 
   it("turns a v2 link it cannot resolve into plain text, never the raw link", () => {
@@ -271,7 +349,7 @@ describe("thread links", () => {
     ["quote after indented code", "    ```md\n>     ```\n>     <t3-thread://v1/abc>", "> "],
     ["4 spaces after closer", "    ```md\n    a\n    ```\n    <t3-thread://v1/abc>", ""],
     ["4 spaces with U+2028", "    ```\u2028<t3-thread://v1/t1>```", ""],
-    ["hosted link", "    ```\n    https://app.t3.codes/threads/env/thr\n    ```", ""],
+    ["hosted link", `    \`\`\`\n    ${FORK_THREAD_LINK_ORIGIN}/threads/env/thr\n    \`\`\``, ""],
   ])(
     "keeps links inside fence-looking indented code blocks literal (%s)",
     (_name, block, prose) => {
@@ -320,6 +398,20 @@ describe("thread links", () => {
     for (const escaped of ["\\``<t3-thread://v2/env-1/t1>`", "\\```<t3-thread://v2/env-1/t1>``"]) {
       expect(threadLinkRefs(escaped, local)).toEqual([]);
     }
+    const indented = "    <t3-thread://v2/local/demo>\n\nSee <t3-thread://v2/local/prose>";
+    expect(threadLinkRefs(indented, local)).toEqual([ref("local", "prose")]);
+    expect(relabelThreadLinks(indented, local, () => "New")).toBe(
+      "    <t3-thread://v2/local/demo>\n\nSee [New](t3-thread://v2/local/prose)",
+    );
+    expect(relabelThreadLinks("\t<t3-thread://v2/local/demo>", local, () => "New")).toBe(
+      "\t<t3-thread://v2/local/demo>",
+    );
+    expect(relabelThreadLinks(">     <t3-thread://v2/local/demo>", local, () => "New")).toBe(
+      ">     <t3-thread://v2/local/demo>",
+    );
+    expect(relabelThreadLinks("Intro\n    <t3-thread://v2/local/prose>", local, () => "New")).toBe(
+      "Intro\n    [New](t3-thread://v2/local/prose)",
+    );
   });
 
   it("ends code where CommonMark does, so a link after it stays live", () => {
@@ -332,10 +424,10 @@ describe("thread links", () => {
       ["- ```bash", "  echo hi", "  ```", "", after],
       ["- ```text", `  ${hidden}`, "", after],
       ["- item", "", "  ```text", `  ${hidden}`, "", after],
-      ["[^note]: - ```text", "      https://app.t3.codes/threads/local/in-code", "", after],
+      ["[^note]: - ```text", `      ${FORK_THREAD_LINK_ORIGIN}/threads/local/in-code`, "", after],
       [
         "[^outer]: [^inner]: - ```text",
-        "          https://app.t3.codes/threads/local/in-code",
+        `          ${FORK_THREAD_LINK_ORIGIN}/threads/local/in-code`,
         "",
         after,
       ],
@@ -493,6 +585,11 @@ describe("hosted thread links", () => {
       ...ref("env-1", "thread-1"),
       hosted: true,
     });
+    expect(parseThreadLinkHref(`${FORK_THREAD_LINK_ORIGIN}/threads/env.1/task.foo`)).toEqual({
+      ...ref("env.1", "task.foo"),
+      hosted: true,
+    });
+    expect(parseThreadLinkHref(`${FORK_THREAD_LINK_ORIGIN}/threads/local/task.`)).toBeNull();
     expect(
       parseThreadLinkHref(`${FORK_THREAD_LINK_ORIGIN}/threads/env-1/thread-1?prompt=go`),
     ).toBeNull();
@@ -514,15 +611,18 @@ describe("hosted thread links", () => {
   });
 
   it("titles hosted links in every Markdown form and writes them as v2 links", () => {
-    const title = titlesIn({ there: { t1: "There" } });
+    const title = titlesIn({ there: { t1: "There" }, local: { "task.foo": "Dotted" } });
     expect(
       relabelThreadLinks(
         [
           "See https://kinako.niranjan.io/threads/there/t1.",
+          "See https://kinako.niranjan.io/threads/local/task.foo.",
           "[old](https://kinako.niranjan.io/threads/there/t1)",
           "<https://kinako.niranjan.io/threads/there/t1>",
           "`https://kinako.niranjan.io/threads/there/t1`",
           "https://kinako.niranjan.io/threads/there/t1?prompt=go",
+          "https://kinako.niranjan.io/threads/local/task.foo?prompt=go",
+          "https://kinako.niranjan.io/threads/local/task.foo/extra",
         ].join("\n"),
         local,
         title,
@@ -530,10 +630,13 @@ describe("hosted thread links", () => {
     ).toBe(
       [
         "See [There](t3-thread://v2/there/t1).",
+        "See [Dotted](t3-thread://v2/local/task.foo).",
         "[There](t3-thread://v2/there/t1)",
         "[There](t3-thread://v2/there/t1)",
         "`https://kinako.niranjan.io/threads/there/t1`",
         "https://kinako.niranjan.io/threads/there/t1?prompt=go",
+        "https://kinako.niranjan.io/threads/local/task.foo?prompt=go",
+        "https://kinako.niranjan.io/threads/local/task.foo/extra",
       ].join("\n"),
     );
     expect(
@@ -542,6 +645,12 @@ describe("hosted thread links", () => {
     expect(threadLinkRefs("Open https://kinako.niranjan.io/threads/there/t%3A1", local)).toEqual([
       ref("there", "t:1"),
     ]);
+    expect(threadLinkRefs(`${FORK_THREAD_LINK_ORIGIN}/threads/local/task.foo`, local)).toEqual([
+      ref("local", "task.foo"),
+    ]);
+    expect(threadLinkRefs("https://app.t3.codes/threads/local/task.foo?prompt=go", local)).toEqual(
+      [],
+    );
   });
 
   it("leaves a hosted link that is part of another link as written", () => {
@@ -553,6 +662,7 @@ describe("hosted thread links", () => {
       [`[Example](https://example.com/?next=${hosted})`],
       [`[ ${hosted} ](https://example.com)`],
       [`[${hosted}](<https://example.com/a b> "Title")`],
+      [`[${hosted}](t3-thread://v2/local/id "Title")`],
       [`[a](https://example.com/x_(y)) ${hosted}`, `[a](https://example.com/x_(y)) ${relabeled}`],
       [`(${hosted}) **${hosted}**`, `(${relabeled}) **${relabeled}**`],
       [`[[[ [old](${hosted})`, `[[[ ${relabeled}`],
