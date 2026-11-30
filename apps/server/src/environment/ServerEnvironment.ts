@@ -311,6 +311,7 @@ export const make = Effect.gen(function* () {
       mcpHostedApproval: true,
       shellThreadFamilies: true,
       shellOlderSettled: true,
+      htmlPreviewTheme: true,
       agentFeedback: true,
       // Fork additions stay last so upstream's list merges cleanly.
       worktreeSnapshots: true,

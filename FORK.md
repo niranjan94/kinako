@@ -88,6 +88,7 @@ Kinako's identity lives in `packages/shared/src/forkBrand.ts`. Call sites import
 Some files cannot import TypeScript and repeat the values. Re-check them when merging upstream changes to them:
 
 - `scripts/install.sh`, `scripts/install.ps1`: home directory, archive stem, executable and launcher names.
+- `apps/server/src/cloud/serviceLauncherClient.ts`: self-update uses `FORK_CLI_NAME` to find POSIX launchers and Windows `.cmd` shims, including the shims recorded by the installer.
 - `apps/desktop/scripts/electron-launcher.mjs`: dev display name, bundle ID, URL scheme, and the dev Info.plist permission descriptions.
 - `apps/desktop/src/compileCache.ts`: compile cache directory.
 - `apps/desktop/gnome-extension/`: extension UUID, D-Bus name and path, allowed client names (mirrored in `apps/desktop/src/snapShot/LinuxSnapShot.ts`).

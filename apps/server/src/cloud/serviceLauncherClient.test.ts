@@ -1,4 +1,4 @@
-import { FORK_CLI_NAME } from "@t3tools/shared/forkBrand";
+import { FORK_CLI_NAME, FORK_HOME_DIR_NAME } from "@t3tools/shared/forkBrand";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -274,6 +274,31 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
         assert.equal(yield* fs.readFileString(installed), posixLauncherScript(exe("2.0.0")));
         assert.equal(yield* fs.readFileString(onPath), posixLauncherScript(exe("2.0.0")));
       }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
+  );
+
+  it.effect("moves the recorded Windows launcher shim to the new runtime", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-update-" });
+      const baseDir = path.join(root, FORK_HOME_DIR_NAME);
+      const exe = (version: string) =>
+        path.join(baseDir, "runtime/versions", version, `${FORK_CLI_NAME}.exe`);
+      const shim = path.join(root, ".local/bin", `${FORK_CLI_NAME}.cmd`);
+      for (const file of [exe("1.0.0"), exe("2.0.0")]) {
+        yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+        yield* fs.writeFileString(file, "");
+      }
+      yield* fs.makeDirectory(path.dirname(shim), { recursive: true });
+      yield* fs.writeFileString(shim, `@echo off\r\n"${exe("1.0.0")}" %*`);
+      yield* fs.writeFileString(path.join(baseDir, "runtime/launchers"), `${shim}\n`);
+
+      yield* ServiceLauncherClient.repointLaunchers({ baseDir, targetVersion: "2.0.0" }).pipe(
+        Effect.provideService(HostProcess.Environment, {}),
+      );
+
+      assert.equal(yield* fs.readFileString(shim), `@echo off\r\n"${exe("2.0.0")}" %*`);
+    }).pipe(Effect.provideService(HostProcess.Platform, "win32")),
   );
 
   it.effect("still moves the PATH launcher when the install bin one cannot be rewritten", () =>

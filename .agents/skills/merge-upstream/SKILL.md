@@ -75,6 +75,8 @@ Workflow docs and the bundled `skills/t3-workflows/SKILL.md` use `~/.kinako/work
 
 The mobile recording instructions in `.agents/skills/launch-video/SKILL.md` use the `kinako-dev` scheme, and the warning about live state names `~/.kinako`.
 
+The self-updater in `serviceLauncherClient.ts` uses `FORK_CLI_NAME` for POSIX launchers and Windows `.cmd` shims. Apply the same Windows shim name to installer bin, PATH, and recorded launcher discovery.
+
 The local MCP URL in `SavedEnvironmentRows.tsx` prefers the Connect tunnel, then the live public route, then the local address. Keep the public-route fallback when upstream changes how the row selects an address.
 
 | Conflict                                                                                                                                                                             | Resolution                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
