@@ -13,10 +13,11 @@ import type {
 } from "@t3tools/client-runtime/state/shell";
 import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
+import type { OpenThread } from "../home/HostPressurePill";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { THREAD_LIST_ROW_LAYOUT } from "./threadListAnimations";
 import { useAtomValue } from "@effect/atom-react";
-import { useMemo, useRef, useState } from "react";
+import { use, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { GestureDetector, useNativeGesture } from "react-native-gesture-handler";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
@@ -41,12 +42,13 @@ import {
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { useWorkspaceState } from "../../state/workspace";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
-import { useThreadListV2 } from "./useThreadListV2";
+import { useThreadListV2, useThreadListV2SnoozePresets } from "./useThreadListV2";
 import { useSidebarRowThreadKey } from "./useSidebarRowThreadKey";
 import { useThreadJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
 import { requestThreadMessageJump } from "./threadMessageJump";
 import { useThreadListSearchMatches } from "./useThreadListSearchMatches";
 import { useHomeListOptions } from "../home/home-list-options";
+import { useAtomValueWhileVisible } from "../home/home-route-visibility";
 import {
   buildHomeListFilterMenuItems,
   homeListFilterEnvironments,
@@ -62,6 +64,7 @@ import { useThreadListActions } from "../home/useThreadListActions";
 import { useFabScroll } from "../home/FabScrollContext";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
 import { WorkspaceSidebarColumn } from "../layout/workspace/WorkspaceSidebarColumn";
+import { useThreadRowLayout } from "./thread-row-layout";
 import {
   ThreadListV2PendingRow,
   ThreadListV2Row,
@@ -83,6 +86,7 @@ import {
 } from "./threadListV2";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
+import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 
 type SidebarListItem =
   | ThreadListV2ListItem
@@ -104,6 +108,8 @@ interface ThreadNavigationSidebarProps {
   readonly onOpenPendingTask: (pendingTask: PendingNewTask) => void;
   readonly onSearchQueryChange: (query: string) => void;
   readonly onSelectThread: (thread: EnvironmentThreadShell) => void;
+  /** Opens a thread by id, such as one named in a warning whose shell is not loaded. */
+  readonly onOpenThread: OpenThread;
   readonly onOpenThreadPullRequests: (
     thread: EnvironmentThreadShell,
     pr: ThreadPrPresentation,
@@ -124,6 +130,7 @@ export function ThreadNavigationSidebar(props: ThreadNavigationSidebarProps) {
 
 function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const gt = useGT();
+  const rowLayout = useThreadRowLayout();
   const messages = useMessages();
   const floatingTabsEnabled = useAndroidFloatingTabs();
   const { themeVariables: materialTheme } = useAppearancePreferences();
@@ -132,7 +139,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const insets = useSafeAreaInsets();
   const { fabClearance, fabSize } = useAndroidControlSizing();
   const projects = useProjects();
-  const threads = useAtomValue(steadyNavigationThreadShellsAtom);
+  const threads = useAtomValueWhileVisible(
+    steadyNavigationThreadShellsAtom,
+    use(NativeWorkspaceTabActivityContext)?.active ?? true,
+  );
   const selectedThreadKey = useSidebarRowThreadKey(props.selectedThreadKey);
   const { environments: workspaceEnvironments, state: catalogState } = useWorkspaceState();
   const { savedConnectionsById } = useSavedRemoteConnections();
@@ -279,6 +289,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     groupingEnvironmentIds,
     titleRegenerationEnvironmentIds,
   } = listEnvironments;
+  const { locale: snoozeMenuLocale, presetsByEnvironment: resolvedSnoozePresets } =
+    useThreadListV2SnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
   const {
@@ -369,6 +381,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   });
   // Recycle equality needs project/search data for titles and favicons; keep the minute clock on items to limit updates.
   const listExtraData = {
+    snoozeMenuLocale,
     activeNewTask,
     selectedThreadKey: selectedThreadKey ?? "",
     projectByKey,
@@ -377,6 +390,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     listEnvironments,
     threadSearchMatchByKey,
     workingShelfEnabled,
+    rowLayout,
   };
   useThreadJumpShortcuts(listItems, handleSelectThread, props.onOpenPendingTask);
   const sidebarItemsAreEqual = (previous: SidebarListItem, item: SidebarListItem): boolean => {
@@ -429,6 +443,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         const scopeKey = scopedProjectKey(thread.environmentId, thread.projectId);
         return (
           <ThreadListV2Row
+            rowLayout={rowLayout}
             onNewThreadOnBranch={props.onNewThreadOnBranch}
             thread={thread}
             variant={item.item.variant}
@@ -436,7 +451,12 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             snoozed={item.item.snoozed}
             pinned={item.item.pinned}
             wokeAt={item.item.wokeAt}
-            snoozePresetMinute={item.snoozePresetMinute ?? ""}
+            snoozePresetMinute={item.snoozePresetMinute}
+            resolvedSnoozePresets={
+              item.snoozePresetMinute === undefined
+                ? undefined
+                : resolvedSnoozePresets.get(thread.environmentId)
+            }
             snoozeWakeLabelText={item.snoozeWakeLabelText}
             timeLabel={item.timeLabel}
             project={projectByKey.get(scopeKey) ?? null}
@@ -673,7 +693,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
               />
             </GestureDetector>
           </SwipeableScrollGateProvider>
-          <ThreadUndoNotice visible={props.visible} />
+          <ThreadUndoNotice visible={props.visible} onOpenThread={props.onOpenThread} />
         </View>
       </>
     );
@@ -729,7 +749,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         )}
       </View>
       {header}
-      <ThreadUndoNotice visible={props.visible} />
+      <ThreadUndoNotice visible={props.visible} onOpenThread={props.onOpenThread} />
     </View>
   );
 }

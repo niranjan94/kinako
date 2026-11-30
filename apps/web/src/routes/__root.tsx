@@ -23,6 +23,7 @@ import { ThreadGroupDialogHost } from "../components/ThreadGroupDialog";
 import { ImportAgentSessionDialogHost } from "../components/agentSessions/ImportAgentSessionDialog";
 import { ImportCliHistoryDialogHost } from "../components/agentSessions/ImportCliHistoryDialog";
 import { GuestShareDialogHost } from "../components/chat/GuestShareControls";
+import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog";
 import { UseInAnotherAppDialogHost } from "../components/mcp/UseInAnotherAppDialog";
 import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
 import { ConfirmDialogHost } from "../components/ConfirmDialogHost";
@@ -216,6 +217,7 @@ function RootRouteBranch() {
       <ProjectPathDialogHost />
       <ImportCliHistoryDialogHost />
       <GuestShareDialogHost />
+      <ThreadHandoffDialogHost />
       <ProjectCloneToastCoordinator />
       <ConnectDeviceApprovalCoordinator />
       <AddProjectToMachineDialogHost />

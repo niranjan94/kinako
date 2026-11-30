@@ -458,6 +458,7 @@ function makeMutableServerSettingsService(
           return next;
         }),
       configureClaudeFromHub: () => Effect.die("Unexpected Claude hub setup"),
+      updateProjectMcpServer: () => Effect.die("Unexpected MCP server update"),
       withSettingsSnapshot: (use) => Ref.get(settingsRef).pipe(Effect.flatMap(use)),
       get streamChanges() {
         return Stream.fromPubSub(changes);

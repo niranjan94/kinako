@@ -110,6 +110,8 @@ Some files cannot import TypeScript and repeat the values. Re-check them when me
 
 `scripts/mobile-behavior/device.ts` targets Kinako's dev app ID and URL scheme through `forkBrand`, just like the native client and E2E runners. `scripts/metrics/mobile` reuses it, so the mobile metrics need no identity of their own.
 
+Thread handoff uses Kinako's Git author and temporary index names. The `refs/t3code/handoff/` namespace is shared with upstream because it travels in the Git bundle.
+
 The shared mark lives in `packages/shared/src/forkBrand.ts`. Run `vp run icons:export` to regenerate the raster icons, Icon Composer layers, and widget asset. The DMG backgrounds and Android activity notification drawable embed the paths directly. See [Brand icons](assets/README.md).
 
 Upstream code that grows a new `t3code://` link, `~/.t3` path, `t3` executable reference, `com.t3tools.t3code` ID, 3773 default, `t3.json` read, or user-visible "T3 Code" string needs the same treatment. Grep for them after each merge.
@@ -159,6 +161,8 @@ CI and `fork-release.yml` use Ubuntu 24.04, matching upstream. Playwright does n
 ## Releasing
 
 This fork ships nightlies only: `main` tracks upstream's `main`, not its release tags, so its builds match upstream's nightly train rather than a stable version.
+
+Public `kinako update` downloads work without a GitHub token. The updater can use `--github-token`, `GH_TOKEN`, or `GITHUB_TOKEN` to fetch a draft preview from the fork's release repository if one exists.
 
 Actions → **Fork release** → Run workflow on `main`, usually after merging upstream and seeing CI pass. The version follows upstream's nightly scheme, `<next patch>-nightly.<UTC date>.<run number>` (for example `0.0.46-nightly.20261013.4`), and the release is published here as a prerelease named `Kinako Nightly <version> (<commit>)`. The workflow builds macOS, Windows, and Linux installers plus CLI archives.
 
