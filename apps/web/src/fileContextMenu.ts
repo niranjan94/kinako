@@ -44,11 +44,13 @@ export interface FileContextMenuTarget {
   /** Repo- or workspace-relative file path, as shown in diffs. */
   readonly filePath: string;
   readonly workspaceRoot: string | undefined;
+  readonly resolvedAbsolutePath?: string;
   readonly repositoryRoot?: string | undefined;
   readonly isDirectory?: boolean;
 }
 
 export function resolveFileContextMenuAbsolutePath(target: FileContextMenuTarget): string | null {
+  if (target.resolvedAbsolutePath !== undefined) return target.resolvedAbsolutePath;
   const workspaceFilePath = resolveDiffPathForWorkspace({
     filePath: target.filePath,
     workspaceRoot: target.workspaceRoot,
@@ -185,7 +187,12 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
 
     const result = await openInEditor({
       environmentId,
-      input: { cwd: absolutePath, editor, ...(reveal ? { reveal: true } : {}) },
+      input: {
+        cwd: absolutePath,
+        editor,
+        ...(target.resolvedAbsolutePath === undefined ? {} : { position: {} }),
+        ...(reveal ? { reveal: true } : {}),
+      },
     });
     if (result._tag !== "Failure") return;
     toastManager.add({

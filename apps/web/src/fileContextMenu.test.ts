@@ -132,4 +132,18 @@ describe("useFileContextMenu", () => {
       input: { cwd: "/workspace/project/src/index.ts", editor: "file-manager" },
     });
   });
+
+  it("opens resolved local paths literally when the filename ends in a numeric suffix", async () => {
+    state.remoteOpen = { state: { mode: "local-exec" }, isResolved: true };
+    state.openInEditor.mockClear();
+    const menu = useFileContextMenu(BASE_TARGET.environmentId);
+    await menu.activate("editor:cursor", {
+      ...BASE_TARGET,
+      resolvedAbsolutePath: "/workspace/project/report:123",
+    });
+    expect(state.openInEditor).toHaveBeenCalledWith({
+      environmentId: BASE_TARGET.environmentId,
+      input: { cwd: "/workspace/project/report:123", editor: "cursor", position: {} },
+    });
+  });
 });

@@ -1,5 +1,6 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { contextMenuSourceOf } from "../../contextMenuSource";
+import { contextMenuSourceOf, prepareContextMenu } from "../../contextMenuSource";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   formatFilePathForClipboard,
   type MediaActionId,
@@ -31,6 +32,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { environmentSession, readPreparedConnection } from "../../state/session";
 import { m } from "../../i18n/messages";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
+import { useSyncthingFileActions, type SyncthingFileAction } from "../../syncthingFileActions";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { downloadMedia, readMediaPng } from "./mediaContent";
@@ -130,13 +132,23 @@ export function MediaActions({
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const menuOpen = useRef(false);
   const reference = source.reference;
+  const asset = source.asset;
+  const syncthingFileActions = useSyncthingFileActions(
+    asset && (asset.resource._tag === "workspace-file" || asset.resource._tag === "media-file")
+      ? scopeThreadRef(asset.environmentId, asset.resource.threadId)
+      : null,
+  );
   const tooltip = reference?.kind === "file" ? reference.path : (reference?.url ?? source.name);
 
-  const showMenu = async (position: { x: number; y: number }, menuSource: ContextMenuSource) => {
+  const showMenu = async (
+    anchor: Element,
+    position: { x: number; y: number },
+    menuSource: ContextMenuSource,
+  ) => {
     const api = readLocalApi();
     if (!api || menuOpen.current) return;
-    menuOpen.current = true;
     setTooltipOpen(false);
+    let opened = false;
     let failureTitle = m(msg("Could not open media menu"));
     let progressToast: ReturnType<typeof toastManager.add> | undefined;
     const result = await settlePromise(async () => {
@@ -146,7 +158,15 @@ export function MediaActions({
         typeof navigator !== "undefined" &&
         Boolean(navigator.clipboard?.write) &&
         typeof ClipboardItem !== "undefined";
-      const items: ContextMenuItem<MediaActionId>[] = [];
+      const items: ContextMenuItem<MediaActionId | SyncthingFileAction>[] = [];
+      const prepared =
+        syncthingFileActions && canReadMedia && reference?.kind === "file"
+          ? await prepareContextMenu(anchor, (signal) =>
+              syncthingFileActions(reference.path, signal),
+            )
+          : null;
+      if (prepared?.signal.aborted || menuOpen.current) return;
+      const syncthing = prepared?.value;
       if (reference?.kind === "file") {
         items.push({ id: "copy-full-path", label: m(msg("Copy full path")) });
         if (reference.relativePath)
@@ -160,6 +180,7 @@ export function MediaActions({
           label: m(msg("Open in file viewer")),
           disabled: !canReadMedia,
         });
+      items.push(...(syncthing?.items ?? []));
       items.push({
         id: "save",
         label: isImage ? m(msg("Save image")) : m(msg("Save video")),
@@ -173,8 +194,11 @@ export function MediaActions({
         });
       }
 
+      opened = true;
+      menuOpen.current = true;
       const action = await api.contextMenu.show(items, position, menuSource);
       if (!action) return;
+      if (await syncthing?.activate(action)) return;
       failureTitle =
         action === "copy-full-path"
           ? m(msg("Could not copy full path"))
@@ -243,7 +267,7 @@ export function MediaActions({
       if (progressToast) toastManager.update(progressToast, toast);
       else toastManager.add(toast);
     }
-    menuOpen.current = false;
+    if (opened) menuOpen.current = false;
   };
 
   return (
@@ -257,6 +281,7 @@ export function MediaActions({
           event.stopPropagation();
           const bounds = event.currentTarget.getBoundingClientRect();
           void showMenu(
+            event.currentTarget,
             event.clientX === 0 && event.clientY === 0
               ? { x: bounds.left, y: bounds.bottom }
               : { x: event.clientX, y: event.clientY },
@@ -272,7 +297,7 @@ export function MediaActions({
           event.preventDefault();
           event.stopPropagation();
           const bounds = event.currentTarget.getBoundingClientRect();
-          void showMenu({ x: bounds.left, y: bounds.bottom }, "keyboard");
+          void showMenu(event.currentTarget, { x: bounds.left, y: bounds.bottom }, "keyboard");
         }}
       />
       <TooltipPopup variant="code">{tooltip}</TooltipPopup>

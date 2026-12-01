@@ -12,11 +12,16 @@ import { memo, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { useGT } from "gt-react";
 import { FolderIcon } from "lucide-react";
 
-import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextMenuSource";
+import {
+  contextMenuSourceOf,
+  openContextMenuFromKeyboard,
+  prepareContextMenu,
+} from "../../contextMenuSource";
 import { readLocalApi } from "../../localApi";
 import { cn } from "../../lib/utils";
 import { shouldOpenMarkdownFileLinkInEditor } from "../../markdown-links";
 import type { markdownFileCopyPaths } from "../../markdownFileHostPath";
+import type { SyncthingFileMenu } from "../../syncthingFileActions";
 import { documentChipKindForFileName } from "../../pierre-icons";
 import { ContextChip } from "../ContextChip";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -47,6 +52,9 @@ interface MarkdownFileLinkProps {
   onOpenInPanel: (panelPath: string, line: number | undefined) => void;
   resolveDragPath: () => Promise<string>;
   resolveCopyPaths: () => Promise<ReturnType<typeof markdownFileCopyPaths>>;
+  resolveSyncthingActions?:
+    | ((signal: AbortSignal) => Promise<SyncthingFileMenu | null>)
+    | undefined;
   openInEditorMenuLabel: string;
   onOpenInBrowser?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
   onOpenMedia?: (() => void) | undefined;
@@ -79,6 +87,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   revealLabel,
   onDownload,
   resolveCopyPaths,
+  resolveSyncthingActions,
   resolveDragPath,
 }: MarkdownFileLinkProps) {
   const gt = useGT();
@@ -252,6 +261,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   };
 
   const showFileContextMenu = async (
+    anchor: HTMLElement,
     position: { x: number; y: number },
     source: ContextMenuSource,
   ) => {
@@ -260,6 +270,11 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
 
     try {
       const copyItems = markdownFileCopyMenuItems({ targetPath, workspaceRelativePath });
+      const prepared = resolveSyncthingActions
+        ? await prepareContextMenu(anchor, resolveSyncthingActions)
+        : null;
+      if (prepared?.signal.aborted) return;
+      const syncthing = prepared?.value;
       const clicked = await api.contextMenu.show(
         [
           ...(onOpenMedia ? ([{ id: "preview-media", label: gt("Preview media") }] as const) : []),
@@ -274,11 +289,13 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
               ] as const)
             : []),
           ...copyItems.map(({ id, label }) => ({ id, label })),
+          ...(syncthing?.items ?? []),
         ] as const,
         position,
         source,
       );
 
+      if (clicked !== null && (await syncthing?.activate(clicked))) return;
       if (clicked === "preview-media") {
         onOpenMedia?.();
         return;
@@ -326,7 +343,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
             return { x: bounds.left, y: bounds.bottom };
           })()
         : { x: event.clientX, y: event.clientY };
-    void showFileContextMenu(position, contextMenuSourceOf(event));
+    void showFileContextMenu(event.currentTarget, position, contextMenuSourceOf(event));
   };
 
   const canOpenInEditor = onOpen !== undefined;

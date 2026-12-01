@@ -3,6 +3,44 @@ import type { ContextMenuSource } from "@t3tools/contracts";
 // Menus opened by openContextMenuFromKeyboard; a script-made event cannot keep button -1.
 const keyboardContextMenus = new WeakSet<Event>();
 
+let pendingContextMenu: AbortController | undefined;
+
+export function cancelPendingContextMenu(): void {
+  pendingContextMenu?.abort();
+  pendingContextMenu = undefined;
+}
+
+export async function prepareContextMenu<A>(
+  anchor: Element,
+  load: (signal: AbortSignal) => Promise<A>,
+) {
+  cancelPendingContextMenu();
+  const request = new AbortController();
+  const { signal } = request;
+  pendingContextMenu = request;
+  const cancel = () => {
+    request.abort();
+    if (pendingContextMenu === request) pendingContextMenu = undefined;
+  };
+  globalThis.window?.addEventListener("pointerdown", cancel, { capture: true, signal });
+  globalThis.window?.addEventListener("blur", cancel, { signal });
+  globalThis.window?.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key === "Escape") cancel();
+    },
+    { capture: true, signal },
+  );
+  try {
+    const value = await load(signal);
+    if (!anchor.isConnected) cancel();
+    return { value, signal };
+  } catch (error) {
+    cancel();
+    throw error;
+  }
+}
+
 // Chromium uses no button for keyboard context menus and zero clicks for keyboard activation.
 export function contextMenuSourceOf(
   event: Pick<MouseEvent, "type" | "button" | "detail"> & { readonly nativeEvent?: Event },

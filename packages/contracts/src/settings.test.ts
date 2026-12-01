@@ -43,6 +43,12 @@ const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
+it("keeps Syncthing off until the client opts in", () => {
+  expect(decodeClientSettings({}).syncthingEnabled).toBe(false);
+  expect(decodeClientSettingsPatch({ syncthingEnabled: true }).syncthingEnabled).toBe(true);
+  expect(decodeClientSettings({ syncthingEnabled: true }).syncthingEnabled).toBe(true);
+});
+
 it("drops theme defaults from a client's settings patch", () => {
   expect(
     decodeClientServerSettingsPatch({

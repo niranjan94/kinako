@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
   openFile: vi.fn(),
   clipboard: vi.fn(),
   copyText: vi.fn(),
+  syncthingActions: vi.fn(),
   menuFinished: null as (() => void) | null,
 }));
 
@@ -35,6 +36,9 @@ vi.mock("react", async (importOriginal) => ({
   useState: <A,>(initial: A) => [initial, () => {}],
 }));
 vi.mock("../../hooks/useCopyToClipboard", () => ({ writeTextToClipboard: state.copyText }));
+vi.mock("../../syncthingFileActions", () => ({
+  useSyncthingFileActions: () => state.syncthingActions,
+}));
 vi.mock("../../localApi", () => ({
   readLocalApi: () => ({ contextMenu: { show: state.showMenu } }),
 }));
@@ -112,7 +116,7 @@ function openMenu(source: MediaActionSource) {
     defaultPrevented: false,
     preventDefault() {},
     stopPropagation() {},
-    currentTarget: { getBoundingClientRect: () => ({ left: 0, bottom: 0 }) },
+    currentTarget: { isConnected: true, getBoundingClientRect: () => ({ left: 0, bottom: 0 }) },
     type: "contextmenu",
     button: 2,
     clientX: 1,
@@ -131,6 +135,7 @@ beforeEach(() => {
   state.showMenu.mockReset().mockResolvedValue(null);
   state.openFile.mockReset();
   state.copyText.mockReset().mockResolvedValue(true);
+  state.syncthingActions.mockReset().mockResolvedValue(null);
   state.menuFinished = null;
   class TestClipboardItem {
     constructor(readonly items: Record<string, Promise<Blob>>) {}
@@ -163,8 +168,32 @@ it.each(["workspace-file", "media-file"] as const)(
     expect(state.mint).not.toHaveBeenCalled();
     expect(state.download).not.toHaveBeenCalled();
     expect(state.clipboard).not.toHaveBeenCalled();
+    expect(state.syncthingActions).not.toHaveBeenCalled();
   },
 );
+
+it("passes workspace media to the local copy menu", async () => {
+  state.sessions.set(environmentId, granted);
+  const completed = deferred<void>();
+  const activate = vi.fn(async () => {
+    completed.resolve();
+    return true;
+  });
+  state.syncthingActions.mockResolvedValue({
+    items: [{ id: "syncthing:copy-path", label: "Copy local path" }],
+    activate,
+  });
+  state.showMenu.mockResolvedValue("syncthing:copy-path");
+  openMenu(hostSource("workspace-file"));
+  await completed.promise;
+  expect(state.syncthingActions).toHaveBeenCalledWith("/repo/image.png", expect.any(AbortSignal));
+  expect(state.showMenu).toHaveBeenCalledWith(
+    expect.arrayContaining([{ id: "syncthing:copy-path", label: "Copy local path" }]),
+    { x: 1, y: 1 },
+    "mouse",
+  );
+  expect(activate).toHaveBeenCalledWith("syncthing:copy-path");
+});
 
 it.each(["save", "copy-image", "open-file"])(
   "rechecks access when %s is selected from an already open native menu",

@@ -6,6 +6,7 @@ import {
   showContextMenuFallback,
 } from "./contextMenuFallback";
 import { createLocalApi } from "./localApi";
+import { prepareContextMenu } from "./contextMenuSource";
 
 const items = [
   { id: "heading", label: "Thread actions", header: true },
@@ -44,6 +45,23 @@ function press(key: string, shiftKey = false) {
 }
 
 const label = () => document.activeElement?.textContent;
+
+it("cancels a pending file menu when another menu opens or Escape is pressed", async () => {
+  using fixture = setup();
+  const api = createLocalApi();
+  const first = Promise.withResolvers<string>();
+  const pending = prepareContextMenu(fixture.origin, () => first.promise);
+  const open = api.contextMenu.show(items);
+  first.resolve("older actions");
+  expect((await pending).signal.aborted).toBe(true);
+  expect(label()).toBe("Rename");
+  press("Escape");
+  await expect(open).resolves.toBeNull();
+
+  const next = prepareContextMenu(fixture.origin, async () => "delayed actions");
+  press("Escape");
+  expect((await next).signal.aborted).toBe(true);
+});
 
 it("starts a keyboard-opened menu on its first action and wraps through enabled actions", () => {
   using _fixture = setup();
