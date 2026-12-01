@@ -386,7 +386,8 @@ fi
 first_t3="$(command -v kinako 2>/dev/null | tr -s / || true)"
 case "$first_t3" in "" | "${bin_dir}/kinako") first_t3= ;; esac
 if [ -n "$first_t3" ]; then
-  printf '  Another kinako at %s runs first, so run %s%s/kinako%s to use this one.\n\n' "$first_t3" "$bold" "$bin_dir" "$reset"
+  shown="$(printf '%sx' "${bin_dir}/kinako" | sed "s/'/'\\\\''/g")"
+  printf "  Another kinako at %s runs first, so run %s'%s'%s to use this one.\\n\\n" "$first_t3" "$bold" "${shown%x}" "$reset"
 else
   case ":${PATH}:" in
     *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %skinako%s to use Kinako here, or %skinako up%s to use it from your other devices.\n\n' "$bold" "$reset" "$bold" "$reset" ;;

@@ -2,11 +2,11 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId, type ComposerContextId } from "@t3tools/contracts";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import { parseNewThreadLink } from "@t3tools/shared/promptLinks";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
 
-import { composerPromptLink } from "./copyPromptLink";
+import { composerPromptLink, promptLinkFor } from "./copyPromptLink";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -35,6 +35,23 @@ describe("composerPromptLink", () => {
     expect(parsed).toMatchObject({
       ok: true,
       value: { prompt: { text: "Why does screenshot.png look wrong?" } },
+    });
+  });
+});
+
+describe("promptLinkFor", () => {
+  beforeEach(() => vi.stubEnv("VITE_HOSTED_APP_URL", "https://app.example.test"));
+
+  it("offers no link for a prompt of only hidden characters, which the receiver rejects", () => {
+    expect(promptLinkFor("\u200B")).toBeNull();
+    expect(promptLinkFor(" \u200B\u2060 ")).toBeNull();
+  });
+
+  it("still offers a link for visible text mixed with hidden characters", () => {
+    const mixed = promptLinkFor("Fix\u200B the bug");
+    expect(parseNewThreadLink(new URL(mixed!).search)).toMatchObject({
+      ok: true,
+      value: { prompt: { text: "Fix the bug", hiddenCharacters: 1 } },
     });
   });
 });

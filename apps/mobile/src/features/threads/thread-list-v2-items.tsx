@@ -26,11 +26,7 @@ import {
   formatWorkingDurationLabel,
   resolveThreadWorkingStartedAt,
 } from "@t3tools/client-runtime/state/models";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-} from "@t3tools/contracts";
+import { type EnvironmentId, type EnvironmentMachineKind } from "@t3tools/contracts";
 import { resolveThreadCliResumeCommand } from "@t3tools/client-runtime/providerCliResume";
 import { useAtomValue } from "@effect/atom-react";
 import { toServerClock } from "@t3tools/client-runtime/clock";
@@ -68,7 +64,6 @@ import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { copyThreadReference } from "../../lib/copyThreadReference";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useEnvironmentServerConfig } from "../../state/entities";
-import { useEnvironmentScope, useEnvironmentScopeDenied } from "../../state/session";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import {
   pendingDraftBranchNeedsRefs,
@@ -86,9 +81,7 @@ import { ThreadSwipeable } from "../home/thread-swipe-actions";
 import { buildThreadTitleRegenerationMenuItems } from "./thread-title-regeneration-menu";
 import { canTurnThreadIntoProject, turnThreadIntoProject } from "./turnThreadIntoProject";
 import { threadCanArchive } from "../home/threadArchive";
-import { useCanShareWithGuest } from "./useCanShareWithGuest";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
-import { useCanMoveThreads } from "../../state/threadHandoff";
 import {
   threadListV2ShowMoreAccessibilityLabel,
   resolveThreadListV2SnoozeGateExpiryMs,
@@ -969,6 +962,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly groupingSupported?: boolean;
   readonly onSetThreadGroup?: (thread: EnvironmentThreadShell, group: string | null) => void;
   readonly onMoveThreadToNewGroup?: (thread: EnvironmentThreadShell) => void;
+  readonly canOperateThread: boolean;
+  readonly triageOnly: boolean;
+  readonly canShareWithGuest: boolean;
+  readonly canMoveThreads: boolean;
   readonly reorderSupported?: boolean;
   readonly onMoveThread?: (
     thread: EnvironmentThreadShell,
@@ -1127,14 +1124,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
 
   const handleDelete = useCallback(() => onDeleteThread(thread), [onDeleteThread, thread]);
   const handleRename = useCallback(() => onRenameThread(thread), [onRenameThread, thread]);
-  const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
-  // Until the host answers, only settle, snooze and their undo are offered: they can queue.
-  const triageOnly =
-    !useEnvironmentScopeDenied(thread.environmentId, AuthOrchestrationOperateScope) &&
-    !canOperateThread;
-  const canShareWithGuest = useCanShareWithGuest(thread.environmentId);
-  const canContinueElsewhere =
-    useCanMoveThreads(thread.environmentId) && threadCanStartHandoff(thread.handoff);
+  const { canOperateThread, triageOnly, canShareWithGuest } = props;
+  const canContinueElsewhere = props.canMoveThreads && threadCanStartHandoff(thread.handoff);
   const navigation = useNavigation();
   const handleRegenerateTitle = useCallback(
     () => onRegenerateThreadTitle(thread),

@@ -20,7 +20,12 @@ import {
   recordPinnedRuntimeLauncher,
   writePosixLauncher,
 } from "../cloud/pinnedRuntime.ts";
-import { detectCliRunner, resolveCliCommand, resolveEntryPath } from "./invocation.ts";
+import {
+  detectCliRunner,
+  hostShellWord,
+  resolveCliCommand,
+  resolveEntryPath,
+} from "./invocation.ts";
 
 export class CliInstallError extends Schema.TaggedError<CliInstallError>()("CliInstallError", {
   reason: Schema.String,
@@ -172,7 +177,7 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
     }
     return undefined;
   });
-  // null: this launcher runs first; a path: another t3 does; undefined: no t3 on PATH.
+  // null: this launcher runs first; a path: another launcher does; undefined: no launcher on PATH.
   const found = yield* firstOther;
   return {
     link,
@@ -204,8 +209,12 @@ const reportInstalled = Effect.fn("cli.install.report")(function* (
 ) {
   yield* Console.log(`Installed ${FORK_CLI_NAME} ${packageJson.version} at ${installed.link}.`);
   if (installed.shadowedBy !== undefined) {
+    const platform = yield* HostProcess.Platform;
+    // Command Prompt and PowerShell share no quoted form, so Windows keeps the bare path.
+    const launcher =
+      platform === "win32" ? installed.link : hostShellWord(platform, installed.link);
     return yield* Console.log(
-      `Another ${FORK_CLI_NAME} at ${installed.shadowedBy} runs first, so run ${installed.link} to use this one.`,
+      `Another ${FORK_CLI_NAME} at ${installed.shadowedBy} runs first, so run ${launcher} to use this one.`,
     );
   }
   if (installed.onPath) return yield* Console.log(`Run \`${FORK_CLI_NAME}\` to get started.`);
