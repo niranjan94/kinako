@@ -1,6 +1,6 @@
 import { DatabaseIcon } from "lucide-react";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { contextMenuSourceOf } from "../contextMenuSource";
+import { contextMenuSourceOf, prepareContextMenu } from "../contextMenuSource";
 import { m, type MessageResolver } from "../i18n/messages";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -26,8 +26,11 @@ import type {
   ProjectId,
   PullRequestState,
   ResolvedKeybindingsConfig,
+  ScopedThreadRef,
   ThreadId,
 } from "@t3tools/contracts";
+import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
+import { useSyncthingFileActions, type SyncthingFileAction } from "../syncthingFileActions";
 import { getTerminalLabel } from "@t3tools/shared/terminalLabelsCopy";
 import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
 import {
@@ -166,6 +169,7 @@ export interface RightPanelTabsProps {
   onCloseAllSurfaces: () => void;
   onMoveSurfaces?: (surfaceIds: readonly string[], targetId: string) => void;
   onCopyFilePath: (relativePath: string) => void;
+  fileContext?: { threadRef: ScopedThreadRef; cwd: string } | undefined;
   onDuplicateBrowser?: (surface: RightPanelSurface) => void;
   onAddBrowser: () => void;
   /** Keep separate from the DOM click handler so a MouseEvent cannot become a profile id. */
@@ -1216,6 +1220,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const gt = useGT();
   const messages = useMessages();
   const focusedSurface = props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
+  const syncthingFileActions = useSyncthingFileActions(props.fileContext?.threadRef);
   const ownsDesktopTitleBar = isElectron && props.mode === "inline";
   const browserProfiles = useBrowserDefaults().profiles;
   const { resolvedTheme } = useTheme();
@@ -1424,7 +1429,22 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     const surfaceIndex = props.surfaces.findIndex((entry) => entry.id === surface.id);
     if (surfaceIndex < 0) return;
 
-    const items: ContextMenuItem<TabContextMenuAction>[] = [];
+    const items: ContextMenuItem<TabContextMenuAction | SyncthingFileAction>[] = [];
+    const fileContext = props.fileContext;
+    const prepared =
+      syncthingFileActions &&
+      surface.kind === "file" &&
+      surface.attachment === undefined &&
+      fileContext
+        ? await prepareContextMenu(event.currentTarget, (signal) =>
+            syncthingFileActions(
+              resolvePathLinkTarget(surface.relativePath, fileContext.cwd),
+              signal,
+            ),
+          )
+        : null;
+    if (prepared?.signal.aborted) return;
+    const syncthing = prepared?.value;
     if ((surface.kind === "thread" || surface.kind === "linked-thread") && props.onOpenInMainView) {
       items.push({ id: "open-in-main-view", label: gt("Open in main view") });
     }
@@ -1432,6 +1452,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       items.push({ id: "rename", label: gt("Rename") });
     if (surface.kind === "file" && surface.attachment === undefined) {
       items.push({ id: "copy-path", label: gt("Copy path") });
+      items.push(...(syncthing?.items ?? []));
     }
     const menuPreviewTabId = previewTabIdOf(surface, props.previewSessions);
     const menuOverlay = menuPreviewTabId ? (props.desktopByTabId[menuPreviewTabId] ?? null) : null;
@@ -1479,6 +1500,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       { x: event.clientX, y: event.clientY },
       contextMenuSourceOf(event),
     );
+    if (action !== null && (await syncthing?.activate(action))) return;
     switch (action) {
       case "open-in-main-view":
         if (surface.kind === "thread" || surface.kind === "linked-thread") {

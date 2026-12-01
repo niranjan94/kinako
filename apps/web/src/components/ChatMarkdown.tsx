@@ -159,6 +159,7 @@ import { useOpenIssueLink } from "../lib/openIssueLink";
 import { issueTrackerEnvironment } from "../state/issueTrackers";
 import { useEnvironmentQuery } from "../state/query";
 import { readThreadShell, useProjects } from "../state/entities";
+import { useSyncthingFileActions } from "../syncthingFileActions";
 import { serverEnvironment } from "../state/server";
 import { shellEnvironment } from "../state/shell";
 import { assetEnvironment } from "../state/assets";
@@ -664,6 +665,7 @@ function useChatMarkdownState(
   const isClientHost = useAtomValue(clientHostEnvironmentAtom(environmentId));
   const remoteOpen = useRemoteOpenResolution(environmentId);
   const downloadFile = useFileDownload(environmentId);
+  const syncthingFileActions = useSyncthingFileActions(threadRef);
   const canUseShellActions =
     canOperateHost &&
     canUseMarkdownFileShellActions(environmentId, remoteOpen.state.mode, remoteOpen.isResolved);
@@ -1077,6 +1079,15 @@ function useChatMarkdownState(
         }
         resolveDragPath={async () =>
           resolvePathLinkTarget((await resolveHostPath()).absolutePath, cwd ?? "")
+        }
+        resolveSyncthingActions={
+          syncthingFileActions
+            ? (signal) =>
+                syncthingFileActions(
+                  resolvePathLinkTarget(fileLinkMeta.filePath, cwd ?? ""),
+                  signal,
+                )
+            : undefined
         }
         resolveCopyPaths={async () =>
           markdownFileCopyPaths(fileLinkMeta, await resolveHostPath(), cwd)

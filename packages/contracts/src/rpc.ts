@@ -555,6 +555,13 @@ import {
 import { VcsError } from "./vcs.ts";
 import { PublicRouteEnableInput, PublicRouteError, PublicRouteStatus } from "./publicRoute.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
+import {
+  SyncthingDestinationInput,
+  SyncthingProjectFolders,
+  SyncthingProjectFoldersInput,
+  SyncthingSourceFile,
+  SyncthingSourceInput,
+} from "./syncthing.ts";
 
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
@@ -577,6 +584,9 @@ export const WS_METHODS = {
   workspaceAddTaskFolderRepository: "workspace.addTaskFolderRepository",
   workspaceLayoutCommands: "workspace.layoutCommands",
   workspaceApproveLayoutCommands: "workspace.approveLayoutCommands",
+  syncthingSourceFile: "workspace.syncthingSourceFile",
+  syncthingDestinationPath: "workspace.syncthingDestinationPath",
+  syncthingProjectFolders: "workspace.syncthingProjectFolders",
   filesystemGetMetadata: "filesystem.getMetadata",
   agentSessionsScan: "agentSessions.scan",
   agentSessionsImport: "agentSessions.import",
@@ -1887,6 +1897,24 @@ const WsShellOpenInEditorRpc = Rpc.make(WS_METHODS.shellOpenInEditor, {
   error: Schema.Union([ExternalLauncherError, EnvironmentAuthorizationError]),
 });
 
+const WsSyncthingSourceFileRpc = Rpc.make(WS_METHODS.syncthingSourceFile, {
+  payload: SyncthingSourceInput,
+  success: Schema.NullOr(SyncthingSourceFile),
+  error: EnvironmentAuthorizationError,
+});
+
+const WsSyncthingDestinationPathRpc = Rpc.make(WS_METHODS.syncthingDestinationPath, {
+  payload: SyncthingDestinationInput,
+  success: Schema.NullOr(Schema.String),
+  error: EnvironmentAuthorizationError,
+});
+
+const WsSyncthingProjectFoldersRpc = Rpc.make(WS_METHODS.syncthingProjectFolders, {
+  payload: SyncthingProjectFoldersInput,
+  success: Schema.NullOr(SyncthingProjectFolders),
+  error: EnvironmentAuthorizationError,
+});
+
 const WsFilesystemGetMetadataRpc = Rpc.make(WS_METHODS.filesystemGetMetadata, {
   payload: FilesystemGetMetadataInput,
   success: FilesystemGetMetadataResult,
@@ -3010,6 +3038,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsWriteFileRpc,
   WsProjectsMutateRpc,
   WsShellOpenInEditorRpc,
+  WsSyncthingSourceFileRpc,
+  WsSyncthingDestinationPathRpc,
+  WsSyncthingProjectFoldersRpc,
   WsFilesystemBrowseRpc,
   WsWorkspaceListFoldersRpc,
   WsWorkspaceScanFoldersRpc,

@@ -138,6 +138,16 @@ Manage pairing links and active client sessions in **Settings → Sharing & acce
 
 Switch off **Settings → Environments → Local environment** in the desktop app to run with no local server, WSL backend, or incoming connections while continuing to drive remote hosts (if a local background service uses the same T3 home, **Open in** still works locally).
 
+## Open files from a Syncthing share
+
+Turn on **Settings → Environments → Syncthing** on the client where you want to open local copies. The integration is off by default.
+
+Open **Settings → Projects → Syncthing shares** for the project to see the matched folders and their paths on both machines.
+
+If the same Git project is registered in the environment on this computer and in a remote environment, Kinako can find local copies of Git-ignored files in folders you already share directly with Syncthing. Right-click a file link, file tab, or file explorer entry in a remote **Current checkout** thread to open or reveal the local copy, or choose **Copy local path**.
+
+Make the `syncthing` CLI available on the Kinako server's `PATH` on both machines. Kinako uses the CLI's existing local configuration. If Syncthing uses a custom home directory, set `STHOMEDIR` in the Kinako server's environment. For a Syncthing instance running under a different account or in a container, set `STGUIADDRESS` and `STGUIAPIKEY` there and make sure its folder paths are accessible to Kinako. The local actions appear when both instances have indexed the file and the local copy exists.
+
 ## Troubleshooting
 
 See [T3 Connect troubleshooting](./t3-connect-troubleshooting.md) for step-by-step connection diagnostics, and [Outside agents](./outside-agents.md) for MCP connections.

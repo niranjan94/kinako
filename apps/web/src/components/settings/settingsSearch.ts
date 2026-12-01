@@ -1498,6 +1498,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("tracked folders multi repo workspace code-workspace rescan add folder")],
   },
   {
+    id: "project-syncthing",
+    title: msg("Syncthing shares"),
+    to: "/settings/projects",
+    scope: "project",
+  },
+  {
     id: "environment-icon",
     title: msg("Environment icon"),
     to: "/settings/access",
@@ -1510,6 +1516,11 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/connections",
     searchTerms: [msg("turn off on disable enable local server agents remote only restart")],
     desktopOnly: true,
+  },
+  {
+    id: "syncthing",
+    title: msg("Syncthing"),
+    to: "/settings/connections",
   },
   {
     id: "network-access",

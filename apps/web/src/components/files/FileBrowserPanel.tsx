@@ -1,12 +1,17 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { contextMenuSourceOf } from "../../contextMenuSource";
+import { contextMenuSourceOf, prepareContextMenu } from "../../contextMenuSource";
 import { m } from "~/i18n/messages";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import type {
   ContextMenuItem as TreeContextMenuItem,
   ContextMenuOpenContext as TreeContextMenuOpenContext,
 } from "@pierre/trees";
-import type { ContextMenuSource, EnvironmentId, ProjectEntry } from "@t3tools/contracts";
+import type {
+  ContextMenuSource,
+  EnvironmentId,
+  ProjectEntry,
+  ScopedThreadRef,
+} from "@t3tools/contracts";
 import { FileTree, useFileTree, useFileTreeSearch, useFileTreeSelector } from "@pierre/trees/react";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
@@ -25,6 +30,7 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { useTheme } from "~/hooks/useTheme";
 import { useWorkspaceMutationRefresh } from "~/hooks/useWorkspaceMutationRefresh";
 import { useFileContextMenu, type FileContextMenuAction } from "~/fileContextMenu";
+import { useSyncthingFileActions } from "~/syncthingFileActions";
 import { readLocalApi } from "~/localApi";
 import { T3_PIERRE_ICONS } from "~/pierre-icons";
 import {
@@ -55,6 +61,7 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 
 interface FileBrowserPanelProps {
   environmentId: EnvironmentId;
+  threadRef?: ScopedThreadRef | undefined;
   cwd: string;
   projectName: string;
   selectedPath: string | null;
@@ -172,6 +179,7 @@ const MAX_FOLDERS_OPENED_WITH_PARENT = 16;
 
 export default function FileBrowserPanel({
   environmentId,
+  threadRef,
   cwd,
   projectName,
   selectedPath,
@@ -190,6 +198,7 @@ export default function FileBrowserPanel({
   const { resolvedTheme } = useTheme();
   const composerRef = useComposerHandleContext();
   const fileContextMenu = useFileContextMenu(environmentId);
+  const syncthingFileActions = useSyncthingFileActions(hostFolder ? null : threadRef);
   const downloadFile = useFileDownload(environmentId);
   const {
     entries: directoryEntries,
@@ -257,6 +266,13 @@ export default function FileBrowserPanel({
       // The app menu owns focus; the tree's outside-click handler would dismiss it before click.
       context.close({ restoreFocus: !pointerIsFresh });
       void settlePromise(async () => {
+        const prepared = syncthingFileActions
+          ? await prepareContextMenu(context.anchorElement, (signal) =>
+              syncthingFileActions(joinHostPath(cwd, relativePath), signal),
+            )
+          : null;
+        if (prepared?.signal.aborted) return;
+        const syncthing = prepared?.value;
         const clicked = await api.contextMenu.show(
           [
             ...(canOpenPreview ? [{ id: "open-preview", label: gt("Open preview") }] : []),
@@ -265,6 +281,7 @@ export default function FileBrowserPanel({
               ? [{ id: "download", label: gt("Download", { $context: "verb, saves a file" }) }]
               : []),
             { id: "copy-path", label: gt("Copy path") },
+            ...(syncthing?.items ?? []),
             { id: "copy-mention", label: gt("Copy mention") },
             { id: "add-to-chat", label: gt("Add to chat") },
           ],
@@ -272,6 +289,7 @@ export default function FileBrowserPanel({
           pointerIsFresh ? pointer.source : undefined,
         );
         if (clicked === null) return;
+        if (await syncthing?.activate(clicked)) return;
         // Open-with submenu ids are absent from the top-level item list.
         const isFileMenuAction =
           fileMenuItems.some((entry) => entry.id === clicked) || clicked.startsWith("editor:");
