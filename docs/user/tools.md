@@ -38,6 +38,27 @@ A key an agent saved shows in the file as an empty value with `"valueRedacted": 
 line as it is to keep the key. Keys are stored under the server's name, so after renaming a server,
 ask an agent to set its keys again. A key typed directly into the file stays there in plain text and is visible to clients that can read the environment's settings.
 
+Most servers that sign in with OAuth need nothing more: the first agent session that uses one shows
+a notice with a **Sign in** button. Some, such as Google's, only accept a client you registered with
+them yourself. Give that client's ID and secret under `oauth`, the secret as a `${NAME}` variable or
+saved by an agent like any other key:
+
+```json
+{
+  "mcpServers": {
+    "gmail": {
+      "url": "https://gmailmcp.googleapis.com/mcp/v1",
+      "oauth": {
+        "clientId": "1234-abc.apps.googleusercontent.com",
+        "clientSecret": "${GMAIL_CLIENT_SECRET}"
+      }
+    }
+  }
+}
+```
+
+Only Claude and Codex use `oauth`; other agents connect to the server without it.
+
 Set `"enabled": false` on a server to switch it off without removing it. The names `t3-code` and
 `t3-code-direct` are taken by Kinako's own servers.
 

@@ -643,6 +643,14 @@ process_is() {
     *" __service-launcher" | *" serve --host "*" --port "[0-9]*) return 0 ;;
   esac
   return 1
+}
+# kill -0 also succeeds for a server that exited but was not reaped yet.
+server_running() {
+  process_is "$1" "$2" || return 1
+  [ -n "$PS_USABLE" ] || return 0
+  case "$(ps -o stat= -p "$1" 2>/dev/null || true)" in
+    *Z*) return 1 ;;
+  esac
 }`;
 
 // NFS-shared homes can link ~/.kinako to a directory that does not exist yet, and
@@ -786,15 +794,6 @@ wait_for_pid_exit() {
   done
 }
 @@T3_PROCESS_IDENTITY_SCRIPT@@
-# kill -0 also succeeds for a server that exited but was not reaped yet, so
-# a zombie does not count as running.
-server_running() {
-  process_is "$1" "$2" || return 1
-  [ -n "$PS_USABLE" ] || return 0
-  case "$(ps -o stat= -p "$1" 2>/dev/null || true)" in
-    *Z*) return 1 ;;
-  esac
-}
 clear_owned_record() {
   rm -f "$PID_FILE" "$START_FILE" "$MODE_FILE" "$OWNER_FILE" "$LAUNCHER_FILE" "$HOST_FILE"
 }
@@ -1120,14 +1119,14 @@ if [ -n "$OWNER_DIR" ]; then
     exit 0
   fi
 fi
-if process_is "$REMOTE_PID" "$REMOTE_START_FILE"; then
+if server_running "$REMOTE_PID" "$REMOTE_START_FILE"; then
   kill "$REMOTE_PID" 2>/dev/null || true
   WAIT_COUNT=0
-  while kill -0 "$REMOTE_PID" 2>/dev/null && [ "$WAIT_COUNT" -lt @@T3_STOP_WAIT_TICKS@@ ]; do
+  while server_running "$REMOTE_PID" "$REMOTE_START_FILE" && [ "$WAIT_COUNT" -lt @@T3_STOP_WAIT_TICKS@@ ]; do
     WAIT_COUNT=$((WAIT_COUNT + 1))
     sleep 0.1
   done
-  if kill -0 "$REMOTE_PID" 2>/dev/null; then
+  if server_running "$REMOTE_PID" "$REMOTE_START_FILE"; then
     printf 'Remote T3 server with PID %s did not stop in time. Its ownership files were kept.\\n' "$REMOTE_PID" >&2
     exit 1
   fi

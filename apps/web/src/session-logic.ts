@@ -33,6 +33,7 @@ import {
   workEntryIndicatesToolFailure,
 } from "@t3tools/client-runtime/work-log/presentation";
 import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
+import type { ThreadHistoryGapSeam } from "@t3tools/client-runtime/state/threads";
 import { repositoryCheckpointScopeIds } from "@t3tools/client-runtime/state/thread-repositories";
 import type {
   ThreadPendingApproval,
@@ -41,7 +42,10 @@ import type {
 import type { ThreadRunSummary, ThreadRuntimeSummary } from "@t3tools/client-runtime/state/shell";
 import { threadRuntimeHasInterruptibleRun } from "@t3tools/client-runtime/state/thread-execution";
 import { isWithdrawnConversationSummary } from "@t3tools/client-runtime/state/conversationSummary";
-import { turnItemIsWorkspacePreparation } from "@t3tools/client-runtime/state/turn-item-presentation";
+import {
+  turnItemIsWithdrawnReply,
+  turnItemIsWorkspacePreparation,
+} from "@t3tools/client-runtime/state/turn-item-presentation";
 
 import {
   isImageAttachment,
@@ -158,6 +162,7 @@ export type TimelineEntry = (
     }
 ) & {
   readonly attempt?: TimelineAttempt;
+  readonly historyOrdinal?: number;
 };
 
 export function workLogEntryIsToolLike(entry: WorkLogEntry): boolean {
@@ -622,7 +627,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     const { item } = row;
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
     if (item.type === "checkpoint") continue;
-    if (isWithdrawnConversationSummary(item)) continue;
+    if (isWithdrawnConversationSummary(item) || turnItemIsWithdrawnReply(item)) continue;
     if (
       item.type === "user_message" &&
       item.inputIntent === "queued_turn" &&
@@ -714,6 +719,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         id: item.id,
         kind: "proposed-plan",
         createdAt,
+        historyOrdinal: item.ordinal,
         proposedPlan,
         ...attemptMetadata,
       });
@@ -729,6 +735,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         id: item.id,
         kind: "html-render",
         createdAt,
+        historyOrdinal: item.ordinal,
         runId: item.runId,
         htmlRender,
         ...attemptMetadata,
@@ -745,6 +752,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         id: item.id,
         kind: "sent-message",
         createdAt,
+        historyOrdinal: item.ordinal,
         runId: item.runId,
         text: sentMessage,
         ...attemptMetadata,
@@ -777,6 +785,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         id: `mcp-app:${item.id}`,
         kind: "mcp-app",
         createdAt,
+        historyOrdinal: item.ordinal,
         runId: item.runId,
         sourceThreadId: row.sourceThreadId,
         itemId: row.sourceItemId,
@@ -1131,6 +1140,7 @@ export function deriveTimelineEntriesFromVisibleTurnItemsWithState(
 export function deriveRevertTurnCountByUserMessageId(input: {
   readonly timelineEntries: ReadonlyArray<TimelineEntry>;
   readonly checkpoints: ReadonlyArray<ThreadCheckpointSummary>;
+  readonly historyGaps?: ReadonlyArray<ThreadHistoryGapSeam> | undefined;
   readonly threadStartCheckpointAvailable: boolean;
   readonly availableRevertTurnCounts?: ReadonlySet<number> | undefined;
   readonly unsettledRunId?: RunId | null;
@@ -1143,6 +1153,8 @@ export function deriveRevertTurnCountByUserMessageId(input: {
   }
   const targetByRunId = new Map<RunId, number | undefined>();
   const byUserMessageId = new Map<ChatMessage["id"], number>();
+  const historyGaps = input.historyGaps ?? [];
+  let nextGap = 0;
   let previousRunId: RunId | null = null;
   for (const entry of input.timelineEntries) {
     // Inherited history belongs to the source thread, not our checkpoint scope.
@@ -1150,6 +1162,16 @@ export function deriveRevertTurnCountByUserMessageId(input: {
     const projectedItem =
       entry.kind === "message" ? entry.projectedItem : entry.entry.projectedItem;
     if (projectedItem?.visibility === "inherited") continue;
+    const ordinal = projectedItem?.item.ordinal;
+    if (
+      ordinal !== undefined &&
+      nextGap < historyGaps.length &&
+      ordinal >= historyGaps[nextGap]!.ordinal
+    ) {
+      while (nextGap < historyGaps.length && ordinal >= historyGaps[nextGap]!.ordinal) nextGap += 1;
+      previousRunId = null;
+      targetByRunId.clear();
+    }
     const runId =
       entry.kind === "message"
         ? entry.message.runId
@@ -1161,7 +1183,7 @@ export function deriveRevertTurnCountByUserMessageId(input: {
       targetByRunId.set(
         runId,
         previousRunId === null
-          ? input.threadStartCheckpointAvailable
+          ? nextGap === 0 && input.threadStartCheckpointAvailable
             ? 0
             : undefined
           : turnCountByRunId.get(previousRunId),
