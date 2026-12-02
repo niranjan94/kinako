@@ -9,7 +9,7 @@ import {
 } from "./runtime.ts";
 import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export function createDeviceEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
@@ -98,7 +98,7 @@ export function createDeviceEnvironmentAtoms<R, E>(
 
 export function deviceToolVersionLabels(
   tools: DeviceToolVersions | undefined,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ) {
   if (!tools) return [resolve(msg("Device tool versions have not been checked."))];
   return (
@@ -109,29 +109,20 @@ export function deviceToolVersionLabels(
   ).map(([name, tool]) => {
     const installed = tool.installedVersions.length
       ? tool.installedVersions.join(", ")
-      : resolve(msg("none", { $context: "no installed versions" }));
+      : resolve(msg({ context: "no installed versions" })`none`);
     return tool.runningVersion
       ? resolve(
-          msg("{name}: installed {installed}; required {required}; running {running}.", {
-            name,
-            installed,
-            required: tool.requiredVersion,
-            running: tool.runningVersion,
-          }),
+          msg`${{ name }}: installed ${{ installed }}; required ${{ required: tool.requiredVersion }}; running ${{ running: tool.runningVersion }}.`,
         )
       : resolve(
-          msg("{name}: installed {installed}; required {required}.", {
-            name,
-            installed,
-            required: tool.requiredVersion,
-          }),
+          msg`${{ name }}: installed ${{ installed }}; required ${{ required: tool.requiredVersion }}.`,
         );
   });
 }
 
 export function deviceToolUpdatePolicy(
   tools: DeviceToolVersions | undefined,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ) {
   if (!tools)
     return resolve(msg("Versions have not been checked. Reconnect the host and check versions."));
@@ -151,7 +142,4 @@ export function deviceToolUpdatePolicy(
         ),
       );
 }
-export const deviceToolUpdateOwnership = msg(
-  "This environment's {app} server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
-  { app: FORK_DISPLAY_NAME },
-);
+export const deviceToolUpdateOwnership = msg`This environment's ${{ app: FORK_DISPLAY_NAME }} server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.`;

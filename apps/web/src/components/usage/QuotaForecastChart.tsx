@@ -63,9 +63,7 @@ export function QuotaForecastChart({
   });
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: drain ? 1 : 0 });
   const amount = (value: number) =>
-    drain
-      ? gt("{value}%/h", { value: number.format(value) })
-      : gt("{value}%", { value: number.format(value) });
+    drain ? gt`${{ value: number.format(value) }}%/h` : gt`${{ value: number.format(value) }}%`;
   const line = (series: readonly QuotaPoint[]) =>
     series
       .map(
@@ -118,7 +116,7 @@ export function QuotaForecastChart({
             preserveAspectRatio="none"
             role="img"
             aria-label={
-              drain ? gt("Recorded quota drain rate") : gt("Recorded and projected quota remaining")
+              drain ? gt`Recorded quota drain rate` : gt`Recorded and projected quota remaining`
             }
           >
             <defs>
@@ -248,7 +246,7 @@ export function QuotaForecastChart({
               className="sr-only"
               min={0}
               max={points.length - 1}
-              aria-label={gt("Explore quota chart")}
+              aria-label={gt`Explore quota chart`}
               aria-valuetext={
                 hovered ? `${moment.format(hovered.at)} · ${amount(hovered.value)}` : undefined
               }

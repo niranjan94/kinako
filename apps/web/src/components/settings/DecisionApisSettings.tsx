@@ -11,7 +11,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { MoreVertical, PlusIcon } from "lucide-react";
 import { useState } from "react";
-import { T, useGT, Var } from "gt-react";
+import { plural, part, T, useGT, Var } from "gt-react";
 
 import { APP_BASE_NAME } from "../../branding";
 import {
@@ -94,11 +94,8 @@ export function DecisionApisSettings({
       >
         {apis.length === 0 ? (
           <SettingsRow
-            title={gt("No decision APIs yet")}
-            description={gt(
-              "Connect System One to review {app} Auto requests with a model built for yes or no decisions.",
-              { app: APP_BASE_NAME },
-            )}
+            title={gt`No decision APIs yet`}
+            description={gt`Connect System One to review ${{ app: APP_BASE_NAME }} Auto requests with a model built for yes or no decisions.`}
           />
         ) : null}
         {apis.map(([id, config]) => {
@@ -109,7 +106,7 @@ export function DecisionApisSettings({
               title={name}
               description={
                 <span className="block truncate">
-                  {config.enabled ? "" : gt("Off · ")}
+                  {config.enabled ? "" : gt`Off · `}
                   {config.baseUrl.replace(/^https?:\/\//, "")}
                 </span>
               }
@@ -122,7 +119,7 @@ export function DecisionApisSettings({
                           <Button
                             size="icon-sm"
                             variant="ghost-muted"
-                            aria-label={gt("More actions for {name}", { name })}
+                            aria-label={gt`More actions for ${{ name }}`}
                           />
                         }
                       >
@@ -142,7 +139,7 @@ export function DecisionApisSettings({
                       onCheckedChange={(enabled) =>
                         updateSettings({ decisionApis: { [id]: { ...config, enabled } } })
                       }
-                      aria-label={gt("Enable {name}", { name })}
+                      aria-label={gt`Enable ${{ name }}`}
                     />
                   </div>
                 )
@@ -288,14 +285,11 @@ function DecisionApiDialog({
         <DialogHeader>
           <DialogTitle>
             {existing
-              ? gt("Edit {name}", { name: decisionApiDisplayName(existing) })
-              : gt("Add a decision API")}
+              ? gt`Edit ${{ name: decisionApiDisplayName(existing) }}`
+              : gt`Add a decision API`}
           </DialogTitle>
           <DialogDescription>
-            {gt(
-              "System One answers whether a request looks safe, with how sure it is. {app} Auto uses it to decide which requests to approve. Your API key is stored on this environment.",
-              { app: APP_BASE_NAME },
-            )}
+            {gt`System One answers whether a request looks safe, with how sure it is. ${{ app: APP_BASE_NAME }} Auto uses it to decide which requests to approve. Your API key is stored on this environment.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -314,7 +308,7 @@ function DecisionApiDialog({
                   </Label>
                   <SecretSourceInput
                     id="decision-api-key"
-                    aria-label={gt("API key")}
+                    aria-label={gt`API key`}
                     value={keyDraft}
                     configured={storedKey !== ""}
                     sources={secretSources}
@@ -363,14 +357,8 @@ function DecisionApiDialog({
           ) : (
             <p role="status" className="text-sm text-muted-foreground">
               {connected.testedModel
-                ? gt(
-                    "{count, plural, one {{name} is connected and lists {count} model. {model} answered a test question.} other {{name} is connected and lists {count} models. {model} answered a test question.}}",
-                    { name, count: connected.modelCount, model: connected.testedModel },
-                  )
-                : gt(
-                    "{count, plural, one {{name} is connected and lists {count} model.} other {{name} is connected and lists {count} models.}}",
-                    { name, count: connected.modelCount },
-                  )}
+                ? gt`${plural({ count: connected.modelCount }, { one: part`${{ name }} is connected and lists ${{ count: connected.modelCount }} model. ${{ model: connected.testedModel }} answered a test question.`, other: part`${{ name }} is connected and lists ${{ count: connected.modelCount }} models. ${{ model: connected.testedModel }} answered a test question.` })}`
+                : gt`${plural({ count: connected.modelCount }, { one: part`${{ name }} is connected and lists ${{ count: connected.modelCount }} model.`, other: part`${{ name }} is connected and lists ${{ count: connected.modelCount }} models.` })}`}
             </p>
           )}
         </DialogPanel>
@@ -382,7 +370,7 @@ function DecisionApiDialog({
               </Button>
               <Button onClick={() => void connect()} disabled={!canConnect || checking}>
                 {checking ? <Spinner /> : null}
-                {checking ? gt("Connecting") : existing ? gt("Save and test") : gt("Connect")}
+                {checking ? gt`Connecting` : existing ? gt`Save and test` : gt`Connect`}
               </Button>
             </>
           ) : (
@@ -398,8 +386,8 @@ function DecisionApiDialog({
                   }}
                 >
                   {used
-                    ? gt("Reviewing {app} Auto requests", { app: APP_BASE_NAME })
-                    : gt("Use for {app} Auto", { app: APP_BASE_NAME })}
+                    ? gt`Reviewing ${{ app: APP_BASE_NAME }} Auto requests`
+                    : gt`Use for ${{ app: APP_BASE_NAME }} Auto`}
                 </Button>
               ) : null}
               <Button autoFocus onClick={onClose}>

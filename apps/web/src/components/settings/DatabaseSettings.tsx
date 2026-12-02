@@ -49,14 +49,14 @@ function ConnectionLoader({
   const { error, allowed } = useDatabaseConnections(environmentId, projectId);
   return error ? (
     <SettingsRow
-      title={gt("Could not load connections on {label}", { label })}
+      title={gt`Could not load connections on ${{ label }}`}
       description={error}
       role="alert"
     />
   ) : !allowed ? (
     <SettingsRow
-      title={gt("No database access on {label}", { label })}
-      description={gt("Database access requires terminal permission on this environment.")}
+      title={gt`No database access on ${{ label }}`}
+      description={gt`Database access requires terminal permission on this environment.`}
     />
   ) : null;
 }
@@ -85,7 +85,7 @@ function ConnectionRow({
           <span className="truncate">{connection.name}</span>
           {connection.readOnly && (
             <Badge size="sm" variant="outline">
-              {gt("Read-only")}
+              {gt`Read-only`}
             </Badge>
           )}
         </span>
@@ -101,10 +101,10 @@ function ConnectionRow({
       control={
         <>
           <Button size="sm" variant="outline" disabled={!canEdit} onClick={onEdit}>
-            {gt("Edit")}
+            {gt`Edit`}
           </Button>
           <Button size="sm" variant="ghost" disabled={!canEdit} onClick={onDelete}>
-            {gt("Delete")}
+            {gt`Delete`}
           </Button>
         </>
       }
@@ -170,12 +170,10 @@ export function DatabaseSettings() {
   const remove = async (connection: DatabaseConnection, environmentId: EnvironmentId) => {
     const confirmed = await ensureLocalApi().dialogs.confirm(
       [
-        gt("Delete {name}?", { name: connection.name }),
+        gt`Delete ${{ name: connection.name }}?`,
         connection.level === "global"
-          ? gt(
-              "The connection is removed from every reachable environment. Offline environments keep their copy until you delete it here.",
-            )
-          : gt("Its stored password is removed too. Database contents are not affected."),
+          ? gt`The connection is removed from every reachable environment. Offline environments keep their copy until you delete it here.`
+          : gt`Its stored password is removed too. Database contents are not affected.`,
       ].join("\n"),
       { variant: "destructive" },
     );
@@ -197,10 +195,7 @@ export function DatabaseSettings() {
     const failures = results.filter((item) => !item.ok);
     setMessage(
       failures.length
-        ? gt(
-            "{count} environment(s) could not delete this connection. Reconnect and delete the remaining copies.",
-            { count: failures.length },
-          )
+        ? gt`${{ count: failures.length }} environment(s) could not delete this connection. Reconnect and delete the remaining copies.`
         : null,
     );
     if (connection.level === "global")
@@ -219,7 +214,7 @@ export function DatabaseSettings() {
     <SettingsPageContainer>
       <SettingsSection
         id="database-connections"
-        title={gt("Databases")}
+        title={gt`Databases`}
         headerAction={
           <Button
             size="xs"
@@ -227,7 +222,7 @@ export function DatabaseSettings() {
             disabled={!initialEnvironment}
             onClick={() => initialEnvironment && setEditing({ environmentId: initialEnvironment })}
           >
-            {gt("New connection")}
+            {gt`New connection`}
           </Button>
         }
       >
@@ -240,7 +235,7 @@ export function DatabaseSettings() {
           />
         ))}
         {message && (
-          <SettingsRow title={gt("Some copies remain")} description={message} role="status" />
+          <SettingsRow title={gt`Some copies remain`} description={message} role="status" />
         )}
         {coverage.map((entry) => {
           const source = entry.copies.find(
@@ -256,12 +251,9 @@ export function DatabaseSettings() {
               connection={entry.connection}
               environmentId={source.environmentId}
               status={[
-                gt("All environments · on {count} of {total}", {
-                  count: entry.copies.length,
-                  total: environments.length,
-                }),
-                entry.older.length ? gt("{count} out of date", { count: entry.older.length }) : "",
-                orphaned ? gt("Deleted elsewhere; delete this copy here") : "",
+                gt`All environments · on ${{ count: entry.copies.length }} of ${{ total: environments.length }}`,
+                entry.older.length ? gt`${{ count: entry.older.length }} out of date` : "",
+                orphaned ? gt`Deleted elsewhere; delete this copy here` : "",
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -289,7 +281,7 @@ export function DatabaseSettings() {
                         })
                       }
                     >
-                      {gt("Copy to {label}", { label: environmentLabel(id) })}
+                      {gt`Copy to ${{ label: environmentLabel(id) }}`}
                     </Button>
                   ))}
                 </div>
@@ -306,8 +298,8 @@ export function DatabaseSettings() {
               environmentId={copy.environmentId}
               status={
                 copy.connection.level === "project"
-                  ? gt("This project on {label}", { label: environmentLabel(copy.environmentId) })
-                  : gt("Every project on {label}", { label: environmentLabel(copy.environmentId) })
+                  ? gt`This project on ${{ label: environmentLabel(copy.environmentId) }}`
+                  : gt`Every project on ${{ label: environmentLabel(copy.environmentId) }}`
               }
               onEdit={() => setEditing(copy)}
               onDelete={() => void remove(copy.connection, copy.environmentId)}
@@ -315,10 +307,8 @@ export function DatabaseSettings() {
           ))}
         {coverage.length === 0 && !copies.some((copy) => copy.connection.level !== "global") && (
           <SettingsRow
-            title={gt("No database connections")}
-            description={gt(
-              "Add a PostgreSQL or SQLite connection to browse and query it from a thread's Databases panel. Connections open on the environment they are saved to.",
-            )}
+            title={gt`No database connections`}
+            description={gt`Add a PostgreSQL or SQLite connection to browse and query it from a thread's Databases panel. Connections open on the environment they are saved to.`}
           />
         )}
       </SettingsSection>

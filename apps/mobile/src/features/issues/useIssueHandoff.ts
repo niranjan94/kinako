@@ -84,7 +84,7 @@ export function useIssueHandoff(params: {
             { text: "", start: 0, end: 0 },
           )
         )
-          throw new Error(gt("Couldn't attach the issue to a new draft."));
+          throw new Error(gt`Couldn't attach the issue to a new draft.`);
       }
       navigation.dispatch(
         StackActions.push("Thread", {
@@ -92,8 +92,8 @@ export function useIssueHandoff(params: {
             draftId: draftKey,
             title:
               kind === "ask"
-                ? gt("Ask about {issue}", { issue: issue.displayKey })
-                : gt("Issue {issue}", { issue: issue.displayKey }),
+                ? gt`Ask about ${{ issue: issue.displayKey }}`
+                : gt`Issue ${{ issue: issue.displayKey }}`,
           },
         }),
       );
@@ -103,8 +103,8 @@ export function useIssueHandoff(params: {
     if (AsyncResult.isFailure(result)) {
       const cause = squashAtomCommandFailure(result);
       Dialog.alert(
-        gt("Couldn't open a thread"),
-        cause instanceof Error ? cause.message : gt("Try again."),
+        gt`Couldn't open a thread`,
+        cause instanceof Error ? cause.message : gt`Try again.`,
       );
     }
   };

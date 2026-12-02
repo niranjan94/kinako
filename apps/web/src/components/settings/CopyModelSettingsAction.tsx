@@ -59,14 +59,8 @@ export function CopyModelSettingsAction({
     const confirmed = await settlePromise(() =>
       ensureLocalApi().dialogs.confirm(
         canManageProviders
-          ? gt(
-              "Replace {target}''s model settings with {source}''s?\nFavorites, hidden models, model order, and custom models are replaced for providers set up the same way on both.",
-              { target: environmentLabel, source: sourceLabel },
-            )
-          : gt(
-              "Replace {target}''s model settings with {source}''s?\nFavorites, hidden models, and model order are replaced for providers set up the same way on both.",
-              { target: environmentLabel, source: sourceLabel },
-            ),
+          ? gt`Replace ${{ target: environmentLabel }}'s model settings with ${{ source: sourceLabel }}'s?\nFavorites, hidden models, model order, and custom models are replaced for providers set up the same way on both.`
+          : gt`Replace ${{ target: environmentLabel }}'s model settings with ${{ source: sourceLabel }}'s?\nFavorites, hidden models, and model order are replaced for providers set up the same way on both.`,
       ),
     );
     if (confirmed._tag !== "Success" || !confirmed.value) return;
@@ -76,10 +70,8 @@ export function CopyModelSettingsAction({
     if (!sourceSettings || !targetSettings) {
       toastManager.add({
         type: "error",
-        title: gt("Model settings not copied"),
-        description: gt("{label} disconnected. Reconnect it and try again.", {
-          label: sourceSettings ? environmentLabel : sourceLabel,
-        }),
+        title: gt`Model settings not copied`,
+        description: gt`${{ label: sourceSettings ? environmentLabel : sourceLabel }} disconnected. Reconnect it and try again.`,
       });
       return;
     }
@@ -96,18 +88,15 @@ export function CopyModelSettingsAction({
     if (result._tag === "Success") {
       toastManager.add({
         type: "success",
-        title: gt("Model settings copied"),
-        description: gt("{target} now uses {source}''s model settings.", {
-          target: environmentLabel,
-          source: sourceLabel,
-        }),
+        title: gt`Model settings copied`,
+        description: gt`${{ target: environmentLabel }} now uses ${{ source: sourceLabel }}'s model settings.`,
       });
     } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt("Model settings not copied"),
-        description: error instanceof Error ? error.message : gt("The settings update failed."),
+        title: gt`Model settings not copied`,
+        description: error instanceof Error ? error.message : gt`The settings update failed.`,
       });
     }
   };
@@ -119,16 +108,16 @@ export function CopyModelSettingsAction({
           <Button
             size="xs"
             variant="ghost-muted"
-            aria-label={gt("Copy model settings to {label}", { label: environmentLabel })}
+            aria-label={gt`Copy model settings to ${{ label: environmentLabel }}`}
           />
         }
       >
         <CopyIcon />
-        <span className="hidden sm:inline">{gt("Copy models from")}</span>
+        <span className="hidden sm:inline">{gt`Copy models from`}</span>
       </MenuTrigger>
       <MenuPopup align="end">
         <MenuGroup>
-          <MenuGroupLabel>{gt("Copy model settings from")}</MenuGroupLabel>
+          <MenuGroupLabel>{gt`Copy model settings from`}</MenuGroupLabel>
           {sources.map((source) => (
             <MenuItem
               key={source.environmentId}

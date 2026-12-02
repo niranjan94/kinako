@@ -65,8 +65,8 @@ export function FollowUpCard(props: {
       />
       <Text className="flex-1 font-sans text-sm text-foreground-muted" numberOfLines={2}>
         {display.kind === "started"
-          ? gt("{label} · Started in a new thread", { label: item.label })
-          : gt("{label} · Suggested in the original thread", { label: item.label })}
+          ? gt`${{ label: item.label }} · Started in a new thread`
+          : gt`${{ label: item.label }} · Suggested in the original thread`}
       </Text>
     </View>
   );
@@ -158,7 +158,7 @@ function SuggestedFollowUp(props: {
         </Text>
       ) : null}
       <Button
-        label={gt("Start thread")}
+        label={gt`Start thread`}
         tone="primary"
         disabled={disabled}
         onPress={() => startIn()}
@@ -174,7 +174,7 @@ function SuggestedFollowUp(props: {
             onPress={() => startIn("current")}
           >
             <Text className="font-sans text-xs text-foreground-muted">
-              {gt("This checkout", { $context: "start the follow-up in the current checkout" })}
+              {gt({ context: "start the follow-up in the current checkout" })`This checkout`}
             </Text>
           </Pressable>
           <Pressable
@@ -185,7 +185,7 @@ function SuggestedFollowUp(props: {
             className="px-1 py-1 active:opacity-60 disabled:opacity-50"
             onPress={() => startIn("worktree")}
           >
-            <Text className="font-sans text-xs text-foreground-muted">{gt("New worktree")}</Text>
+            <Text className="font-sans text-xs text-foreground-muted">{gt`New worktree`}</Text>
           </Pressable>
         </View>
         <Pressable
@@ -203,7 +203,7 @@ function SuggestedFollowUp(props: {
             )
           }
         >
-          <Text className="font-sans text-xs text-foreground-muted">{gt("Dismiss")}</Text>
+          <Text className="font-sans text-xs text-foreground-muted">{gt`Dismiss`}</Text>
         </Pressable>
       </View>
     </View>
@@ -223,8 +223,8 @@ function DismissedFollowUp(props: {
       <SymbolView name="minus" size={13} tintColor={props.iconColor} type="monochrome" />
       <Text className="flex-1 font-sans text-sm text-foreground-muted" numberOfLines={2}>
         {error === null
-          ? gt("{label} · Dismissed", { label: item.label })
-          : gt("{label} · {error}", { label: item.label, error })}
+          ? gt`${{ label: item.label }} · Dismissed`
+          : gt`${{ label: item.label }} · ${{ error }}`}
       </Text>
       <Pressable
         accessibilityRole="button"
@@ -241,7 +241,7 @@ function DismissedFollowUp(props: {
           )
         }
       >
-        <Text className="font-sans text-xs text-foreground-muted">{gt("Restore")}</Text>
+        <Text className="font-sans text-xs text-foreground-muted">{gt`Restore`}</Text>
       </Pressable>
     </View>
   );

@@ -230,7 +230,7 @@ function ImportAgentSessionDialog({ projectRef }: { readonly projectRef: ScopedP
               {listState.sessions.map((session) => {
                 const key = sessionKey(session);
                 const label = providerLabel(session.provider);
-                const title = session.title.trim() || gt("Untitled session");
+                const title = session.title.trim() || gt`Untitled session`;
                 const isOpen = session.importedThreadId !== null;
                 const isPending = pendingKey === key;
                 return (
@@ -261,10 +261,10 @@ function ImportAgentSessionDialog({ projectRef }: { readonly projectRef: ScopedP
                       onClick={() => void runRowAction(session)}
                     >
                       {isOpen
-                        ? gt("Open", { $context: "opens an imported session" })
+                        ? gt({ context: "opens an imported session" })`Open`
                         : isPending
-                          ? gt("Importing...")
-                          : gt("Import", { $context: "button that imports a session" })}
+                          ? gt`Importing...`
+                          : gt({ context: "button that imports a session" })`Import`}
                     </Button>
                   </li>
                 );

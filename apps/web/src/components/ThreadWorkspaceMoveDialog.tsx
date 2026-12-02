@@ -108,21 +108,17 @@ function MoveDialog({ threadRef, onClose }: { threadRef: ScopedThreadRef; onClos
     >
       <DialogPopup>
         <DialogHeader>
-          <DialogTitle>{toLocal ? gt("Move to local") : gt("Move to worktree")}</DialogTitle>
+          <DialogTitle>{toLocal ? gt`Move to local` : gt`Move to worktree`}</DialogTitle>
           <DialogDescription>
             {toLocal
-              ? gt(
-                  "Move this conversation and its uncommitted changes. The thread must be idle and the destination clean. The local checkout will use the worktree's commit in detached HEAD mode when needed. The worktree is retained.",
-                )
-              : gt(
-                  "Move this conversation and its uncommitted changes. The thread must be idle and the destination clean. Enter a new branch name or the branch of an existing worktree at the same commit.",
-                )}
+              ? gt`Move this conversation and its uncommitted changes. The thread must be idle and the destination clean. The local checkout will use the worktree's commit in detached HEAD mode when needed. The worktree is retained.`
+              : gt`Move this conversation and its uncommitted changes. The thread must be idle and the destination clean. Enter a new branch name or the branch of an existing worktree at the same commit.`}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 px-6 py-3">
           {!toLocal && (
             <Input
-              aria-label={gt("Worktree branch")}
+              aria-label={gt`Worktree branch`}
               placeholder="feature/my-change"
               value={branch}
               disabled={busy || retry !== null}
@@ -164,7 +160,7 @@ function MoveDialog({ threadRef, onClose }: { threadRef: ScopedThreadRef; onClos
             disabled={busy || !permission || (!toLocal && !retry && !branch.trim())}
             onClick={() => void submit()}
           >
-            {busy ? gt("Moving…") : retry ? gt("Retry") : gt("Move")}
+            {busy ? gt`Moving…` : retry ? gt`Retry` : gt`Move`}
           </Button>
         </DialogFooter>
       </DialogPopup>

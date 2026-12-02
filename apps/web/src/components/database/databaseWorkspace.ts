@@ -196,11 +196,7 @@ export async function closeDatabaseTab(scope: DatabaseWorkspaceScope, tab: Datab
     tab.sql.trim() &&
     tab.sql !== tab.savedSql &&
     !(await ensureLocalApi().dialogs.confirm(
-      m(
-        msg("Close {title}?\nIts SQL is not saved to a file and will be discarded.", {
-          title: tab.title,
-        }),
-      ),
+      m(msg`Close ${{ title: tab.title }}?\nIts SQL is not saved to a file and will be discarded.`),
       { variant: "destructive" },
     ))
   )

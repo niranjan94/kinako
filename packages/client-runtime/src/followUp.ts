@@ -1,6 +1,6 @@
 import type { OrchestrationV2TurnItem, ThreadId } from "@t3tools/contracts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export type FollowUpItem = Extract<OrchestrationV2TurnItem, { readonly type: "follow_up" }>;
 
@@ -27,10 +27,7 @@ export function followUpDisplay(
 
 const USER_FACING_FAILURE_TAGS = new Set(["FollowUpError", "EnvironmentAuthorizationError"]);
 
-export function followUpFailureMessage(
-  failure: unknown,
-  resolve: MFunctionType = mFallback,
-): string {
+export function followUpFailureMessage(failure: unknown, resolve: M = mFallback): string {
   if (
     typeof failure === "object" &&
     failure !== null &&

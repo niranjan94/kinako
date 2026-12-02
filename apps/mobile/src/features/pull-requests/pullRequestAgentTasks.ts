@@ -5,7 +5,7 @@ import {
 import type { MenuAction } from "@react-native-menu/menu";
 import type { PullRequestDetail, PullRequestLinkedThreadsResult } from "@t3tools/contracts";
 import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
-import { msg } from "gt-react-native";
+import { msg, select } from "gt-react-native";
 import { m, type MessageResolver } from "../../i18n/messages";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 
@@ -99,7 +99,7 @@ export function pullRequestAgentActions(
     {
       task: "ask",
       title: resolve(
-        msg("Work on {term, select, mr {MR} cr {change request} other {PR}}", { term }),
+        msg`Work on ${select({ term }, { cr: "change request", mr: "MR", other: "PR" })}`,
       ),
       icon: "bubble.left.and.bubble.right",
       disabled: false,
@@ -113,7 +113,7 @@ export function pullRequestAgentActions(
     {
       task: "explain",
       title: resolve(
-        msg("Explain this {term, select, mr {MR} cr {change request} other {PR}}", { term }),
+        msg`Explain this ${select({ term }, { mr: "MR", cr: "change request", other: "PR" })}`,
       ),
       icon: "book",
       disabled: false,
@@ -132,7 +132,9 @@ export function pullRequestAgentActions(
     },
     {
       task: "watch",
-      title: resolve(msg("Watch {term, select, mr {MR} cr {change request} other {PR}}", { term })),
+      title: resolve(
+        msg`Watch ${select({ term }, { mr: "MR", cr: "change request", other: "PR" })}`,
+      ),
       icon: "eye",
       disabled: pr.state !== "open" || !canWatch,
     },

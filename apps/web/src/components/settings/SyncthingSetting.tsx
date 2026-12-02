@@ -18,7 +18,7 @@ export function SyncthingSetting() {
   return (
     <SettingsRow
       {...setting}
-      description={gt("Open local copies of Git-ignored files from existing Syncthing shares.")}
+      description={gt`Open local copies of Git-ignored files from existing Syncthing shares.`}
       control={
         <Switch
           aria-label={setting.title}

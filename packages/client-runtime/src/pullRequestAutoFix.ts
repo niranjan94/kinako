@@ -3,7 +3,7 @@ import {
   type ThreadPullRequestWatch,
 } from "@t3tools/contracts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export interface PullRequestAutoFixStatus {
   readonly paused: boolean;
@@ -14,7 +14,7 @@ export interface PullRequestAutoFixStatus {
 /** What a watched pull request's auto-fix is doing, or null when it is off. */
 export function pullRequestAutoFixStatus(
   watch: ThreadPullRequestWatch | undefined,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): PullRequestAutoFixStatus | null {
   const autoFix = watch?.autoFix;
   if (autoFix === undefined) return null;
@@ -24,9 +24,7 @@ export function pullRequestAutoFixStatus(
         paused: true,
         label: resolve(msg("Auto-fix paused")),
         description: resolve(
-          msg("Checks still failed after {max} fix attempts. Turn Auto-fix CI on again to retry.", {
-            max: PULL_REQUEST_AUTO_FIX_MAX_ATTEMPTS,
-          }),
+          msg`Checks still failed after ${{ max: PULL_REQUEST_AUTO_FIX_MAX_ATTEMPTS }} fix attempts. Turn Auto-fix CI on again to retry.`,
         ),
       };
     case "no-push":
@@ -46,16 +44,10 @@ export function pullRequestAutoFixStatus(
         description:
           autoFix.attempts === 0
             ? resolve(
-                msg(
-                  "The agent gets a fix turn when checks fail, up to {max} times until they pass.",
-                  { max: PULL_REQUEST_AUTO_FIX_MAX_ATTEMPTS },
-                ),
+                msg`The agent gets a fix turn when checks fail, up to ${{ max: PULL_REQUEST_AUTO_FIX_MAX_ATTEMPTS }} times until they pass.`,
               )
             : resolve(
-                msg("Fix attempt {attempt} of {max} since checks last passed.", {
-                  attempt: autoFix.attempts,
-                  max: PULL_REQUEST_AUTO_FIX_MAX_ATTEMPTS,
-                }),
+                msg`Fix attempt ${{ attempt: autoFix.attempts }} of ${{ max: PULL_REQUEST_AUTO_FIX_MAX_ATTEMPTS }} since checks last passed.`,
               ),
       };
   }
@@ -64,7 +56,7 @@ export function pullRequestAutoFixStatus(
 /** The toggle for a pull request's auto-fix: its label and the `autoFix` it sends. */
 export function pullRequestAutoFixToggle(
   watch: ThreadPullRequestWatch | undefined,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): {
   readonly label: string;
   readonly autoFix: boolean;

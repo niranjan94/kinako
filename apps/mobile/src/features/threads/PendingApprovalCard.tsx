@@ -13,7 +13,7 @@ import {
   pushHooksApprovalRows,
 } from "@t3tools/client-runtime/state/thread-requests";
 import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
-import { T, useGT, useMessages } from "gt-react-native";
+import { T, useGT, useMessages, plural, part as gtPart } from "gt-react-native";
 import { type ComponentRef, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
@@ -34,11 +34,11 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
   const gt = useGT();
   const m = useMessages();
   const options: ReadonlyArray<ProviderApprovalOption> = props.approval.options ?? [
-    { decision: "accept", label: gt("Allow once") },
-    { decision: "acceptForSession", label: gt("Allow session") },
+    { decision: "accept", label: gt`Allow once` },
+    { decision: "acceptForSession", label: gt`Allow session` },
     {
       decision: "decline",
-      label: gt("Decline", { $context: "verb, rejects the approval request" }),
+      label: gt({ context: "verb, rejects the approval request" })`Decline`,
     },
   ];
   const warning = options.find((option) => option.warning)?.warning;
@@ -54,8 +54,8 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
     <View className="gap-2.5 rounded-[20px] border border-border bg-card-alt p-4">
       <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
         {autoReview?.state === "reviewing"
-          ? gt("{app} Auto is reviewing", { app: FORK_DISPLAY_NAME })
-          : gt("Approval needed")}
+          ? gt`${{ app: FORK_DISPLAY_NAME }} Auto is reviewing`
+          : gt`Approval needed`}
       </Text>
       <Text className="font-t3-bold text-lg text-foreground">
         {pushHooks
@@ -81,10 +81,13 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
             <>
               <ApprovalTextScroll parts={detail.parts} />
               <Text className="font-sans text-xs leading-normal text-warning-foreground">
-                {gt(
-                  "{count, plural, one {… {hidden} character in the middle is not shown.} other {… {hidden} characters in the middle are not shown.}} The text ends with:",
-                  { count: detail.hiddenLength, hidden: detail.hiddenLength.toLocaleString() },
-                )}
+                {gt`${plural(
+                  { count: detail.hiddenLength },
+                  {
+                    one: gtPart`… ${{ hidden: detail.hiddenLength.toLocaleString() }} character in the middle is not shown.`,
+                    other: gtPart`… ${{ hidden: detail.hiddenLength.toLocaleString() }} characters in the middle are not shown.`,
+                  },
+                )} The text ends with:`}
               </Text>
               <ApprovalTextScroll parts={detail.tail} fromEnd />
             </>
@@ -100,7 +103,7 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
       ) : null}
       {autoReview?.state === "escalated" && autoReview.reason ? (
         <Text className="font-sans text-xs leading-normal text-foreground-secondary">
-          {gt("{app} Auto: {reason}", { app: FORK_DISPLAY_NAME, reason: autoReview.reason })}
+          {gt`${{ app: FORK_DISPLAY_NAME }} Auto: ${{ reason: autoReview.reason }}`}
         </Text>
       ) : null}
       {props.approval.fullAccessOverride ? (

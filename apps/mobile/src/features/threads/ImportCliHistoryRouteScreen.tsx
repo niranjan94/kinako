@@ -36,7 +36,7 @@ import {
 } from "@t3tools/contracts";
 import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import * as Haptics from "expo-haptics";
-import { msg, T, useGT, useMessages, Var } from "gt-react-native";
+import { plural, part, msg, T, useGT, useMessages, Var } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -89,7 +89,7 @@ export function ImportCliHistoryRouteScreen({
   const environmentId = firstParam(route.params?.environmentId);
   const isSheetRoot = useNavigationState((state) => state.index === 0);
   const gt = useGT();
-  const screenTitle = gt("Import CLI history");
+  const screenTitle = gt`Import CLI history`;
 
   return (
     <View className="flex-1 bg-sheet" collapsable={false}>
@@ -99,8 +99,8 @@ export function ImportCliHistoryRouteScreen({
       {isSheetRoot ? (
         <Toolbar placement="left">
           <Toolbar.Button
-            accessibilityLabel={gt("Close import")}
-            label={gt("Close")}
+            accessibilityLabel={gt`Close import`}
+            label={gt`Close`}
             onPress={() => (navigation.getParent() ?? navigation).goBack()}
           />
         </Toolbar>
@@ -123,8 +123,8 @@ export function ImportCliHistoryRouteScreen({
             <HistoryImport environmentId={EnvironmentId.make(environmentId)} />
           ) : (
             <EmptyState
-              title={gt("Environment unavailable")}
-              detail={gt("Choose a connected environment first.")}
+              title={gt`Environment unavailable`}
+              detail={gt`Choose a connected environment first.`}
             />
           )}
         </ScrollView>
@@ -142,7 +142,7 @@ function HistoryImport(props: { readonly environmentId: EnvironmentId }) {
   const environmentLabel =
     useEnvironments().environments.find(
       (environment) => environment.environmentId === environmentId,
-    )?.label ?? gt("this environment");
+    )?.label ?? gt`this environment`;
   const canImport = useAtomValue(
     serverEnvironment.importAgentSession.permissionAtom(environmentId),
   );
@@ -297,14 +297,12 @@ function HistoryImport(props: { readonly environmentId: EnvironmentId }) {
     });
   };
 
-  if (serverConfig === null) return <LoadingState label={gt("Loading...")} />;
+  if (serverConfig === null) return <LoadingState label={gt`Loading...`} />;
   if (!supported) {
     return (
       <EmptyState
-        title={gt("Not available on this environment")}
-        detail={gt("Update {appName} on this environment to import CLI history.", {
-          appName: FORK_DISPLAY_NAME,
-        })}
+        title={gt`Not available on this environment`}
+        detail={gt`Update ${{ appName: FORK_DISPLAY_NAME }} on this environment to import CLI history.`}
       />
     );
   }
@@ -317,7 +315,7 @@ function HistoryImport(props: { readonly environmentId: EnvironmentId }) {
       title: group.label,
       items: group.candidates,
     })),
-    ...(other.length > 0 ? [{ key: "other", title: gt("Other folders"), items: other }] : []),
+    ...(other.length > 0 ? [{ key: "other", title: gt`Other folders`, items: other }] : []),
   ];
   const plan: ReadonlyArray<AgentSessionImportFolder> = candidates
     .filter((candidate) => selectedPaths.has(candidate.path))
@@ -343,10 +341,7 @@ function HistoryImport(props: { readonly environmentId: EnvironmentId }) {
               ? [
                   {
                     key: agentSessionKey(session),
-                    label: gt("{title} ({folder})", {
-                      title: session.title.trim() || gt("Untitled session"),
-                      folder: folder.title,
-                    }),
+                    label: gt`${{ title: session.title.trim() || gt`Untitled session` }} (${{ folder: folder.title }})`,
                     reason: result.reason,
                   },
                 ]
@@ -387,20 +382,12 @@ function HistoryImport(props: { readonly environmentId: EnvironmentId }) {
       {summary !== null ? (
         <ListSection
           title={
-            running
-              ? stopping
-                ? gt("Stopping after current")
-                : gt("Importing")
-              : gt("Import results")
+            running ? (stopping ? gt`Stopping after current` : gt`Importing`) : gt`Import results`
           }
         >
           <View className="gap-2 px-4 py-3">
             <Text className="text-sm text-foreground">
-              {gt("{imported} imported, {alreadyImported} already imported, {failed} failed.", {
-                imported: summary.imported,
-                alreadyImported: summary.alreadyImported,
-                failed: summary.failed,
-              })}
+              {gt`${{ imported: summary.imported }} imported, ${{ alreadyImported: summary.alreadyImported }} already imported, ${{ failed: summary.failed }} failed.`}
             </Text>
             {failures.map((failure) => (
               <View key={failure.key}>
@@ -414,7 +401,7 @@ function HistoryImport(props: { readonly environmentId: EnvironmentId }) {
       <View className="gap-2">
         {running ? (
           <Button
-            label={gt("Stop after current")}
+            label={gt`Stop after current`}
             tone="secondary"
             disabled={stopping}
             onPress={() => {
@@ -425,16 +412,13 @@ function HistoryImport(props: { readonly environmentId: EnvironmentId }) {
         ) : (
           <>
             <Button
-              label={gt(
-                "{count, plural, one {Import {count} folder} other {Import {count} folders}}",
-                { count: plan.length },
-              )}
+              label={gt`${plural({ count: plan.length }, { one: part`Import ${{ count: plan.length }} folder`, other: part`Import ${{ count: plan.length }} folders` })}`}
               disabled={!canImport || plan.length === 0}
               onPress={() => void runImport(plan)}
             />
             {retryPlan.length > 0 ? (
               <Button
-                label={gt("Retry failed")}
+                label={gt`Retry failed`}
                 tone="secondary"
                 disabled={!canImport}
                 onPress={() => void runImport(retryPlan)}
@@ -444,18 +428,18 @@ function HistoryImport(props: { readonly environmentId: EnvironmentId }) {
         )}
       </View>
       {scanState === null ? (
-        <LoadingState label={gt("Looking for sessions...")} />
+        <LoadingState label={gt`Looking for sessions...`} />
       ) : scanState.status === "error" ? (
         <EmptyState
-          title={gt("Could not scan folders")}
+          title={gt`Could not scan folders`}
           detail={scanState.message}
-          actionLabel={gt("Try again")}
+          actionLabel={gt`Try again`}
           onAction={() => setScanAttempt((attempt) => attempt + 1)}
         />
       ) : candidates.length === 0 ? (
         <EmptyState
-          title={gt("No sessions")}
-          detail={gt("No Claude Code or Codex sessions found in this period.")}
+          title={gt`No sessions`}
+          detail={gt`No Claude Code or Codex sessions found in this period.`}
         />
       ) : (
         <>
@@ -470,10 +454,7 @@ function HistoryImport(props: { readonly environmentId: EnvironmentId }) {
                 <ListToggleRow
                   key={candidate.path}
                   label={candidate.title}
-                  description={gt(
-                    "{path} · {count, plural, one {{count} session} other {{count} sessions}}",
-                    { path: candidate.path, count: candidate.threadCount },
-                  )}
+                  description={gt`${{ path: candidate.path }} · ${plural({ count: candidate.threadCount }, { one: part`${{ count: candidate.threadCount }} session`, other: part`${{ count: candidate.threadCount }} sessions` })}`}
                   disabled={running}
                   value={selectedPaths.has(candidate.path)}
                   onValueChange={(checked) => toggleFolder(candidate, checked)}

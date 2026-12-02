@@ -97,10 +97,7 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
   Option.match(owner, {
     onNone: () =>
       m(
-        msg(
-          "Another {app} server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `{cli} update`. If the older launcher cannot update, run `{cli} service uninstall` and optionally reinstall with `{cli} service install` from a current CLI. Use `npx {npmPackage}@latest` if `{cli}` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen {app}. You can also set a separate T3CODE_HOME and pair with the running server.",
-        ),
-        { app: FORK_DISPLAY_NAME, cli: FORK_CLI_NAME, npmPackage: FORK_NPM_PACKAGE_NAME },
+        msg`Another ${{ app: FORK_DISPLAY_NAME }} server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try \`${{ cli: FORK_CLI_NAME }} update\`. If the older launcher cannot update, run \`${{ cli: FORK_CLI_NAME }} service uninstall\` and optionally reinstall with \`${{ cli: FORK_CLI_NAME }} service install\` from a current CLI. Use \`npx ${{ npmPackage: FORK_NPM_PACKAGE_NAME }}@nightly\` if \`${{ cli: FORK_CLI_NAME }}\` is missing or outdated, and pass \`--base-dir\` with the service's T3 home to each command. Then reopen ${{ app: FORK_DISPLAY_NAME }}. You can also set a separate T3CODE_HOME and pair with the running server.`,
       ),
     onSome: (owner) => {
       const variables = {
@@ -113,30 +110,18 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
       if (owner.serviceManaged) {
         return owner.serverVersion
           ? m(
-              msg(
-                "The {app} background service is using this T3 home (PID {pid}, port {port}, version {version}). Stop it with `{cli} service uninstall`, passing `--base-dir` with this T3 home, and reopen {app}. You can also set a separate T3CODE_HOME and pair with the running server.",
-              ),
-              variables,
+              msg`The ${{ app: variables.app }} background service is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`${{ cli: variables.cli }} service uninstall\`, passing \`--base-dir\` with this T3 home, and reopen ${{ app: variables.app }}. You can also set a separate T3CODE_HOME and pair with the running server.`,
             )
           : m(
-              msg(
-                "The {app} background service is using this T3 home (PID {pid}, port {port}). Stop it with `{cli} service uninstall`, passing `--base-dir` with this T3 home, and reopen {app}. You can also set a separate T3CODE_HOME and pair with the running server.",
-              ),
-              variables,
+              msg`The ${{ app: variables.app }} background service is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`${{ cli: variables.cli }} service uninstall\`, passing \`--base-dir\` with this T3 home, and reopen ${{ app: variables.app }}. You can also set a separate T3CODE_HOME and pair with the running server.`,
             );
       }
       return owner.serverVersion
         ? m(
-            msg(
-              "Another {app} server (for example `{cli} serve`, or one started over SSH) is using this T3 home (PID {pid}, port {port}, version {version}). If a {app} app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen {app}. You can also set a separate T3CODE_HOME and pair with the running server.",
-            ),
-            variables,
+            msg`Another ${{ app: variables.app }} server (for example \`${{ cli: variables.cli }} serve\`, or one started over SSH) is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a ${{ app: variables.app }} app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen ${{ app: variables.app }}. You can also set a separate T3CODE_HOME and pair with the running server.`,
           )
         : m(
-            msg(
-              "Another {app} server (for example `{cli} serve`, or one started over SSH) is using this T3 home (PID {pid}, port {port}). If a {app} app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen {app}. You can also set a separate T3CODE_HOME and pair with the running server.",
-            ),
-            variables,
+            msg`Another ${{ app: variables.app }} server (for example \`${{ cli: variables.cli }} serve\`, or one started over SSH) is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a ${{ app: variables.app }} app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen ${{ app: variables.app }}. You can also set a separate T3CODE_HOME and pair with the running server.`,
           );
     },
   });

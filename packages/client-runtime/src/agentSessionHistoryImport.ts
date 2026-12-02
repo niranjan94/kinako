@@ -8,7 +8,7 @@ import type {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 import { isAgentSessionRecentlyActive } from "./agentSessionImport.ts";
 
@@ -270,10 +270,10 @@ export interface AgentSessionHistoryImportDeps {
   readonly shouldStop: () => boolean;
   readonly onEvent: (event: AgentSessionImportEvent) => void;
   /** Resolves the copy this module writes into events; English when omitted. */
-  readonly resolve?: MFunctionType;
+  readonly resolve?: M;
 }
 
-function failureReason(error: unknown, resolve: MFunctionType = mFallback): string {
+function failureReason(error: unknown, resolve: M = mFallback): string {
   return error instanceof Error && error.message.length > 0
     ? error.message
     : resolve(msg("Unknown error."));

@@ -69,7 +69,7 @@ function ThreadGroupDialog(props: { readonly initialName: string }) {
           }}
         >
           <DialogHeader>
-            <DialogTitle>{renaming ? gt("Rename group") : gt("New group")}</DialogTitle>
+            <DialogTitle>{renaming ? gt`Rename group` : gt`New group`}</DialogTitle>
             <DialogDescription>
               <T>Threads with the same group name are listed together in the sidebar.</T>
             </DialogDescription>
@@ -94,8 +94,8 @@ function ThreadGroupDialog(props: { readonly initialName: string }) {
             </Button>
             <Button type="submit" disabled={trimmed === "" || trimmed === props.initialName}>
               {renaming
-                ? gt("Rename", { $context: "button that renames a group" })
-                : gt("Create", { $context: "button that creates a group" })}
+                ? gt({ context: "button that renames a group" })`Rename`
+                : gt({ context: "button that creates a group" })`Create`}
             </Button>
           </DialogFooter>
         </form>

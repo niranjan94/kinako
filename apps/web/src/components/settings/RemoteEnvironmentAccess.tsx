@@ -110,14 +110,8 @@ export function SshNetworkAccessSetting({
     if (!desktopBridge) return;
     const confirmed = await requestConfirmDialog(
       enabled
-        ? gt(
-            "Enable network access for {label}?\nOther devices on its network can connect to it directly once you pair them. Its server will restart.",
-            { label },
-          )
-        : gt(
-            "Disable network access for {label}?\nDevices connected over its network will disconnect. Its server will restart.",
-            { label },
-          ),
+        ? gt`Enable network access for ${{ label }}?\nOther devices on its network can connect to it directly once you pair them. Its server will restart.`
+        : gt`Disable network access for ${{ label }}?\nDevices connected over its network will disconnect. Its server will restart.`,
     );
     if (confirmed !== true) return;
     setIsUpdating(true);
@@ -129,9 +123,8 @@ export function SshNetworkAccessSetting({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Could not update network access"),
-            description:
-              error instanceof Error ? error.message : gt("The SSH host did not respond."),
+            title: gt`Could not update network access`,
+            description: error instanceof Error ? error.message : gt`The SSH host did not respond.`,
           }),
         );
       })
@@ -144,20 +137,20 @@ export function SshNetworkAccessSetting({
   const external = state.serverKind === "external";
   return (
     <SettingsRow
-      title={gt("Network access")}
+      title={gt`Network access`}
       description={
         external
-          ? gt("This server was started on the host itself, so its network access is set there.")
+          ? gt`This server was started on the host itself, so its network access is set there.`
           : state.networkAccess
-            ? gt("Other devices on its network can reach it.")
-            : gt("Reachable only through SSH from this device.")
+            ? gt`Other devices on its network can reach it.`
+            : gt`Reachable only through SSH from this device.`
       }
       control={
         <Switch
           checked={state.networkAccess}
           disabled={external || isUpdating}
           onCheckedChange={(checked) => void handleChange(checked)}
-          aria-label={gt("Network access for {label}", { label })}
+          aria-label={gt`Network access for ${{ label }}`}
         />
       }
     />

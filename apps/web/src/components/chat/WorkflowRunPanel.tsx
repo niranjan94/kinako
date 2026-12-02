@@ -10,7 +10,7 @@ import {
 import { NodeId, type ScopedThreadRef, type ServerProvider, ThreadId } from "@t3tools/contracts";
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { LoaderCircleIcon, SquareIcon } from "lucide-react";
-import { msg, T, useGT } from "gt-react";
+import { plural, part, msg, T, useGT } from "gt-react";
 import { useState } from "react";
 
 import ChatMarkdown from "../ChatMarkdown";
@@ -72,7 +72,7 @@ function MemberTable({
                 <button
                   type="button"
                   disabled={threadId === null}
-                  aria-label={gt("Open {title} chat", { title: member.title })}
+                  aria-label={gt`Open ${{ title: member.title }} chat`}
                   onClick={() => threadId !== null && onOpenThread(threadId)}
                   className="flex w-full min-w-0 items-center gap-2 rounded-sm text-left text-foreground/85 enabled:cursor-pointer enabled:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
                 >
@@ -124,8 +124,8 @@ function PhaseSection({
         expanded={open}
         aria-label={
           open
-            ? gt("Collapse {title} phase", { title: phase.title })
-            : gt("Expand {title} phase", { title: phase.title })
+            ? gt`Collapse ${{ title: phase.title }} phase`
+            : gt`Expand ${{ title: phase.title }} phase`
         }
         onClick={() => setOpen((value) => !value)}
         accessory={
@@ -192,7 +192,7 @@ export function WorkflowRunPanel({
 
   return (
     <section
-      aria-label={gt("Workflow {name}", { name })}
+      aria-label={gt`Workflow ${{ name }}`}
       className="flex flex-col gap-2 rounded-lg border border-border/60 bg-card/40 p-3"
     >
       <header className="flex items-start gap-2">
@@ -206,13 +206,11 @@ export function WorkflowRunPanel({
               <AgentElapsed agent={workflow} />
             </span>
             <span className="tabular-nums">
-              {gt("{count, plural, one {{count} agent} other {{count} agents}}", {
-                count: group.memberCount,
-              })}
+              {gt`${plural({ count: group.memberCount }, { one: part`${{ count: group.memberCount }} agent`, other: part`${{ count: group.memberCount }} agents` })}`}
             </span>
             {workflow.usage === null ? null : (
               <span className="tabular-nums">
-                {gt("{count} tokens", { count: formatTokens(workflow.usage.totalTokens) })}
+                {gt`${{ count: formatTokens(workflow.usage.totalTokens) }} tokens`}
               </span>
             )}
           </p>
@@ -224,7 +222,7 @@ export function WorkflowRunPanel({
                 <Button
                   size="icon-xs"
                   variant="ghost-destructive"
-                  aria-label={gt("Stop workflow {name}", { name })}
+                  aria-label={gt`Stop workflow ${{ name }}`}
                   disabled={stopping}
                   onClick={stop}
                 />
@@ -236,7 +234,7 @@ export function WorkflowRunPanel({
                 <SquareIcon aria-hidden className="size-3 fill-current" />
               )}
             </TooltipTrigger>
-            <TooltipPopup side="left">{gt("Stop entire workflow")}</TooltipPopup>
+            <TooltipPopup side="left">{gt`Stop entire workflow`}</TooltipPopup>
           </Tooltip>
         ) : null}
       </header>
@@ -269,9 +267,7 @@ export function WorkflowRunPanel({
             <CollapsibleSectionHeader
               variant="panel"
               expanded={scriptOpen}
-              aria-label={
-                scriptOpen ? gt("Collapse workflow script") : gt("Expand workflow script")
-              }
+              aria-label={scriptOpen ? gt`Collapse workflow script` : gt`Expand workflow script`}
               onClick={() => setScriptOpen((value) => !value)}
             >
               <T>Script</T>

@@ -4,7 +4,7 @@ import type {
   HostResourcesSnapshot,
 } from "@t3tools/contracts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export const HOST_RESOURCES_REFRESH_MS = 5_000;
 export const HOST_RESOURCES_HISTORY_REFRESH_MS = 30_000;
@@ -29,7 +29,7 @@ function byteMeter(
   kind: "memory" | "disk",
   availableBytes: number,
   totalBytes: number,
-  resolve: MFunctionType,
+  resolve: M,
 ) {
   const usedBytes = Math.max(0, totalBytes - availableBytes);
   return {
@@ -44,7 +44,7 @@ function byteMeter(
 /** CPU, memory, and (when the server reports it) disk usage of an environment's machine. */
 export function hostResourceMeters(
   snapshot: HostResourcesSnapshot,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): readonly HostResourceMeter[] {
   const meters: HostResourceMeter[] = [
     {

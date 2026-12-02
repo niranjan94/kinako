@@ -4,7 +4,7 @@ import {
   PUSH_HOOKS_APPROVAL_LABEL,
   PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@t3tools/client-runtime/state/thread-requests";
-import { msg, T, useMessages, Var } from "gt-react";
+import { msg, T, useMessages, Var, type Msg } from "gt-react";
 import { BotIcon, ShieldIcon } from "lucide-react";
 import { APP_BASE_NAME } from "~/branding";
 import { memo, use } from "react";
@@ -22,7 +22,7 @@ const APPROVAL_PRESENTATION = {
   command: {
     icon: "terminal",
     label: msg("Command approval"),
-    detailLabel: msg("Command", { $context: "noun, shell command awaiting approval" }),
+    detailLabel: msg({ context: "noun, shell command awaiting approval" })`Command`,
   },
   "file-change": {
     icon: "square-pen",
@@ -42,7 +42,7 @@ const APPROVAL_PRESENTATION = {
   },
 } satisfies Record<
   PendingApproval["requestKind"],
-  { icon: WorkEntryIconName; label: string; detailLabel: string }
+  { icon: WorkEntryIconName; label: string; detailLabel: string | Msg }
 >;
 
 export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalRow({

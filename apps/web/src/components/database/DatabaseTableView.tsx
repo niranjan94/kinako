@@ -149,12 +149,12 @@ function TableView({
     ),
   );
   if (!allowed)
-    return <p className="p-3 text-sm">{gt("Database access requires terminal permission.")}</p>;
+    return <p className="p-3 text-sm">{gt`Database access requires terminal permission.`}</p>;
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <form
         className="flex h-8 shrink-0 items-center gap-1 border-b px-1"
-        aria-label={gt("Filter {title}", { title: tab.title })}
+        aria-label={gt`Filter ${{ title: tab.title }}`}
         onSubmit={(event) => {
           event.preventDefault();
           void loadTable(tab.id);
@@ -162,7 +162,7 @@ function TableView({
       >
         <DatabaseToolbarButton
           type="button"
-          label={gt("Reload rows")}
+          label={gt`Reload rows`}
           disabled={tab.loading}
           onClick={() => void loadTable(tab.id)}
         >
@@ -199,7 +199,7 @@ function TableView({
           />
         </div>
         <DatabaseToolbarButton
-          label={gt("Apply filter (Enter)")}
+          label={gt`Apply filter (Enter)`}
           type="submit"
           disabled={tab.loading}
         >
@@ -232,7 +232,7 @@ function TableView({
         ) : (
           <div className="flex flex-1 items-center justify-center gap-2 px-6 text-xs text-muted-foreground">
             {!tab.error && <Spinner size="sm" tone="muted" />}
-            {tab.error ? gt("Fix the filter and apply it again.") : gt("Loading rows…")}
+            {tab.error ? gt`Fix the filter and apply it again.` : gt`Loading rows…`}
           </div>
         )}
       </div>

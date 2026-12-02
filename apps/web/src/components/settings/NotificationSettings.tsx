@@ -39,10 +39,7 @@ export function NotificationSettings() {
         {...searchableSetting("thread-notifications")}
         description={
           permissionMessage ??
-          gt(
-            "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while {app} is open.",
-            { app: APP_BASE_NAME },
-          )
+          gt`System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while ${{ app: APP_BASE_NAME }} is open.`
         }
         control={
           <Select
@@ -61,9 +58,7 @@ export function NotificationSettings() {
               if (hasDesktopNotifications(value)) {
                 if (typeof Notification === "undefined" || !window.isSecureContext) {
                   setPermissionMessage(
-                    gt(
-                      "Notifications need a supported browser over HTTPS, or the desktop app. Sound only is still available.",
-                    ),
+                    gt`Notifications need a supported browser over HTTPS, or the desktop app. Sound only is still available.`,
                   );
                   return;
                 }
@@ -72,17 +67,13 @@ export function NotificationSettings() {
                 setRequesting(false);
                 if (permission._tag === "Failure") {
                   setPermissionMessage(
-                    gt(
-                      "Notifications are unavailable in this browser. Sound only is still available.",
-                    ),
+                    gt`Notifications are unavailable in this browser. Sound only is still available.`,
                   );
                   return;
                 }
                 if (permission.value !== "granted") {
                   setPermissionMessage(
-                    gt(
-                      "Allow notifications in your browser or system settings, then choose this option again. Sound only is still available.",
-                    ),
+                    gt`Allow notifications in your browser or system settings, then choose this option again. Sound only is still available.`,
                   );
                   return;
                 }
@@ -93,7 +84,7 @@ export function NotificationSettings() {
             <SelectTrigger
               size="sm"
               className="w-full sm:w-56"
-              aria-label={gt("Thread notifications")}
+              aria-label={gt`Thread notifications`}
             >
               <SelectValue>{m(NOTIFICATION_MODE_LABELS[mode])}</SelectValue>
             </SelectTrigger>
@@ -109,7 +100,7 @@ export function NotificationSettings() {
       />
       {hasNotificationSound(mode) && (
         <SettingsRow
-          title={gt("Sound theme")}
+          title={gt`Sound theme`}
           description={
             <T>
               Choose a pair for completed threads and threads needing attention. Additional themes
@@ -135,7 +126,7 @@ export function NotificationSettings() {
                   updateSettings({ notificationSoundTheme: value });
                 }}
               >
-                <SelectTrigger size="sm" aria-label={gt("Notification sound theme")}>
+                <SelectTrigger size="sm" aria-label={gt`Notification sound theme`}>
                   <SelectValue>{m(NOTIFICATION_SOUND_THEMES[theme].label)}</SelectValue>
                 </SelectTrigger>
                 <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -154,8 +145,8 @@ export function NotificationSettings() {
                     size="xs"
                     aria-label={
                       kind === "completion"
-                        ? gt("Preview completion sound")
-                        : gt("Preview attention sound")
+                        ? gt`Preview completion sound`
+                        : gt`Preview attention sound`
                     }
                     onClick={async () => {
                       await unlockNotificationAudio(theme);
@@ -174,8 +165,8 @@ export function NotificationSettings() {
                   >
                     <PlayIcon aria-hidden="true" />
                     {kind === "completion"
-                      ? gt("Completed", { $context: "sound preview button" })
-                      : gt("Attention", { $context: "sound preview button" })}
+                      ? gt({ context: "sound preview button" })`Completed`
+                      : gt({ context: "sound preview button" })`Attention`}
                   </Button>
                 ))}
               </div>

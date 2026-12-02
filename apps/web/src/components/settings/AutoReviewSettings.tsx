@@ -120,14 +120,12 @@ export function AutoReviewSettingsSection() {
       return config?.enabled === true && config.baseUrl === shown.baseUrl;
     })
       ? null
-      : gt(
-          "This decision API is not set up on every selected environment. Select an environment to choose its reviewer separately.",
-        );
+      : gt`This decision API is not set up on every selected environment. Select an environment to choose its reviewer separately.`;
   };
   const saveModel = (selection: ModelSelection | null) =>
     updateSettings({ autoReviewModelSelection: selection });
   const rejectModel = (reason: string) =>
-    toastManager.add({ type: "error", title: gt("Reviewer model not saved"), description: reason });
+    toastManager.add({ type: "error", title: gt`Reviewer model not saved`, description: reason });
 
   const threshold = settings.autoReviewConfidenceThreshold;
   const thresholdOptions = [...new Set([...CONFIDENCE_THRESHOLD_PRESETS, threshold])].toSorted(
@@ -136,21 +134,18 @@ export function AutoReviewSettingsSection() {
   const showModelRows = mixedRulesOnly || !settings.autoReviewRulesOnly;
 
   return (
-    <SettingsSection id="auto-review" title={gt("{app} Auto", { app: APP_BASE_NAME })}>
+    <SettingsSection id="auto-review" title={gt`${{ app: APP_BASE_NAME }} Auto`}>
       <SettingsRow
         serverScoped
         settingKeys={["autoReviewRulesOnly"]}
         {...setting("auto-review-rules-only")}
-        description={gt(
-          "In {app} Auto, routine local actions run and risky ones ask you first. The provider's sandbox still applies. Rules only skips the reviewer model, so anything the rules don't settle asks you.",
-          { app: APP_BASE_NAME },
-        )}
+        description={gt`In ${{ app: APP_BASE_NAME }} Auto, routine local actions run and risky ones ask you first. The provider's sandbox still applies. Rules only skips the reviewer model, so anything the rules don't settle asks you.`}
         control={
           <ScopedSwitch
             settingKeys={["autoReviewRulesOnly"]}
             checked={settings.autoReviewRulesOnly}
             onCheckedChange={(checked) => updateSettings({ autoReviewRulesOnly: Boolean(checked) })}
-            aria-label={gt("Rules only")}
+            aria-label={gt`Rules only`}
           />
         }
       />
@@ -160,9 +155,7 @@ export function AutoReviewSettingsSection() {
           serverScoped
           settingKeys={["autoReviewModelSelection"]}
           {...setting("auto-review-model")}
-          description={gt(
-            "Reviews requests the rules don't settle. Decision APIs from Providers also appear here. When off, the text generation model reviews.",
-          )}
+          description={gt`Reviews requests the rules don't settle. Decision APIs from Providers also appear here. When off, the text generation model reviews.`}
           control={
             !hasServerTargets ? (
               <span className="text-sm text-muted-foreground">
@@ -179,8 +172,8 @@ export function AutoReviewSettingsSection() {
                     instanceEntries={entries}
                     modelOptionsByInstance={modelOptionsByInstance}
                     triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                    triggerAriaLabel={gt("Reviewer model")}
-                    {...(mixedModel ? { triggerLabel: gt("Mixed") } : {})}
+                    triggerAriaLabel={gt`Reviewer model`}
+                    {...(mixedModel ? { triggerLabel: gt`Mixed` } : {})}
                     {...(environmentId
                       ? {
                           onOpenProviderSetup: (instanceId: ProviderInstanceId) => {
@@ -241,7 +234,7 @@ export function AutoReviewSettingsSection() {
                     }
                     saveModel(createModelSelection(seed.instanceId, seed.model, seed.options));
                   }}
-                  aria-label={gt("Use a separate reviewer model")}
+                  aria-label={gt`Use a separate reviewer model`}
                 />
               </div>
             )
@@ -254,13 +247,11 @@ export function AutoReviewSettingsSection() {
           serverScoped
           settingKeys={["autoReviewConfidenceThreshold"]}
           {...setting("auto-review-confidence")}
-          description={gt(
-            "How sure the decision API must be that a request is safe before it runs. Anything less certain asks you.",
-          )}
+          description={gt`How sure the decision API must be that a request is safe before it runs. Anything less certain asks you.`}
           resetAction={
             threshold !== DEFAULT_UNIFIED_SETTINGS.autoReviewConfidenceThreshold ? (
               <SettingResetButton
-                ariaLabel={gt("Reset reviewer confidence to default")}
+                ariaLabel={gt`Reset reviewer confidence to default`}
                 onClick={() =>
                   updateSettings({
                     autoReviewConfidenceThreshold:
@@ -281,11 +272,11 @@ export function AutoReviewSettingsSection() {
               <SelectTrigger
                 size="sm"
                 className="w-full sm:w-32"
-                aria-label={gt("Reviewer confidence")}
+                aria-label={gt`Reviewer confidence`}
               >
                 <SelectValue>
                   {(value: string | null) =>
-                    value === null ? gt("Mixed") : formatPercent(Number(value))
+                    value === null ? gt`Mixed` : formatPercent(Number(value))
                   }
                 </SelectValue>
               </SelectTrigger>
@@ -306,13 +297,11 @@ export function AutoReviewSettingsSection() {
           serverScoped
           settingKeys={["autoReviewPolicyInstructions"]}
           {...setting("auto-review-instructions")}
-          description={gt(
-            "Tell the reviewer what this work allows or should always ask about. Built-in safety rules still apply.",
-          )}
+          description={gt`Tell the reviewer what this work allows or should always ask about. Built-in safety rules still apply.`}
           resetAction={
             mixedInstructions || settings.autoReviewPolicyInstructions !== "" ? (
               <SettingResetButton
-                ariaLabel={gt("Reset reviewer instructions to default")}
+                ariaLabel={gt`Reset reviewer instructions to default`}
                 onClick={() => updateSettings({ autoReviewPolicyInstructions: "" })}
               />
             ) : null
@@ -321,7 +310,7 @@ export function AutoReviewSettingsSection() {
           <div className="mt-3 max-w-2xl pb-3.5">
             <Textarea
               key={`${scopeKey}:${mixedInstructions}:${settings.autoReviewPolicyInstructions}`}
-              aria-label={gt("Reviewer instructions")}
+              aria-label={gt`Reviewer instructions`}
               onChange={() => {
                 instructionsEdited.current = true;
               }}
@@ -329,10 +318,8 @@ export function AutoReviewSettingsSection() {
               defaultValue={mixedInstructions ? "" : settings.autoReviewPolicyInstructions}
               placeholder={
                 mixedInstructions
-                  ? gt("Mixed. Enter instructions to apply to all selected targets.")
-                  : gt(
-                      "Running the test suite and installing dev dependencies is fine. Always ask before touching the database or anything outside this repository.",
-                    )
+                  ? gt`Mixed. Enter instructions to apply to all selected targets.`
+                  : gt`Running the test suite and installing dev dependencies is fine. Always ask before touching the database or anything outside this repository.`
               }
               onBlur={(event) => {
                 const value = event.target.value.trim();

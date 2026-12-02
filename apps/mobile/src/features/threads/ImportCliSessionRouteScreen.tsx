@@ -66,7 +66,7 @@ export function ImportCliSessionRouteScreen({
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const gt = useGT();
-  const screenTitle = gt("Import CLI session");
+  const screenTitle = gt`Import CLI session`;
   const environmentId = firstParam(route.params?.environmentId);
   const projectId = firstParam(route.params?.projectId);
   const project = useProjects().find(
@@ -84,8 +84,8 @@ export function ImportCliSessionRouteScreen({
       {isSheetRoot ? (
         <Toolbar placement="left">
           <Toolbar.Button
-            accessibilityLabel={gt("Cancel import")}
-            label={gt("Cancel")}
+            accessibilityLabel={gt`Cancel import`}
+            label={gt`Cancel`}
             onPress={() => (navigation.getParent() ?? navigation).goBack()}
           />
         </Toolbar>
@@ -108,8 +108,8 @@ export function ImportCliSessionRouteScreen({
             <ProjectSessions project={project} />
           ) : (
             <EmptyState
-              title={gt("Project unavailable")}
-              detail={gt("This project is not on a connected environment.")}
+              title={gt`Project unavailable`}
+              detail={gt`This project is not on a connected environment.`}
             />
           )}
         </ScrollView>
@@ -221,10 +221,8 @@ function ProjectSessions(props: { readonly project: EnvironmentProject }) {
   if (!supported) {
     return (
       <EmptyState
-        title={gt("Not available on this environment")}
-        detail={gt("Update {appName} on this environment to import CLI sessions.", {
-          appName: FORK_DISPLAY_NAME,
-        })}
+        title={gt`Not available on this environment`}
+        detail={gt`Update ${{ appName: FORK_DISPLAY_NAME }} on this environment to import CLI sessions.`}
       />
     );
   }
@@ -234,9 +232,9 @@ function ProjectSessions(props: { readonly project: EnvironmentProject }) {
   if (state.status === "error") {
     return (
       <EmptyState
-        title={gt("Could not load sessions")}
+        title={gt`Could not load sessions`}
         detail={state.message}
-        actionLabel={gt("Try again")}
+        actionLabel={gt`Try again`}
         onAction={() => setLoadAttempt((attempt) => attempt + 1)}
       />
     );
@@ -244,8 +242,8 @@ function ProjectSessions(props: { readonly project: EnvironmentProject }) {
   if (state.sessions.length === 0) {
     return (
       <EmptyState
-        title={gt("No sessions")}
-        detail={gt("No Claude Code or Codex sessions found for this folder.")}
+        title={gt`No sessions`}
+        detail={gt`No Claude Code or Codex sessions found for this folder.`}
       />
     );
   }
@@ -267,7 +265,7 @@ function ProjectSessions(props: { readonly project: EnvironmentProject }) {
             session={session}
             isLast={index === state.sessions.length - 1}
             recentlyActive={isAgentSessionRecentlyActive(session, state.loadedAtMs)}
-            actionLabel={importedThreadId ? gt("Open") : gt("Import")}
+            actionLabel={importedThreadId ? gt`Open` : gt`Import`}
             importing={importingKey === key}
             disabled={importedThreadId ? false : !canImport || importingKey !== null}
             onPress={() => {
@@ -290,7 +288,7 @@ function LoadingState() {
   return (
     <View className="items-center py-16">
       <AppActivityIndicator colorClassName="accent-icon" />
-      <Text className="mt-3 text-sm text-foreground-muted">{gt("Loading sessions...")}</Text>
+      <Text className="mt-3 text-sm text-foreground-muted">{gt`Loading sessions...`}</Text>
     </View>
   );
 }
@@ -305,20 +303,13 @@ function SessionRow(props: {
   readonly onPress: () => void;
 }) {
   const gt = useGT();
-  const title = props.session.title.trim() || gt("Untitled session");
+  const title = props.session.title.trim() || gt`Untitled session`;
   const providerLabel = props.session.provider === "claudeAgent" ? "Claude Code" : "Codex";
-  const subtitle = gt("{provider} · {time}", {
-    provider: providerLabel,
-    time: relativeTime(props.session.updatedAt),
-  });
+  const subtitle = gt`${{ provider: providerLabel }} · ${{ time: relativeTime(props.session.updatedAt) }}`;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={gt("{action} {title}, {subtitle}", {
-        action: props.actionLabel,
-        title,
-        subtitle,
-      })}
+      accessibilityLabel={gt`${{ action: props.actionLabel }} ${{ title }}, ${{ subtitle }}`}
       accessibilityState={{ disabled: props.disabled, busy: props.importing }}
       className={cn(
         "min-h-14 flex-row items-center gap-3 bg-grouped-card px-4 py-3 active:bg-subtle",
@@ -337,7 +328,7 @@ function SessionRow(props: {
         </Text>
         {props.recentlyActive ? (
           <Text className="text-xs font-t3-medium text-warning-foreground">
-            {gt("May still be open in a terminal. Close it there first.")}
+            {gt`May still be open in a terminal. Close it there first.`}
           </Text>
         ) : null}
       </View>

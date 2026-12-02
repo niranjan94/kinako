@@ -338,7 +338,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               {show.contextWindow && props.contextWindow ? (
                 <ThreadDetailsSection
                   headingId="thread-details-context-usage-heading"
-                  title={gt("Context usage")}
+                  title={gt`Context usage`}
                   separated={false}
                   showHeading={false}
                 >

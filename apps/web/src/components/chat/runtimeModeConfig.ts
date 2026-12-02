@@ -8,8 +8,8 @@ import {
   type RuntimeMode,
   runtimeModeRank,
 } from "@t3tools/contracts";
-import { msg } from "gt-react";
 import { APP_BASE_NAME } from "~/branding";
+import { msg, type Msg } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 import {
   BotIcon,
@@ -20,12 +20,9 @@ import {
   ShieldOffIcon,
 } from "lucide-react";
 
-export const runtimeModeConfig: Record<
-  RuntimeMode,
-  { label: string; description: string; icon: LucideIcon }
-> = {
+export const runtimeModeConfig = {
   "approval-required": {
-    label: msg("Supervised", { $context: "permission mode, agent asks before acting" }),
+    label: msg({ context: "permission mode, agent asks before acting" })`Supervised`,
     description: msg("Ask before commands and file changes."),
     icon: LockIcon,
   },
@@ -35,18 +32,15 @@ export const runtimeModeConfig: Record<
     icon: PenLineIcon,
   },
   auto: {
-    label: msg("Auto", { $context: "permission mode, provider approves routine actions" }),
+    label: msg({ context: "permission mode, provider approves routine actions" })`Auto`,
     description: msg("Supported providers approve routine actions; others still ask."),
     icon: ShieldCheckIcon,
   },
   "host-auto": {
-    label: msg("{app} Auto", {
-      app: APP_BASE_NAME,
-      $context: "permission mode, the app reviews each request before it runs",
-    }),
-    description: msg("{app} approves routine local actions and asks you about the rest.", {
-      app: APP_BASE_NAME,
-    }),
+    label: msg({
+      context: "permission mode, the app reviews each request before it runs",
+    })`${{ app: APP_BASE_NAME }} Auto`,
+    description: msg`${{ app: APP_BASE_NAME }} approves routine local actions and asks you about the rest.`,
     icon: BotIcon,
   },
   "full-access": {
@@ -55,7 +49,10 @@ export const runtimeModeConfig: Record<
     // An open lock reads like a closed one at small sizes; a crossed shield does not.
     icon: ShieldOffIcon,
   },
-};
+} satisfies Record<
+  RuntimeMode,
+  { label: string | Msg; description: string | Msg; icon: LucideIcon }
+>;
 
 export const runtimeModeOptions = Object.keys(runtimeModeConfig) as RuntimeMode[];
 
@@ -146,10 +143,7 @@ export function runtimeModeDenial(
     return undefined;
   }
   return resolve(
-    msg("{organization} limits threads to {mode}.", {
-      organization: managedPolicy!.organization,
-      mode: resolve(runtimeModeConfig[ceiling].label),
-    }),
+    msg`${{ organization: managedPolicy!.organization }} limits threads to ${{ mode: resolve(runtimeModeConfig[ceiling].label) }}.`,
   );
 }
 

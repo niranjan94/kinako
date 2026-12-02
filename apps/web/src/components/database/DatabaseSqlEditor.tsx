@@ -94,10 +94,8 @@ export function DatabaseSqlEditor({
   const initial = useEffectEvent(() => ({ value, completion }));
   const suggestions = useRef(new Compartment());
   const accessibleText = useEffectEvent(() => ({
-    label: gt("SQL query"),
-    description: gt(
-      "Ctrl Space for SQL suggestions. Ctrl or Command Enter runs the current statement or selection; add Shift to run the whole script.",
-    ),
+    label: gt`SQL query`,
+    description: gt`Ctrl Space for SQL suggestions. Ctrl or Command Enter runs the current statement or selection; add Shift to run the whole script.`,
   }));
   const runSelection = useEffectEvent((view: EditorView) => {
     const selection = view.state.selection.main;
@@ -275,7 +273,7 @@ export function DatabaseSqlEditor({
       ref={parent}
       data-database-sql-editor
       className="h-full min-h-28"
-      aria-label={gt("SQL editor")}
+      aria-label={gt`SQL editor`}
     />
   );
 }

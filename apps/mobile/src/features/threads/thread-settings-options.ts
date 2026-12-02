@@ -9,15 +9,18 @@ import {
   type RuntimeMode,
 } from "@t3tools/contracts";
 import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
-import { msg } from "gt-react-native";
+import { msg, type Msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
-export const RUNTIME_MODE_CHOICES: ReadonlyArray<{
-  readonly mode: RuntimeMode;
-  readonly label: string;
-  readonly description: string;
-}> = [
+export const RUNTIME_MODE_CHOICES: ReadonlyArray<
+  | { readonly mode: "host-auto"; readonly label: string | Msg; readonly description: string | Msg }
+  | {
+      readonly mode: Exclude<RuntimeMode, "host-auto">;
+      readonly label: string;
+      readonly description: string;
+    }
+> = [
   {
     mode: "approval-required",
     label: msg("Supervised"),
@@ -35,10 +38,8 @@ export const RUNTIME_MODE_CHOICES: ReadonlyArray<{
   },
   {
     mode: "host-auto",
-    label: msg("{app} Auto", { app: FORK_DISPLAY_NAME }),
-    description: msg("{app} approves routine local actions and asks you about the rest.", {
-      app: FORK_DISPLAY_NAME,
-    }),
+    label: msg`${{ app: FORK_DISPLAY_NAME }} Auto`,
+    description: msg`${{ app: FORK_DISPLAY_NAME }} approves routine local actions and asks you about the rest.`,
   },
   {
     mode: "full-access",

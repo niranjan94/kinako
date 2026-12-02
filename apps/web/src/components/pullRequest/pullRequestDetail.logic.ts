@@ -50,7 +50,7 @@ import {
   visibleThreadPullRequests,
 } from "@t3tools/client-runtime/thread-pull-requests";
 
-import { msg } from "gt-react";
+import { msg, part, plural, select } from "gt-react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
 import { inferReviewCommentFenceLanguage, type ReviewCommentContext } from "~/reviewCommentContext";
@@ -259,13 +259,13 @@ export function pullRequestHandoffLabels(inThisThread: boolean, resolve: Message
   // Beside a composer a remark's Fix shares its header with Add to chat.
   return inThisThread
     ? {
-        fixFinding: resolve(msg("Fix", { $context: "verb, fix a review finding" })),
+        fixFinding: resolve(msg({ context: "verb, fix a review finding" })`Fix`),
         fixCheck: resolve(msg("Fix in this thread")),
         fixFindings: resolve(msg("Fix findings in this thread")),
       }
     : {
         fixFinding: resolve(msg("Fix in a thread")),
-        fixCheck: resolve(msg("Fix", { $context: "verb, fix a review finding" })),
+        fixCheck: resolve(msg({ context: "verb, fix a review finding" })`Fix`),
         fixFindings: resolve(msg("Fix findings in a thread")),
       };
 }
@@ -360,46 +360,61 @@ export function summarizePullRequestChecks(
   const passed = checks.filter((check) => check.status === "success").length;
   const total = checks.length;
   const parts: string[] = [];
-  if (failed > 0) parts.push(resolve(msg("{failed} of {total} failing", { failed, total })));
+  if (failed > 0) parts.push(resolve(msg`${{ failed }} of ${{ total }} failing`));
   if (workflowApprovalRequired > 0 && otherActionRequired > 0) {
     parts.push(
       resolve(
-        msg(
-          "{workflows, plural, one {{workflows} workflow} other {{workflows} workflows}} and {checks, plural, one {{checks} check} other {{checks} checks}} awaiting action",
-          { workflows: workflowApprovalRequired, checks: otherActionRequired },
-        ),
+        msg`${plural(
+          { workflows: workflowApprovalRequired },
+          {
+            one: part`${{ workflows: workflowApprovalRequired }} workflow`,
+            other: part`${{ workflows: workflowApprovalRequired }} workflows`,
+          },
+        )} and ${plural(
+          { checks: otherActionRequired },
+          {
+            one: part`${{ checks: otherActionRequired }} check`,
+            other: part`${{ checks: otherActionRequired }} checks`,
+          },
+        )} awaiting action`,
       ),
     );
   } else if (workflowApprovalRequired > 0) {
     parts.push(
       resolve(
-        msg(
-          "{count, plural, one {{count} workflow awaiting approval} other {{count} workflows awaiting approval}}",
+        msg`${plural(
           { count: workflowApprovalRequired },
-        ),
+          {
+            one: part`${{ count: workflowApprovalRequired }} workflow awaiting approval`,
+            other: part`${{ count: workflowApprovalRequired }} workflows awaiting approval`,
+          },
+        )}`,
       ),
     );
   } else if (otherActionRequired > 0) {
     parts.push(
       resolve(
-        msg(
-          "{count, plural, one {{count} check awaiting action} other {{count} checks awaiting action}}",
+        msg`${plural(
           { count: otherActionRequired },
-        ),
+          {
+            one: part`${{ count: otherActionRequired }} check awaiting action`,
+            other: part`${{ count: otherActionRequired }} checks awaiting action`,
+          },
+        )}`,
       ),
     );
   }
   if (pending > 0) {
     parts.push(
       parts.length > 0
-        ? resolve(msg("{pending} running", { pending }))
-        : resolve(msg("{pending} of {total} running", { pending, total })),
+        ? resolve(msg`${{ pending }} running`)
+        : resolve(msg`${{ pending }} of ${{ total }} running`),
     );
   }
   if (parts.length > 0) return parts.join(" · ");
   return passed === total
     ? resolve(msg("All checks passed"))
-    : resolve(msg("{passed} of {total} passing", { passed, total }));
+    : resolve(msg`${{ passed }} of ${{ total }} passing`);
 }
 
 export function groupPullRequestChecks(checks: ReadonlyArray<PullRequestCheck>) {
@@ -857,10 +872,14 @@ export function buildPullRequestTimeline(
       at: detail.createdAt,
       kind: "opened" as const,
       title: resolve(
-        msg(
-          "opened this {term, select, mr {merge request} cr {change request} other {pull request}}",
+        msg`opened this ${select(
           { term },
-        ),
+          {
+            mr: "merge request",
+            cr: "change request",
+            other: "pull request",
+          },
+        )}`,
       ),
       body: null,
       markdown: false,
@@ -877,7 +896,7 @@ export function buildPullRequestTimeline(
       id: commit.oid,
       at: commit.committedDate,
       kind: "commit" as const,
-      title: resolve(msg("Commit {sha}", { sha: commit.oid.slice(0, 7) })),
+      title: resolve(msg`Commit ${{ sha: commit.oid.slice(0, 7) }}`),
       body: commit.messageHeadline || null,
       markdown: false,
       url: null,
@@ -917,10 +936,14 @@ export function buildPullRequestTimeline(
             at: detail.mergedAt,
             kind: "merged" as const,
             title: resolve(
-              msg(
-                "{term, select, mr {Merge request} cr {Change request} other {Pull request}} merged",
+              msg`${select(
                 { term },
-              ),
+                {
+                  mr: "Merge request",
+                  cr: "Change request",
+                  other: "Pull request",
+                },
+              )} merged`,
             ),
             body: null,
             markdown: false,
@@ -942,10 +965,14 @@ export function buildPullRequestTimeline(
             at: detail.closedAt,
             kind: "closed" as const,
             title: resolve(
-              msg(
-                "{term, select, mr {Merge request} cr {Change request} other {Pull request}} closed",
+              msg`${select(
                 { term },
-              ),
+                {
+                  mr: "Merge request",
+                  cr: "Change request",
+                  other: "Pull request",
+                },
+              )} closed`,
             ),
             body: null,
             markdown: false,

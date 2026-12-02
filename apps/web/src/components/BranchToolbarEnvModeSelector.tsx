@@ -81,7 +81,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         <ComposerControl
           size="xs"
           onClick={onMoveWorkspace}
-          aria-label={activeWorktreePath ? gt("Move to local") : gt("Move to worktree")}
+          aria-label={activeWorktreePath ? gt`Move to local` : gt`Move to worktree`}
           data-composer-context-control
         >
           {activeWorktreePath ? (
@@ -90,7 +90,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
             <FolderIcon className="size-3" />
           )}
           <ComposerContextLabel>
-            {activeWorktreePath ? gt("Move to local…") : gt("Move to worktree…")}
+            {activeWorktreePath ? gt`Move to local…` : gt`Move to worktree…`}
           </ComposerContextLabel>
         </ComposerControl>
       );
@@ -120,7 +120,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         render={lockedRow}
         label={
           forceNewWorktree
-            ? gt("Each model starts in its own worktree.")
+            ? gt`Each model starts in its own worktree.`
             : (activeWorktreePath ??
               resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, m))
         }
@@ -146,7 +146,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
           <ComposerSelectControl
             size="xs"
             className="min-w-0 shrink"
-            aria-label={gt("Workspace")}
+            aria-label={gt`Workspace`}
             data-composer-shortcut="composer.workspace"
             data-composer-context-control
             onMouseDownCapture={stopContextMenuMouseDown}

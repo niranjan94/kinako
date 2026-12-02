@@ -117,14 +117,14 @@ export function useSyncthingFileActions(threadRef: ScopedThreadRef | null | unde
       id: `syncthing:${item.id}`,
       label:
         item.id === "open"
-          ? gt("Open local copy")
+          ? gt`Open local copy`
           : item.id === "open-with"
-            ? gt("Open local copy with")
+            ? gt`Open local copy with`
             : item.label,
       ...(children === undefined ? {} : { children: children.map(qualify) }),
     });
     const items = localMenu.buildItems(target).map(qualify);
-    items.push({ id: "syncthing:copy-path", label: gt("Copy local path") });
+    items.push({ id: "syncthing:copy-path", label: gt`Copy local path` });
     return {
       items,
       activate: async (action) => {
@@ -136,7 +136,7 @@ export function useSyncthingFileActions(threadRef: ScopedThreadRef | null | unde
           } catch {
             toastManager.add({
               type: "error",
-              title: gt("Failed to copy file path to the clipboard."),
+              title: gt`Failed to copy file path to the clipboard.`,
             });
           }
           return true;
@@ -144,7 +144,7 @@ export function useSyncthingFileActions(threadRef: ScopedThreadRef | null | unde
         const currentPath = await resolveDestination(AbortSignal.timeout(2_000));
         if (!getClientSettings().syncthingEnabled) return true;
         if (currentPath !== localPath) {
-          toastManager.add({ type: "error", title: gt("Local copy unavailable") });
+          toastManager.add({ type: "error", title: gt`Local copy unavailable` });
           return true;
         }
         await localMenu.activate(action.slice(prefix.length) as FileContextMenuAction, target);

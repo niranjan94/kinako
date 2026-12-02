@@ -108,7 +108,7 @@ function describeStatus(
   }
   if (verified === false)
     return resolve(
-      msg("{url} is not answering as this environment yet.", { url: `https://${status.hostname}` }),
+      msg`${{ url: `https://${status.hostname}` }} is not answering as this environment yet.`,
     );
   return `https://${status.hostname}`;
 }
@@ -127,21 +127,19 @@ function AddToPhoneDialog({
     <Dialog open onOpenChange={onOpenChange}>
       <DialogPopup className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>{gt("Add {label} to a phone", { label })}</DialogTitle>
+          <DialogTitle>{gt`Add ${{ label }} to a phone`}</DialogTitle>
           <DialogDescription>
-            {gt(
-              "Scan with the mobile app. The code works once, for five minutes, and does not grant terminal control.",
-            )}
+            {gt`Scan with the mobile app. The code works once, for five minutes, and does not grant terminal control.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
           <div className="flex flex-col items-center gap-3">
             {pairing.url ? (
-              <QRCodeSvg value={pairing.url} size={196} level="M" title={gt("Pairing QR code")} />
+              <QRCodeSvg value={pairing.url} size={196} level="M" title={gt`Pairing QR code`} />
             ) : pairing.error ? (
               <p className="text-xs text-destructive">{pairing.error}</p>
             ) : (
-              <p className="text-xs text-muted-foreground">{gt("Creating a pairing code…")}</p>
+              <p className="text-xs text-muted-foreground">{gt`Creating a pairing code…`}</p>
             )}
           </div>
         </DialogPanel>
@@ -210,19 +208,16 @@ export function PublicRouteSetting({
   };
 
   const turnOn = () =>
-    run(gt("Could not turn on the public route"), () =>
+    run(gt`Could not turn on the public route`, () =>
       handOver(() => bridge!.provision({ environmentId, originPort: status.originPort })),
     );
 
   const turnOff = async () => {
     const confirmed = await requestConfirmDialog(
-      gt(
-        "Turn off the public route for {label}?\nDevices using it lose their connection, and its address stops working.",
-        { label },
-      ),
+      gt`Turn off the public route for ${{ label }}?\nDevices using it lose their connection, and its address stops working.`,
     );
     if (confirmed !== true) return;
-    await run(gt("Could not turn off the public route"), async () => {
+    await run(gt`Could not turn off the public route`, async () => {
       const result = await disableRoute({ environmentId, input: {} });
       // An unreachable host still loses the route: deleting the tunnel closes it at Cloudflare.
       if (result._tag === "Failure" && !zoneReady) throw squashAtomCommandFailure(result);
@@ -232,13 +227,10 @@ export function PublicRouteSetting({
 
   const rotate = async () => {
     const confirmed = await requestConfirmDialog(
-      gt(
-        "Give {label} a new public address?\nThe current one keeps working for ten minutes so connected devices can move over.",
-        { label },
-      ),
+      gt`Give ${{ label }} a new public address?\nThe current one keeps working for ten minutes so connected devices can move over.`,
     );
     if (confirmed !== true) return;
-    await run(gt("Could not rotate the address"), () =>
+    await run(gt`Could not rotate the address`, () =>
       handOver(() => bridge!.rotate({ environmentId, originPort: status.originPort })),
     );
   };
@@ -266,9 +258,7 @@ export function PublicRouteSetting({
 
   const description =
     !configured && !zoneReady
-      ? gt(
-          "Connect a Cloudflare account under Public routes to reach this environment from anywhere.",
-        )
+      ? gt`Connect a Cloudflare account under Public routes to reach this environment from anywhere.`
       : describeStatus(status, verified, m);
   const actions =
     bridge && configured && canWrite ? (
@@ -279,12 +269,12 @@ export function PublicRouteSetting({
             variant="outline"
             onClick={() => status.hostname && void addToPhone(status.hostname)}
           >
-            {gt("Add to phone")}
+            {gt`Add to phone`}
           </Button>
         ) : null}
         {zoneReady ? (
           <Button size="xs" variant="ghost" disabled={busy} onClick={() => void rotate()}>
-            {gt("Rotate address")}
+            {gt`Rotate address`}
           </Button>
         ) : null}
       </div>
@@ -294,7 +284,7 @@ export function PublicRouteSetting({
       checked={configured}
       disabled={busy || !canWrite || !bridge || (!configured && !zoneReady)}
       onCheckedChange={(checked) => void (checked ? turnOn() : turnOff())}
-      aria-label={gt("Public route for {label}", { label })}
+      aria-label={gt`Public route for ${{ label }}`}
     />
   );
   const dialog = pairing ? (
@@ -303,7 +293,7 @@ export function PublicRouteSetting({
 
   return (
     <>
-      <SettingsRow title={gt("Public route")} description={description} control={control}>
+      <SettingsRow title={gt`Public route`} description={description} control={control}>
         {actions}
       </SettingsRow>
       {dialog}
@@ -325,7 +315,7 @@ function ConnectCloudflareForm() {
         setToken("");
         refreshDesktopCloudflareState();
       })
-      .catch((error: unknown) => reportError(gt("Could not connect Cloudflare"), error))
+      .catch((error: unknown) => reportError(gt`Could not connect Cloudflare`, error))
       .finally(() => setBusy(false));
   };
   return (
@@ -352,17 +342,17 @@ function ConnectCloudflareForm() {
       </ul>
       <div className="flex gap-2">
         <SecretInput
-          placeholder={gt("Cloudflare API token")}
+          placeholder={gt`Cloudflare API token`}
           value={token}
           onChange={(event) => setToken(event.currentTarget.value)}
-          aria-label={gt("Cloudflare API token")}
+          aria-label={gt`Cloudflare API token`}
         />
         <Button
           size="sm"
           disabled={busy || token.trim().length === 0}
           onClick={() => void connect()}
         >
-          {gt("Connect")}
+          {gt`Connect`}
         </Button>
       </div>
     </div>
@@ -381,7 +371,7 @@ function ZonePicker({ zone }: { readonly zone: DesktopCloudflareZone | null }) {
       (next) => {
         if (!cancelled) setZones(next);
       },
-      (error: unknown) => reportError(gt("Could not list Cloudflare domains"), error),
+      (error: unknown) => reportError(gt`Could not list Cloudflare domains`, error),
     );
     return () => {
       cancelled = true;
@@ -392,7 +382,7 @@ function ZonePicker({ zone }: { readonly zone: DesktopCloudflareZone | null }) {
       await desktopCloudflareBridge()?.selectZone(zoneId);
       refreshDesktopCloudflareState();
     } catch (error) {
-      reportError(gt("Could not choose the domain"), error);
+      reportError(gt`Could not choose the domain`, error);
     }
   };
   const options = zones ?? (zone ? [zone] : []);
@@ -403,10 +393,10 @@ function ZonePicker({ zone }: { readonly zone: DesktopCloudflareZone | null }) {
         if (typeof value === "string") void choose(value);
       }}
     >
-      <SelectTrigger size="sm" className="w-full sm:w-56" aria-label={gt("Cloudflare domain")}>
+      <SelectTrigger size="sm" className="w-full sm:w-56" aria-label={gt`Cloudflare domain`}>
         <SelectValue>
           {(value: string | null) =>
-            options.find((option) => option.id === value)?.name ?? gt("Choose a domain")
+            options.find((option) => option.id === value)?.name ?? gt`Choose a domain`
           }
         </SelectValue>
       </SelectTrigger>
@@ -450,10 +440,7 @@ function TunnelList({
   const labels = new Map(environments.map((entry) => [entry.environmentId, entry.label]));
   const remove = async (tunnel: DesktopCloudflareTunnel) => {
     const confirmed = await requestConfirmDialog(
-      gt(
-        "Delete the tunnel {name}?\nIts address stops working, and the host drops its connector.",
-        { name: tunnel.name },
-      ),
+      gt`Delete the tunnel ${{ name: tunnel.name }}?\nIts address stops working, and the host drops its connector.`,
     );
     if (confirmed !== true) return;
     setRemoving(tunnel.tunnelId);
@@ -463,17 +450,17 @@ function TunnelList({
           (current) => current?.filter((entry) => entry.tunnelId !== tunnel.tunnelId) ?? null,
         ),
       )
-      .catch((error: unknown) => reportError(gt("Could not delete the tunnel"), error))
+      .catch((error: unknown) => reportError(gt`Could not delete the tunnel`, error))
       .finally(() => setRemoving(null));
   };
   return (
     <div className="flex flex-col gap-1 px-4 py-3 sm:px-5">
-      <p className="text-xs font-medium text-foreground">{gt("Tunnels on this account")}</p>
+      <p className="text-xs font-medium text-foreground">{gt`Tunnels on this account`}</p>
       {tunnels.map((tunnel) => (
         <div key={tunnel.tunnelId} className="flex items-center justify-between gap-3">
           <p className="min-w-0 truncate text-xs text-muted-foreground">
             {labels.get(tunnel.environmentId) ??
-              gt("{name} (no known environment)", { name: tunnel.name })}
+              gt`${{ name: tunnel.name }} (no known environment)`}
           </p>
           <Button
             size="xs"
@@ -481,7 +468,7 @@ function TunnelList({
             disabled={removing === tunnel.tunnelId}
             onClick={() => void remove(tunnel)}
           >
-            {gt("Delete")}
+            {gt`Delete`}
           </Button>
         </div>
       ))}
@@ -504,16 +491,14 @@ export function PublicRoutesSection({
 
   const disconnect = async () => {
     const confirmed = await requestConfirmDialog(
-      gt(
-        "Disconnect Cloudflare?\nExisting public routes keep working. Delete their tunnels first if you want them gone; without the token this app cannot.",
-      ),
+      gt`Disconnect Cloudflare?\nExisting public routes keep working. Delete their tunnels first if you want them gone; without the token this app cannot.`,
     );
     if (confirmed !== true) return;
     try {
       await desktopCloudflareBridge()?.disconnect();
       refreshDesktopCloudflareState();
     } catch (error) {
-      reportError(gt("Could not disconnect Cloudflare"), error);
+      reportError(gt`Could not disconnect Cloudflare`, error);
     }
   };
 
@@ -521,29 +506,27 @@ export function PublicRoutesSection({
     <SettingsSection {...setting("public-routes")}>
       {!encryptionAvailable ? (
         <p className="px-4 py-3 text-xs text-muted-foreground sm:px-5">
-          {gt(
-            "This system has no secure storage for the Cloudflare token, so public routes are unavailable.",
-          )}
+          {gt`This system has no secure storage for the Cloudflare token, so public routes are unavailable.`}
         </p>
       ) : !connected ? (
         <ConnectCloudflareForm />
       ) : (
         <>
           <SettingsRow
-            title={gt("Cloudflare domain")}
+            title={gt`Cloudflare domain`}
             description={
               zone
-                ? gt("New public routes get a random address under {zone}.", { zone: zone.name })
-                : gt("Choose the domain public routes live under.")
+                ? gt`New public routes get a random address under ${{ zone: zone.name }}.`
+                : gt`Choose the domain public routes live under.`
             }
             control={<ZonePicker zone={zone} />}
           >
             <div className="flex gap-1">
               <Button size="xs" variant="ghost" onClick={() => setRevision((value) => value + 1)}>
-                {gt("Refresh tunnels")}
+                {gt`Refresh tunnels`}
               </Button>
               <Button size="xs" variant="ghost-destructive" onClick={() => void disconnect()}>
-                {gt("Disconnect Cloudflare")}
+                {gt`Disconnect Cloudflare`}
               </Button>
             </div>
           </SettingsRow>

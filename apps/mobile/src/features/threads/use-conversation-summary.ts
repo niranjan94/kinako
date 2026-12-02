@@ -188,17 +188,11 @@ export function useConversationSummary(input: {
       if (Platform.OS === "ios") {
         Alert.prompt(
           m(TITLES[direction]),
-          m(
-            msg("{description}\n\nOptionally, say what the summary should focus on.", {
-              description,
-            }),
-          ),
+          m(msg`${{ description }}\n\nOptionally, say what the summary should focus on.`),
           [
             { text: m(msg("Cancel")), style: "cancel" },
             {
-              text: m(
-                msg("Summarize", { $context: "button, confirms summarizing the conversation" }),
-              ),
+              text: m(msg({ context: "button, confirms summarizing the conversation" })`Summarize`),
               onPress: (value) => start(messageId, direction, value ?? ""),
             },
           ],
@@ -207,10 +201,10 @@ export function useConversationSummary(input: {
         return;
       }
       Dialog.prompt({
-        title: m(msg("{title}: optional focus", { title: m(TITLES[direction]) })),
+        title: m(msg`${{ title: m(TITLES[direction]) }}: optional focus`),
         initialValue: "",
         confirmText: m(
-          msg("Summarize", { $context: "button, confirms summarizing the conversation" }),
+          msg({ context: "button, confirms summarizing the conversation" })`Summarize`,
         ),
         onConfirm: (value) => start(messageId, direction, value),
       });

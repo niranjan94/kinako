@@ -176,9 +176,7 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
               type: "info",
               title: m(msg("Preview is desktop-only")),
               description: m(
-                msg("Open {app} in the desktop app to use the in-app preview.", {
-                  app: APP_BASE_NAME,
-                }),
+                msg`Open ${{ app: APP_BASE_NAME }} in the desktop app to use the in-app preview.`,
               ),
             }),
           );

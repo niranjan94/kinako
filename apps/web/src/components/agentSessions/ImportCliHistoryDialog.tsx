@@ -37,7 +37,7 @@ import {
 import { ChevronRightIcon } from "lucide-react";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { plural, part, msg, T, useGT, useMessages } from "gt-react";
 import { useRef, useState } from "react";
 
 import { m } from "~/i18n/messages";
@@ -116,7 +116,7 @@ function ImportCliHistoryDialog({ environmentId }: { readonly environmentId: Env
   const { environments } = useEnvironments();
   const environmentLabel =
     environments.find((environment) => environment.environmentId === environmentId)?.label ??
-    gt("this computer");
+    gt`this computer`;
   const [ageWindow, setAgeWindow] = useState<AgentSessionAgeWindow>(
     DEFAULT_AGENT_SESSION_AGE_WINDOW,
   );
@@ -402,7 +402,7 @@ function ImportCliHistoryDialog({ environmentId }: { readonly environmentId: Env
               ? [
                   {
                     key: agentSessionKey(session),
-                    label: session.title.trim() || gt("Untitled session"),
+                    label: session.title.trim() || gt`Untitled session`,
                     detail: folder.path,
                     reason: result.reason,
                   },
@@ -424,10 +424,7 @@ function ImportCliHistoryDialog({ environmentId }: { readonly environmentId: Env
             <T>Import CLI history</T>
           </DialogTitle>
           <DialogDescription>
-            {gt(
-              "Claude Code and Codex sessions found on {environmentLabel}. Folders without a project are added as projects.",
-              { environmentLabel },
-            )}
+            {gt`Claude Code and Codex sessions found on ${{ environmentLabel }}. Folders without a project are added as projects.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -447,7 +444,7 @@ function ImportCliHistoryDialog({ environmentId }: { readonly environmentId: Env
                 setFolderSessions(new Map());
               }}
             >
-              <SelectTrigger aria-label={gt("Session age")}>
+              <SelectTrigger aria-label={gt`Session age`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectPopup>
@@ -483,7 +480,7 @@ function ImportCliHistoryDialog({ environmentId }: { readonly environmentId: Env
           </div>
           {scan?.truncated ? (
             <p className="mt-2 text-muted-foreground text-xs" role="status">
-              {gt("Scan limit reached. Some folders or sessions may be missing.")}
+              {gt`Scan limit reached. Some folders or sessions may be missing.`}
             </p>
           ) : null}
           <ScrollArea scrollFade className="mt-3 h-auto max-h-96">
@@ -540,13 +537,9 @@ function ImportCliHistoryDialog({ environmentId }: { readonly environmentId: Env
             <div className="mt-4 space-y-2">
               <p className="text-sm" role="status">
                 {running
-                  ? `${stopping ? gt("Stopping after the current session.") : gt("Importing.")} `
+                  ? `${stopping ? gt`Stopping after the current session.` : gt`Importing.`} `
                   : ""}
-                {gt("{imported} imported, {alreadyImported} already imported, {failed} failed.", {
-                  imported: summary.imported,
-                  alreadyImported: summary.alreadyImported,
-                  failed: summary.failed,
-                })}
+                {gt`${{ imported: summary.imported }} imported, ${{ alreadyImported: summary.alreadyImported }} already imported, ${{ failed: summary.failed }} failed.`}
               </p>
               {failures.length > 0 ? (
                 <ul className="max-h-32 space-y-1 overflow-y-auto text-xs">
@@ -577,7 +570,7 @@ function ImportCliHistoryDialog({ environmentId }: { readonly environmentId: Env
           ) : (
             <>
               <Button variant="ghost" onClick={closeImportCliHistoryDialog}>
-                {progress === null ? gt("Cancel") : gt("Done")}
+                {progress === null ? gt`Cancel` : gt`Done`}
               </Button>
               {retryPlan.length > 0 ? (
                 <Button
@@ -592,9 +585,7 @@ function ImportCliHistoryDialog({ environmentId }: { readonly environmentId: Env
                 disabled={!canImport || selectedPlan.length === 0}
                 onClick={() => void runImport(selectedPlan)}
               >
-                {gt("Import {count, plural, one {{count} folder} other {{count} folders}}", {
-                  count: selectedPlan.length,
-                })}
+                {gt`Import ${plural({ count: selectedPlan.length }, { one: part`${{ count: selectedPlan.length }} folder`, other: part`${{ count: selectedPlan.length }} folders` })}`}
               </Button>
             </>
           )}
@@ -634,7 +625,7 @@ function FolderRow(props: {
         }
       >
         <Checkbox
-          aria-label={gt("Import {title}", { title: candidate.title })}
+          aria-label={gt`Import ${{ title: candidate.title }}`}
           checked={selection !== undefined && !isPartial}
           indeterminate={isPartial}
           disabled={props.disabled}
@@ -647,10 +638,8 @@ function FolderRow(props: {
             <span className="font-mono text-2xs text-muted-foreground">{candidate.path}</span>
           </span>
           <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-            {gt("{count, plural, one {{count} session} other {{count} sessions}}", {
-              count: candidate.threadCount,
-            })}
-            {candidate.alreadyImported ? ` · ${gt("project exists")}` : ""}
+            {gt`${plural({ count: candidate.threadCount }, { one: part`${{ count: candidate.threadCount }} session`, other: part`${{ count: candidate.threadCount }} sessions` })}`}
+            {candidate.alreadyImported ? ` · ${gt`project exists`}` : ""}
           </span>
         </CollapsibleTrigger>
       </div>
@@ -699,7 +688,7 @@ function FolderRow(props: {
                   disabled={props.disabled || sessions.loadingMore}
                   onClick={props.onLoadMore}
                 >
-                  {sessions.loadingMore ? gt("Loading...") : gt("Show older sessions")}
+                  {sessions.loadingMore ? gt`Loading...` : gt`Show older sessions`}
                 </Button>
               ) : null}
             </>
@@ -742,7 +731,7 @@ function SessionRow(props: {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm">
-          {session.title.trim() || gt("Untitled session")}
+          {session.title.trim() || gt`Untitled session`}
         </span>
         {props.recentlyActive && !imported ? (
           <span className="block text-warning-foreground text-xs">
@@ -757,7 +746,7 @@ function SessionRow(props: {
         {props.importing ? (
           <Spinner size="sm" />
         ) : imported ? (
-          gt("Imported")
+          gt`Imported`
         ) : (
           formatRelativeTimeLabel(session.updatedAt)
         )}

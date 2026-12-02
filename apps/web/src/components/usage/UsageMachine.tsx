@@ -108,7 +108,7 @@ function MachineMeters({ environmentId }: { readonly environmentId: EnvironmentI
               loading={false}
             />
           ))
-        : ["CPU", gt("Memory"), gt("Disk")].map((label) => (
+        : ["CPU", gt`Memory`, gt`Disk`].map((label) => (
             <MeterCard
               key={label}
               label={label}
@@ -163,7 +163,7 @@ function MeterCard({
           >
             {percent === null ? "–" : `${percent}%`}
           </span>
-          <span className="text-sm text-muted-foreground">{gt("used")}</span>
+          <span className="text-sm text-muted-foreground">{gt`used`}</span>
         </span>
         <span className="min-h-4 truncate text-xs text-muted-foreground tabular-nums">
           {detail}
@@ -171,7 +171,7 @@ function MeterCard({
       </div>
       <div
         role="meter"
-        aria-label={gt("{label} used", { label })}
+        aria-label={gt`${{ label }} used`}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent ?? undefined}
@@ -216,7 +216,7 @@ function HistoryGraph({
     <figure className="flex flex-col gap-1">
       <svg
         role="img"
-        aria-label={gt("{label} use over the past {hours} hours", { label, hours })}
+        aria-label={gt`${{ label }} use over the past ${{ hours }} hours`}
         viewBox={`0 0 ${steps} 100`}
         preserveAspectRatio="none"
         className={cn("h-14 w-full overflow-visible", className)}
@@ -247,7 +247,7 @@ function HistoryGraph({
         ) : null}
       </svg>
       <figcaption className="flex justify-between text-2xs text-muted-foreground">
-        <span>{gt("{hours}h ago", { hours })}</span>
+        <span>{gt`${{ hours }}h ago`}</span>
         <span>
           <T>now</T>
         </span>

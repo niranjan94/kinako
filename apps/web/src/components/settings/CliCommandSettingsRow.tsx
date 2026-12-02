@@ -17,9 +17,9 @@ import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
 const FAILURE_TITLES = {
-  install: msg("Could not install {cli}", { cli: FORK_CLI_NAME }),
-  uninstall: msg("Could not remove {cli}", { cli: FORK_CLI_NAME }),
-  addToPath: msg("Could not add {cli} to PATH", { cli: FORK_CLI_NAME }),
+  install: msg`Could not install ${{ cli: FORK_CLI_NAME }}`,
+  uninstall: msg`Could not remove ${{ cli: FORK_CLI_NAME }}`,
+  addToPath: msg`Could not add ${{ cli: FORK_CLI_NAME }} to PATH`,
 } as const;
 
 /** The desktop `kinako` command's state, and its actions with a toast on failure. */
@@ -64,43 +64,26 @@ export function CliCommandSettingsRow() {
   const installed = state.installedPath !== null;
   const description = state.shadowedBy
     ? resolve(
-        msg("Another {cli} at {path} runs first in a new terminal. Remove it to use {app}'s.", {
-          cli: FORK_CLI_NAME,
-          path: state.shadowedBy,
-          app: APP_BASE_NAME,
-        }),
+        msg`Another ${{ cli: FORK_CLI_NAME }} at ${{ path: state.shadowedBy }} runs first in a new terminal. Remove it to use ${{ app: APP_BASE_NAME }}'s.`,
       )
     : !installed
       ? resolve(
-          msg("Run {app}'s CLI as `{cli}` from any terminal.", {
-            app: APP_BASE_NAME,
-            cli: FORK_CLI_NAME,
-          }),
+          msg`Run ${{ app: APP_BASE_NAME }}'s CLI as \`${{ cli: FORK_CLI_NAME }}\` from any terminal.`,
         )
       : state.onPath
         ? resolve(
-            msg("Installed at {path}. Open a new terminal to use it.", {
-              path: state.installedPath,
-            }),
+            msg`Installed at ${{ path: state.installedPath }}. Open a new terminal to use it.`,
           )
         : state.pathSetup?.added
           ? resolve(
-              msg(
-                "Installed at {path} and added to PATH in {file}. Open a new terminal to use it.",
-                { path: state.installedPath, file: state.pathSetup.file },
-              ),
+              msg`Installed at ${{ path: state.installedPath }} and added to PATH in ${{ file: state.pathSetup.file }}. Open a new terminal to use it.`,
             )
           : state.pathSetup
             ? resolve(
-                msg("Installed at {path}, which is not on your PATH yet.", {
-                  path: state.installedPath,
-                }),
+                msg`Installed at ${{ path: state.installedPath }}, which is not on your PATH yet.`,
               )
             : resolve(
-                msg(
-                  "Installed at {path}, which is not on your PATH yet. Add its folder to your PATH to run `{cli}`.",
-                  { path: state.installedPath, cli: FORK_CLI_NAME },
-                ),
+                msg`Installed at ${{ path: state.installedPath }}, which is not on your PATH yet. Add its folder to your PATH to run \`${{ cli: FORK_CLI_NAME }}\`.`,
               );
 
   return (
@@ -121,8 +104,8 @@ export function CliCommandSettingsRow() {
             onClick={() => run(installed ? "uninstall" : "install")}
           >
             {installed
-              ? resolve(msg("Remove", { $context: "verb, uninstalls the t3 command" }))
-              : resolve(msg("Install", { $context: "verb, installs the t3 command" }))}
+              ? resolve(msg({ context: "verb, uninstalls the t3 command" })`Remove`)
+              : resolve(msg({ context: "verb, installs the t3 command" })`Install`)}
           </Button>
         </div>
       }

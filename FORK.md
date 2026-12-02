@@ -85,6 +85,8 @@ The `surface` and `guards` lists in `.agents/skills/merge-upstream/scripts/scan-
 
 Kinako's identity lives in `packages/shared/src/forkBrand.ts`. Call sites import from it instead of carrying literals, so most upstream changes merge cleanly; a conflict on one of these lines usually means upstream touched the same literal, and the fix is to keep the import. Internal names stay upstream's on purpose: the `@t3tools/*` scope, contract names, and `T3CODE_*` environment variables. Text only agents read also keeps upstream's "T3 Code": MCP tool names and descriptions, the MCP server name, MCP errors returned to agents, and prompts injected into turns such as pull request watch wakes. Commands, paths, and repository URLs inside that text still use Kinako's values, since an agent has to be able to run them. The worktree-local dev state directory is `.kinako` like the home directory; `.t3` stays in `.gitignore` so older worktrees' data is not committed.
 
+The desktop startup recovery window uses the fork's name and releases page from `forkBrand.ts`.
+
 Some files cannot import TypeScript and repeat the values. Re-check them when merging upstream changes to them:
 
 - `scripts/install.sh`, `scripts/install.ps1`: home directory, archive stem, executable and launcher names.

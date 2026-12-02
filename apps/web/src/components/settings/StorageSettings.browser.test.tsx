@@ -5,12 +5,9 @@ import {
   type StorageCleanupReport,
   type WorktreeSnapshot,
 } from "@t3tools/contracts";
-import { getTranslationsSnapshot, GTProvider } from "gt-react";
 import { type ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
-
-import { initializeI18n } from "~/i18n/initializeI18n";
 
 import "~/index.css";
 
@@ -115,8 +112,6 @@ vi.mock(import("../ui/toast"), async (original) => {
 import { StorageCleanupSections } from "./StorageSettings";
 
 function setup() {
-  // GTProvider leaves its locale in a cookie; this sets it back to English.
-  initializeI18n(() => {});
   state.settings = {
     ...DEFAULT_SERVER_SETTINGS,
     storageCleanup: {
@@ -224,12 +219,7 @@ it.each([
   async ({ locale, one, other }) => {
     setup();
     setRetentionValues([1], [8]);
-    const translations = await getTranslationsSnapshot(locale);
-    await using screen = await render(
-      <GTProvider locale={locale} translations={translations}>
-        {panel()}
-      </GTProvider>,
-    );
+    await using screen = await render(panel(), { locale });
 
     const unitBesideAge = (age: string) =>
       Array.from(screen.container.querySelectorAll("input")).find((input) => input.value === age)

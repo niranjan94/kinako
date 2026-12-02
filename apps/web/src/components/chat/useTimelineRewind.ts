@@ -1,4 +1,4 @@
-import { msg } from "gt-react";
+import { plural, part, msg } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import type { EnvironmentThreadShell, ThreadStructure } from "@t3tools/client-runtime/state/shell";
@@ -167,13 +167,11 @@ export function useTimelineRewind(input: TimelineRewindInput) {
       const environment = activeEnvironmentUnavailableLabel;
       switch (action) {
         case "reverting":
-          return m(msg("Reconnect {environment} before reverting checkpoints.", { environment }));
+          return m(msg`Reconnect ${{ environment }} before reverting checkpoints.`);
         case "summarizing":
-          return m(msg("Reconnect {environment} before summarizing.", { environment }));
+          return m(msg`Reconnect ${{ environment }} before summarizing.`);
         case "restoring":
-          return m(
-            msg("Reconnect {environment} before restoring the full context.", { environment }),
-          );
+          return m(msg`Reconnect ${{ environment }} before restoring the full context.`);
       }
     }
     if (phase === "running" || isSendBusy) {
@@ -256,10 +254,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
           type: "warning",
           title: m(msg("Some repositories were not rewound")),
           description: m(
-            msg(
-              "{count, plural, one {{repositories} had no snapshot from before these turns, so it keeps the changes. Check the uncommitted changes there.} other {{repositories} had no snapshot from before these turns, so they keep the changes. Check the uncommitted changes there.}}",
-              { repositories: unrestored.join(", "), count: unrestored.length },
-            ),
+            msg`${plural({ count: unrestored.length }, { one: part`${{ repositories: unrestored.join(", ") }} had no snapshot from before these turns, so it keeps the changes. Check the uncommitted changes there.`, other: part`${{ repositories: unrestored.join(", ") }} had no snapshot from before these turns, so they keep the changes. Check the uncommitted changes there.` })}`,
           ),
         });
       }
@@ -404,7 +399,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
         sourceThreadId: input.sourceThreadId,
         targetThreadId,
         runId: input.runId,
-        title: m(msg("{title} fork", { title: activeThread.title })),
+        title: m(msg`${{ title: activeThread.title }} fork`),
       },
     });
     if (result._tag === "Failure") {

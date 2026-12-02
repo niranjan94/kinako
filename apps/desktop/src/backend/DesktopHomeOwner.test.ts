@@ -62,6 +62,13 @@ const readOwnerWithRuntimeFile = (contents: string | undefined) =>
   );
 
 describe("DesktopHomeOwner.readLiveHomeOwner", () => {
+  it("renders Kinako recovery commands when the owner is unavailable", () => {
+    const message = DesktopHomeOwner.homeOwnedMessage(Option.none());
+    assert.include(message, "Another Kinako server");
+    assert.include(message, "`kinako service uninstall`");
+    assert.include(message, "`npx kinako-cli@nightly`");
+  });
+
   it.effect("reports a live server recorded in server-runtime.json", () =>
     Effect.gen(function* () {
       const owner = yield* readOwnerWithRuntimeFile(

@@ -41,15 +41,15 @@ export function ProjectSyncthingSettings({
         <ProjectSyncthingShares members={checkouts} />
       ) : (
         <SettingsRow
-          title={gt("Syncthing is off")}
-          description={gt("Enable Syncthing in Environments to detect this project's shares.")}
+          title={gt`Syncthing is off`}
+          description={gt`Enable Syncthing in Environments to detect this project's shares.`}
           control={
             <Button
               size="xs"
               variant="outline"
               render={<Link to="/settings/connections" hash="syncthing" />}
             >
-              {gt("Environments")}
+              {gt`Environments`}
             </Button>
           }
         />
@@ -101,9 +101,7 @@ function ProjectSyncthingShares({ members }: { members: readonly SidebarProjectG
   if (!canMatch) {
     return (
       <SettingsRow
-        title={gt(
-          "Add the same Git project to this computer and a remote environment to detect shares.",
-        )}
+        title={gt`Add the same Git project to this computer and a remote environment to detect shares.`}
       />
     );
   }
@@ -113,10 +111,10 @@ function ProjectSyncthingShares({ members }: { members: readonly SidebarProjectG
     localQuery.error ||
     (localQuery.isSuccess && !localQuery.data)
   ) {
-    return <SettingsRow title={gt("Syncthing is unavailable on this computer.")} />;
+    return <SettingsRow title={gt`Syncthing is unavailable on this computer.`} />;
   }
   const localFolders = localQuery.data;
-  if (!localFolders) return <SettingsRow title={gt("Checking Syncthing shares…")} />;
+  if (!localFolders) return <SettingsRow title={gt`Checking Syncthing shares…`} />;
   const selectedLocalIds = new Set(selectedLocal.map(({ id }) => id));
 
   return environments
@@ -173,11 +171,11 @@ function RemoteProjectSyncthingShares({
     : [];
   const description =
     !connected || !canRead || query.error || (query.isSuccess && !remote)
-      ? gt("Syncthing is unavailable on this environment.")
+      ? gt`Syncthing is unavailable on this environment.`
       : !remote
-        ? gt("Checking Syncthing shares…")
+        ? gt`Checking Syncthing shares…`
         : directFolders.length === 0
-          ? gt("No direct Syncthing shares found.")
+          ? gt`No direct Syncthing shares found.`
           : undefined;
   return (
     <SettingsRow title={environmentLabel} description={description}>
@@ -187,7 +185,7 @@ function RemoteProjectSyncthingShares({
             <li key={folder.id} className="min-w-0 space-y-1">
               <div className="break-all font-mono">{folder.remote}</div>
               <div className="flex flex-wrap gap-x-1">
-                <span>{gt("This computer")}</span>
+                <span>{gt`This computer`}</span>
                 <span className="break-all font-mono">{folder.local}</span>
               </div>
             </li>

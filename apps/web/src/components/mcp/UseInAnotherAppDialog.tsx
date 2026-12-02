@@ -90,7 +90,7 @@ export function UseInAnotherAppDialogHost() {
 function UseInAnotherAppDialog({ requested }: { readonly requested: EnvironmentId | null }) {
   const { environment, label } = useAccessEnvironment(requested);
   const gt = useGT();
-  const title = `${gt("Use {app} in another app (MCP)", { app: APP_BASE_NAME })} · ${label ?? APP_BASE_NAME}`;
+  const title = `${gt`Use ${{ app: APP_BASE_NAME }} in another app (MCP)`} · ${label ?? APP_BASE_NAME}`;
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : close())}>
       <WizardPopup>
@@ -98,7 +98,7 @@ function UseInAnotherAppDialog({ requested }: { readonly requested: EnvironmentI
           <>
             <WizardHeader title={title} />
             <WizardPanel>
-              <GateMessage title={gt("Connect to an environment first.")} />
+              <GateMessage title={gt`Connect to an environment first.`} />
             </WizardPanel>
           </>
         ) : hasCloudPublicConfig() ? (
@@ -120,9 +120,9 @@ function UseInAnotherAppDialog({ requested }: { readonly requested: EnvironmentI
 }
 
 const STEPS = [
-  msg("App", { $context: "wizard step: choose the app" }),
-  msg("Access", { $context: "wizard step: choose the access level" }),
-  msg("Connect", { $context: "wizard step: connect the app" }),
+  msg({ context: "wizard step: choose the app" })`App`,
+  msg({ context: "wizard step: choose the access level" })`Access`,
+  msg({ context: "wizard step: connect the app" })`Connect`,
 ] as const;
 const HOSTED_APPROVAL_STEPS = [STEPS[0], STEPS[2]] as const;
 type Step = 0 | 1 | 2;
@@ -181,55 +181,40 @@ function PublicRouteWizard({
       hostedApproval={false}
       blocked={
         !connected ? (
-          <GateMessage title={gt("Connect to {environment} first.", { environment: name })} />
+          <GateMessage title={gt`Connect to ${{ environment: name }} first.`} />
         ) : approvalCodes === false ? (
-          <GateMessage
-            title={gt("Update {app} on {environment}", { app: APP_BASE_NAME, environment: name })}
-          />
+          <GateMessage title={gt`Update ${{ app: APP_BASE_NAME }} on ${{ environment: name }}`} />
         ) : result._tag === "Initial" || approvalCodes === undefined ? (
           <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
             <Spinner size="sm" tone="muted" />
             <T>Checking the public route…</T>
           </p>
         ) : result._tag === "Failure" ? (
-          <GateMessage
-            title={gt("Can't check the public route on {environment}", { environment: name })}
-          />
+          <GateMessage title={gt`Can't check the public route on ${{ environment: name }}`} />
         ) : status?.state === "failed" ? (
           <GateMessage
-            title={gt("{environment}'s public route is not running", { environment: name })}
-            lines={[status.detail ?? gt("The tunnel connector failed to start.")]}
+            title={gt`${{ environment: name }}'s public route is not running`}
+            lines={[status.detail ?? gt`The tunnel connector failed to start.`]}
           >
-            <ManageAccessButton environment={environment} label={gt("Open Sharing & access")} />
+            <ManageAccessButton environment={environment} label={gt`Open Sharing & access`} />
           </GateMessage>
         ) : status?.state === "connecting" || status?.state === "cloudflared-missing" ? (
-          <GateMessage
-            title={gt("{environment}'s public route is connecting", { environment: name })}
-          >
-            <ManageAccessButton environment={environment} label={gt("Open Sharing & access")} />
+          <GateMessage title={gt`${{ environment: name }}'s public route is connecting`}>
+            <ManageAccessButton environment={environment} label={gt`Open Sharing & access`} />
           </GateMessage>
         ) : (
           <GateMessage
-            title={gt("Turn on a public route for {environment}", { environment: name })}
+            title={gt`Turn on a public route for ${{ environment: name }}`}
             lines={[
-              gt(
-                "Apps like Poke and Claude run in the cloud. They need a public https address to reach {environment}.",
-                { environment: name },
-              ),
-              gt(
-                "A public route gives it one through your Cloudflare account. Each app still needs your approval.",
-              ),
+              gt`Apps like Poke and Claude run in the cloud. They need a public https address to reach ${{ environment: name }}.`,
+              gt`A public route gives it one through your Cloudflare account. Each app still needs your approval.`,
               ...(desktopCloudflareBridge()
                 ? []
-                : [
-                    gt("Public routes are set up from the {app} desktop app.", {
-                      app: APP_BASE_NAME,
-                    }),
-                  ]),
+                : [gt`Public routes are set up from the ${{ app: APP_BASE_NAME }} desktop app.`]),
             ]}
           >
             {desktopCloudflareBridge() ? (
-              <ManageAccessButton environment={environment} label={gt("Open Sharing & access")} />
+              <ManageAccessButton environment={environment} label={gt`Open Sharing & access`} />
             ) : null}
           </GateMessage>
         )
@@ -265,8 +250,8 @@ function Wizard({
   const next = () => setStep(step === 0 ? (hostedApproval ? 2 : 1) : 2);
   const levelsHeading =
     choice === null || choice === "other"
-      ? gt("What can the app do?")
-      : gt("What can {app} do?", { app: choice.name });
+      ? gt`What can the app do?`
+      : gt`What can ${{ app: choice.name }} do?`;
   return (
     <>
       <WizardHeader title={title}>
@@ -300,7 +285,7 @@ function Wizard({
                   disabledReason={levels.get(level)}
                   description={
                     level === "full-access"
-                      ? gt("Runs commands and edits files without asking")
+                      ? gt`Runs commands and edits files without asking`
                       : null
                   }
                 />
@@ -363,14 +348,10 @@ function useGrantableLevels(environment: EnvironmentPresentation) {
       const reason =
         remoteDenial ??
         (!canMint
-          ? gt("This device needs the Manage access permission on {environment}.", {
-              environment: environment.label,
-            })
+          ? gt`This device needs the Manage access permission on ${{ environment: environment.label }}.`
           : session === null ||
               !mcpClientScopes(level).every((scope) => sessionGrantsScope(session, scope))
-            ? gt("This device cannot grant this on {environment}.", {
-                environment: environment.label,
-              })
+            ? gt`This device cannot grant this on ${{ environment: environment.label }}.`
             : level === "read-only"
               ? undefined
               : managedRuntimeModeDenial(policy, level, messages));
@@ -522,8 +503,8 @@ function GateScreen({
       <T>Check again</T>
     </Button>
   );
-  const offlineTitle = gt("{environment}'s T3 Connect is offline", { environment: name });
-  const cannotCheckTitle = gt("Can't check T3 Connect on {environment}", { environment: name });
+  const offlineTitle = gt`${{ environment: name }}'s T3 Connect is offline`;
+  const cannotCheckTitle = gt`Can't check T3 Connect on ${{ environment: name }}`;
   const checkAgain = retry(() => void check());
   switch (gate.kind) {
     case "checking":
@@ -536,15 +517,10 @@ function GateScreen({
     case "sign-in":
       return (
         <GateMessage
-          title={gt("Sign in to T3 Connect")}
+          title={gt`Sign in to T3 Connect`}
           lines={[
-            gt(
-              "Apps like Poke and Claude run in the cloud. They need a public address to reach {environment}.",
-              { environment: name },
-            ),
-            gt("T3 Connect gives {environment} that address. Each app still needs your approval.", {
-              environment: name,
-            }),
+            gt`Apps like Poke and Claude run in the cloud. They need a public address to reach ${{ environment: name }}.`,
+            gt`T3 Connect gives ${{ environment: name }} that address. Each app still needs your approval.`,
           ]}
         >
           {/* Clerk's sign-in is its own modal, so this dialog closes first. */}
@@ -560,7 +536,7 @@ function GateScreen({
       );
     case "disconnected":
       return gate.relay === null ? (
-        <GateMessage title={gt("Connect to {environment} first.", { environment: name })} />
+        <GateMessage title={gt`Connect to ${{ environment: name }} first.`} />
       ) : (
         <GateMessage title={gate.relay === "offline" ? offlineTitle : cannotCheckTitle}>
           {retry(refreshList)}
@@ -568,19 +544,13 @@ function GateScreen({
       );
     case "update":
       return (
-        <GateMessage
-          title={gt("Update {app} on {environment}", { app: APP_BASE_NAME, environment: name })}
-        />
+        <GateMessage title={gt`Update ${{ app: APP_BASE_NAME }} on ${{ environment: name }}`} />
       );
     case "no-relay-read":
       return (
         <GateMessage
           title={cannotCheckTitle}
-          lines={[
-            gt("This device needs the View relay permission on {environment}.", {
-              environment: name,
-            }),
-          ]}
+          lines={[gt`This device needs the View relay permission on ${{ environment: name }}.`]}
         />
       );
     case "error":
@@ -596,9 +566,7 @@ function GateScreen({
         return (
           <GateMessage
             title={reachability ? offlineTitle : cannotCheckTitle}
-            lines={
-              reachability ? [reachability.reason, gt("Fix: {fix}", { fix: reachability.fix })] : []
-            }
+            lines={reachability ? [reachability.reason, gt`Fix: ${{ fix: reachability.fix }}`] : []}
           >
             {checkAgain}
           </GateMessage>
@@ -606,18 +574,16 @@ function GateScreen({
       }
       return (
         <GateMessage
-          title={gt("Turn on T3 Connect for {environment}", { environment: name })}
+          title={gt`Turn on T3 Connect for ${{ environment: name }}`}
           lines={[
-            gt("{environment} gets a public https address, with no router setup.", {
-              environment: name,
-            }),
-            gt("Only apps you approve can use it. You can turn it off in Settings."),
+            gt`${{ environment: name }} gets a public https address, with no router setup.`,
+            gt`Only apps you approve can use it. You can turn it off in Settings.`,
           ]}
         >
           {turnOnHere.kind === "here" ? (
             <div className="space-y-2">
               <Button disabled={connecting} onClick={() => void turnOn()}>
-                {connecting ? gt("Connecting…") : gt("Turn on")}
+                {connecting ? gt`Connecting…` : gt`Turn on`}
               </Button>
               {operationError ? (
                 <p className="text-xs text-destructive-foreground">{operationError}</p>
@@ -627,7 +593,7 @@ function GateScreen({
                   <p className="text-sm text-destructive-foreground">
                     <T>Your T3 Connect account is out of tunnels.</T>
                   </p>
-                  <ManageAccessButton environment={environment} label={gt("Manage tunnels")} />
+                  <ManageAccessButton environment={environment} label={gt`Manage tunnels`} />
                 </>
               ) : null}
             </div>
@@ -740,13 +706,8 @@ function ConnectStep({
     access === null ? (
       <p className="text-sm text-muted-foreground">
         {app === null
-          ? gt(
-              "When the app opens the sign-in page, choose what it may do and approve with your T3 Connect account.",
-            )
-          : gt(
-              "When {app} opens the sign-in page, choose what it may do and approve with your T3 Connect account.",
-              { app: app.name },
-            )}
+          ? gt`When the app opens the sign-in page, choose what it may do and approve with your T3 Connect account.`
+          : gt`When ${{ app: app.name }} opens the sign-in page, choose what it may do and approve with your T3 Connect account.`}
       </p>
     ) : (
       <ApprovalCode
@@ -760,9 +721,9 @@ function ConnectStep({
     const message = app?.handoff.kind === "copy-message" ? app.handoff.message(mcpUrl) : null;
     return (
       <section className="space-y-4">
-        <CopyRow label={gt("URL")} value={mcpUrl} />
+        <CopyRow label={gt`URL`} value={mcpUrl} />
         {message ? (
-          <CopyRow label={gt("Message", { $context: "message to send" })} value={message} />
+          <CopyRow label={gt({ context: "message to send" })`Message`} value={message} />
         ) : null}
         <ol className="list-decimal space-y-1 ps-5 text-sm">
           {(app?.steps ?? OTHER_MCP_APP_STEPS).map((step) => (
@@ -775,13 +736,13 @@ function ConnectStep({
           </p>
         ) : app.docs ? (
           <TextButton onClick={() => openLink(app.docs ?? "")}>
-            {gt("{app} help", { app: app.name })}
+            {gt`${{ app: app.name }} help`}
           </TextButton>
         ) : null}
         {code}
         {app === null ? null : (
           <TextButton onClick={() => setAnotherWay(false)}>
-            {app.handoff.kind === "commands" ? gt("Back to commands") : gt("Back to one click")}
+            {app.handoff.kind === "commands" ? gt`Back to commands` : gt`Back to one click`}
           </TextButton>
         )}
         <LinkedLine environment={environment} access={access} />
@@ -791,7 +752,7 @@ function ConnectStep({
   return (
     <section className="space-y-4">
       <PrimaryAction app={app} mcpUrl={mcpUrl} />
-      <CopyRow label={gt("URL")} value={mcpUrl} />
+      <CopyRow label={gt`URL`} value={mcpUrl} />
       {code}
       <TextButton onClick={() => setAnotherWay(true)}>
         <T>Set up another way</T>
@@ -845,7 +806,7 @@ function PrimaryAction({ app, mcpUrl }: { readonly app: McpApp; readonly mcpUrl:
               .map((command) => <CommandBlock key={command} command={command} />)
           : null}
         <p className="text-xs text-muted-foreground">
-          {gt("Run these where {app} runs.", { app: app.name })}
+          {gt`Run these where ${{ app: app.name }} runs.`}
         </p>
         {note}
       </div>
@@ -870,8 +831,8 @@ function PrimaryAction({ app, mcpUrl }: { readonly app: McpApp; readonly mcpUrl:
       if (!copied) {
         toastManager.add({
           type: "error",
-          title: gt("Could not copy"),
-          description: gt("Use Set up another way."),
+          title: gt`Could not copy`,
+          description: gt`Use Set up another way.`,
         });
         return;
       }
@@ -885,9 +846,7 @@ function PrimaryAction({ app, mcpUrl }: { readonly app: McpApp; readonly mcpUrl:
           : {
               actionProps: {
                 children:
-                  appLink === null
-                    ? gt("Open {app}", { app: app.name })
-                    : gt("Get {app}", { app: app.name }),
+                  appLink === null ? gt`Open ${{ app: app.name }}` : gt`Get ${{ app: app.name }}`,
                 onClick: () => openLink(link),
               },
             }),
@@ -936,7 +895,7 @@ function ApprovalCode({
         expiresAt: result.success.expiresAt.epochMilliseconds,
       });
     } else {
-      setError(gt("Could not get a code from {environment}. Try again.", { environment: name }));
+      setError(gt`Could not get a code from ${{ environment: name }}. Try again.`);
     }
   };
   const left = code === null ? 0 : Math.max(0, Math.floor((code.expiresAt - now) / 1000));
@@ -953,18 +912,16 @@ function ApprovalCode({
         </span>
         {live ? null : (
           <Button size="sm" variant="outline" disabled={pending} onClick={() => void mint()}>
-            {pending ? gt("Getting code…") : code === null ? gt("Get code") : gt("New code")}
+            {pending ? gt`Getting code…` : code === null ? gt`Get code` : gt`New code`}
           </Button>
         )}
       </div>
       {code !== null ? (
         live ? (
           <>
-            <CopyRow label={gt("Code", { $context: "approval code" })} value={code.credential} />
+            <CopyRow label={gt({ context: "approval code" })`Code`} value={code.credential} />
             <p className="text-xs text-muted-foreground">
-              {gt("Expires {time} · one use", {
-                time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`,
-              })}
+              {gt`Expires ${{ time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` }} · one use`}
             </p>
           </>
         ) : (
@@ -991,7 +948,7 @@ function CopyRow({ label, value }: { readonly label: string; readonly value: str
       <Button
         size="icon-xs"
         variant="ghost"
-        aria-label={gt("Copy {label}", { label })}
+        aria-label={gt`Copy ${{ label }}`}
         onClick={() => copyToClipboard(value, undefined)}
       >
         {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
@@ -1028,11 +985,11 @@ function LinkedLine({
     // A forwarded call keeps the lower of the app's level and the link's own.
     const level =
       access === null || levelRank(link.access) < levelRank(access) ? link.access : access;
-    return `${name} · ${link.status === "expired" ? gt("Expired") : m(accessConfig[level].label)}`;
+    return `${name} · ${link.status === "expired" ? gt`Expired` : m(accessConfig[level].label)}`;
   });
   return (
     <p className="text-xs text-muted-foreground">
-      {gt("Linked: {environments}", { environments: named.join(", ") })}
+      {gt`Linked: ${{ environments: named.join(", ") }}`}
     </p>
   );
 }
@@ -1055,7 +1012,7 @@ function ManageAccessButton({
         void navigate({ to: "/settings/access", search: { machine: environment.environmentId } });
       }}
     >
-      {label ?? gt("Manage access")}
+      {label ?? gt`Manage access`}
     </Button>
   );
 }

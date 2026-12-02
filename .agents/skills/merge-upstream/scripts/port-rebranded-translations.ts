@@ -3,14 +3,10 @@
 //
 //   node .agents/skills/merge-upstream/scripts/port-rebranded-translations.ts
 //
-// Run after `vp run i18n:generate` in each app, while MERGE_HEAD exists. A
-// resolution that turns upstream's `gt("Open T3 Code")` into
-// `gt("Open {app}", { app: APP_BASE_NAME })` makes a new catalog key whose
-// locales hold English. For every such key whose English, with each variable
-// below put back as upstream's literal, matches an upstream key, this copies
-// that key's translations with the literal swapped back for the variable.
+// Run after `vp run i18n:generate` in each app, while MERGE_HEAD exists.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
+import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 
 const LITERALS: Record<string, ReadonlyArray<string>> = {
@@ -19,6 +15,8 @@ const LITERALS: Record<string, ReadonlyArray<string>> = {
   product: ["T3 Code"],
   cli: ["t3"],
   npmPackage: ["t3"],
+  package: ["t3"],
+  file: ["t3.json"],
 };
 
 type Catalog = Record<string, unknown>;
@@ -26,6 +24,22 @@ type Catalog = Record<string, unknown>;
 const root = NodeChildProcess.execFileSync("git", ["rev-parse", "--show-toplevel"], {
   encoding: "utf8",
 }).trim();
+
+const requireGt = NodeModule.createRequire(
+  NodeFS.realpathSync(NodePath.join(root, "apps/desktop/node_modules/gt-i18n/package.json")),
+);
+const { checkTranslation, icuToMessage, messageTreeToIcu } = requireGt(
+  "@generaltranslation/icu/convert",
+);
+
+const messageIcu = (value: unknown): string | undefined => {
+  if (typeof value !== "string" && !Array.isArray(value)) return undefined;
+  try {
+    return messageTreeToIcu(value);
+  } catch {
+    return undefined;
+  }
+};
 
 const upstream = (file: string): Catalog | null => {
   try {
@@ -62,7 +76,8 @@ for (const app of ["web", "mobile", "desktop"]) {
   if (upstreamEnglish === null) continue;
   const keyByText = new Map<string, string>();
   for (const [key, value] of Object.entries(upstreamEnglish)) {
-    if (typeof value === "string" && !keyByText.has(value)) keyByText.set(value, key);
+    const text = messageIcu(value);
+    if (text !== undefined && !keyByText.has(text)) keyByText.set(text, key);
   }
   const english: Catalog = JSON.parse(
     NodeFS.readFileSync(NodePath.join(root, dir, "en.json"), "utf8"),
@@ -80,27 +95,29 @@ for (const app of ["web", "mobile", "desktop"]) {
     ]),
   );
   let ported = 0;
-  for (const [key, text] of Object.entries(english)) {
-    if (typeof text !== "string" || Object.hasOwn(upstreamEnglish, key)) continue;
+  for (const [key, value] of Object.entries(english)) {
+    if (Object.hasOwn(upstreamEnglish, key)) continue;
+    const text = messageIcu(value);
+    if (text === undefined) continue;
     for (const candidate of substitutions(text)) {
       const source = keyByText.get(candidate.text);
       if (source === undefined) continue;
-      const translated = new Map<string, string>();
       for (const locale of locales) {
-        const value = upstreamLocales.get(locale)![source];
-        // Only fill keys still holding the English that generate wrote.
-        if (typeof value !== "string" || ownLocales.get(locale)![key] !== text) break;
-        let next = value;
+        const own = ownLocales.get(locale)!;
+        if (messageIcu(own[key]) !== text) continue;
+        let translated = messageIcu(upstreamLocales.get(locale)![source]);
+        if (translated === undefined) continue;
         for (const [name, literal] of candidate.used) {
-          if (!next.includes(literal)) break;
-          next = next.replaceAll(literal, `{${name}}`);
+          translated = translated.replaceAll(literal, `{${name}}`);
         }
-        if (candidate.used.some(([name]) => !next.includes(`{${name}}`))) break;
-        translated.set(locale, next);
-      }
-      if (translated.size === locales.length) {
-        for (const [locale, value] of translated) ownLocales.get(locale)![key] = value;
-        ported += 1;
+        try {
+          const translation = icuToMessage(translated);
+          if (checkTranslation(value, translation) !== undefined) continue;
+          own[key] = translation.tree;
+          ported += 1;
+        } catch {
+          // Keep the catalog seed when the replacement cannot preserve the message structure.
+        }
       }
       break;
     }
@@ -111,5 +128,5 @@ for (const app of ["web", "mobile", "desktop"]) {
       `${JSON.stringify(catalog, null, 2)}\n`,
     );
   }
-  console.log(`${app}: ported ${ported}`);
+  console.log(`${app}: ported ${ported} localized values`);
 }

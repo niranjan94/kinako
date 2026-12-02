@@ -114,14 +114,14 @@ function DatabaseNode({
           connection.name,
           database,
           ENGINE_LABELS[connection.target.engine],
-          connection.readOnly ? gt("Read-only") : undefined,
+          connection.readOnly ? gt`Read-only` : undefined,
         ]
           .filter(Boolean)
           .join(" · ")
       : kind === "columns" && objectType !== "table"
         ? objectType === "view"
-          ? gt("{label} · View", { label })
-          : gt("{label} · Materialized view", { label })
+          ? gt`${{ label }} · View`
+          : gt`${{ label }} · Materialized view`
         : label;
   return (
     <div className="min-w-0" role="none">
@@ -140,7 +140,7 @@ function DatabaseNode({
               aria-label={label}
               aria-description={
                 kind === "columns"
-                  ? gt("{description}. Press Enter to open its rows.", { description })
+                  ? gt`${{ description }}. Press Enter to open its rows.`
                   : description
               }
               onClick={() => setExpanded(!open)}
@@ -183,7 +183,7 @@ function DatabaseNode({
         </div>
         {kind === "schemas" && database !== undefined && (
           <DatabaseToolbarButton
-            label={gt("New query console for {database}", { database })}
+            label={gt`New query console for ${{ database }}`}
             onClick={() => onQuery(connection, database)}
           >
             <SquareTerminalIcon />
@@ -197,7 +197,7 @@ function DatabaseNode({
               {error}
             </p>
           ) : !metadata ? (
-            <p className="px-2 py-1 text-xs text-muted-foreground">{gt("Loading…")}</p>
+            <p className="px-2 py-1 text-xs text-muted-foreground">{gt`Loading…`}</p>
           ) : metadata.kind === "databases" ? (
             metadata.databases.length ? (
               metadata.databases.map((item) => (
@@ -212,7 +212,7 @@ function DatabaseNode({
               ))
             ) : (
               <p className="px-2 py-1 text-xs text-muted-foreground">
-                {gt("No databases available.")}
+                {gt`No databases available.`}
               </p>
             )
           ) : metadata.kind === "schemas" ? (
@@ -267,7 +267,7 @@ function DatabaseNode({
                 aria-hidden
               >
                 <Columns3Icon className="size-3.5" />
-                {gt("Columns")} <span className="text-2xs">{metadata.columns.length}</span>
+                {gt`Columns`} <span className="text-2xs">{metadata.columns.length}</span>
               </div>
               <div className="ml-4" role="none">
                 {metadata.columns.map((column) => {
@@ -350,7 +350,7 @@ export const DatabaseExplorer = memo(function DatabaseExplorer({
       className="min-h-0 flex-1 overflow-auto px-1 py-2"
       ref={tree}
       role="tree"
-      aria-label={gt("Database explorer")}
+      aria-label={gt`Database explorer`}
       onFocus={(event) => {
         if (!event.target.matches("[data-database-tree-row]")) return;
         for (const row of event.currentTarget.querySelectorAll<HTMLElement>(
@@ -408,7 +408,7 @@ export const DatabaseExplorer = memo(function DatabaseExplorer({
                     <MenuTrigger
                       render={
                         <DatabaseToolbarButton
-                          label={gt("Actions for {name}", { name: connection.name })}
+                          label={gt`Actions for ${{ name: connection.name }}`}
                         />
                       }
                     >
@@ -417,11 +417,11 @@ export const DatabaseExplorer = memo(function DatabaseExplorer({
                     <MenuPopup align="end">
                       <MenuItem onClick={() => onQuery(connection)}>
                         <SquareTerminalIcon />
-                        {gt("New query console")}
+                        {gt`New query console`}
                       </MenuItem>
                       <MenuItem disabled={!canEdit} onClick={() => onEdit(connection)}>
                         <Settings2Icon />
-                        {gt("Connection properties")}
+                        {gt`Connection properties`}
                       </MenuItem>
                     </MenuPopup>
                   </Menu>
@@ -434,8 +434,8 @@ export const DatabaseExplorer = memo(function DatabaseExplorer({
       {!connections.length && (
         <p className="px-3 py-2 text-xs text-muted-foreground">
           {loading
-            ? gt("Loading connections…")
-            : gt("Add a connection to browse its schemas and tables.")}
+            ? gt`Loading connections…`
+            : gt`Add a connection to browse its schemas and tables.`}
         </p>
       )}
     </div>

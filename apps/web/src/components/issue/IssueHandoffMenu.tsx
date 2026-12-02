@@ -90,7 +90,7 @@ export function IssueHandoffMenu({
     <Menu>
       <MenuTrigger
         disabled={pending !== null}
-        render={<Button size="icon-xs" variant="ghost" aria-label={gt("Hand to an agent")} />}
+        render={<Button size="icon-xs" variant="ghost" aria-label={gt`Hand to an agent`} />}
       >
         <BotIcon aria-hidden className="size-3.5" />
       </MenuTrigger>
@@ -98,17 +98,15 @@ export function IssueHandoffMenu({
         <MenuItem onClick={() => void start("send")}>
           <BotIcon className="mt-1 size-3.5 shrink-0 self-start" />
           <ActionLabel
-            label={gt("Send to agent")}
-            description={gt("A new thread with the task in its composer, ready for you to send.")}
+            label={gt`Send to agent`}
+            description={gt`A new thread with the task in its composer, ready for you to send.`}
           />
         </MenuItem>
         <MenuItem onClick={() => void start("ask")}>
           <MessageCircleQuestionIcon className="mt-1 size-3.5 shrink-0 self-start" />
           <ActionLabel
-            label={gt("Ask about this issue")}
-            description={gt(
-              "A new thread that knows which issue you mean. It asks before changing anything.",
-            )}
+            label={gt`Ask about this issue`}
+            description={gt`A new thread that knows which issue you mean. It asks before changing anything.`}
           />
         </MenuItem>
       </MenuPopup>

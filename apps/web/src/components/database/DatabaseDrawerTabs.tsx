@@ -76,7 +76,7 @@ export function DatabaseDrawerTabs({
   return (
     <div
       role="tablist"
-      aria-label={gt("Bottom panel")}
+      aria-label={gt`Bottom panel`}
       data-terminal-owner={NOT_TERMINAL}
       data-database-drawer-tabs
       className="relative flex h-8 shrink-0 overflow-x-auto bg-muted/20 before:absolute before:inset-x-0 before:bottom-0 before:h-px before:bg-border"
@@ -84,7 +84,7 @@ export function DatabaseDrawerTabs({
       <DrawerTab
         active={shownId === null}
         icon={<TerminalSquareIcon className="size-3.5 shrink-0" />}
-        label={gt("Terminal")}
+        label={gt`Terminal`}
         onSelect={() => showDatabaseTab(registry, threadRef, null)}
       />
       {workspace.tabs.map((tab) => (
@@ -105,7 +105,7 @@ export function DatabaseDrawerTabs({
                   tab.database,
                   tab.title,
                   !tab.table && tab.sql.trim() && tab.sql !== tab.savedSql
-                    ? gt("Not saved to a file")
+                    ? gt`Not saved to a file`
                     : undefined,
                 ]
                   .filter(Boolean)
@@ -115,7 +115,7 @@ export function DatabaseDrawerTabs({
           onSelect={() => showDatabaseTab(registry, threadRef, tab.id)}
         >
           <DatabaseToolbarButton
-            label={gt("Close {title}", { title: tab.title })}
+            label={gt`Close ${{ title: tab.title }}`}
             onClick={() => void closeDatabaseTab(scope, tab)}
           >
             <XIcon />

@@ -8,7 +8,7 @@ import {
   type LimitPoolWindow,
   type LimitPresentations,
 } from "@t3tools/shared/usageLimits";
-import { msg } from "gt-react-native";
+import { msg, plural, part } from "gt-react-native";
 
 import { m, type MessageResolver } from "../i18n/messages";
 
@@ -98,7 +98,7 @@ function accountName(account: LimitAccount, resolve: MessageResolver) {
   if (account.displayName && !account.displayName.includes("@")) return account.displayName;
   const email = account.email ?? account.displayName;
   if (!email?.includes("@"))
-    return resolve(msg("Account", { $context: "an unnamed provider account" }));
+    return resolve(msg({ context: "an unnamed provider account" })`Account`);
   const [local = "", domain = ""] = email.split("@");
   return `${local[0] ?? ""}${domain[0] ?? ""}`.toUpperCase();
 }
@@ -168,42 +168,39 @@ function subscriptionUsageText(
   maxHiddenWindows: number,
 ): SubscriptionUsageText {
   return {
-    refresh: resolve(msg("Open {app} to refresh", { app: FORK_DISPLAY_NAME })),
+    refresh: resolve(msg`Open ${{ app: FORK_DISPLAY_NAME }} to refresh`),
     noSessionLimit: resolve(msg("No session limit reported")),
     noWeeklyLimit: resolve(msg("No weekly limit reported")),
     subscriptionRemaining: resolve(msg("Subscription remaining")),
-    percentLeft: resolve(msg("{remaining}% left", { remaining: "{remaining}" })),
+    percentLeft: resolve(msg`${{ remaining: "{remaining}" }}% left`),
     windowPercentLeft: resolve(
-      msg("{window} · {remaining}% left", { window: "{window}", remaining: "{remaining}" }),
+      msg`${{ window: "{window}" }} · ${{ remaining: "{remaining}" }}% left`,
     ),
-    left: resolve(msg("left", { $context: "follows a bold percentage, as in 40% left" })),
-    notApplicable: resolve(msg("N/A", { $context: "no usage limit for the chosen period" })),
-    openApp: resolve(msg("Open {app}", { app: FORK_DISPLAY_NAME })),
+    left: resolve(msg({ context: "follows a bold percentage, as in 40% left" })`left`),
+    notApplicable: resolve(msg({ context: "no usage limit for the chosen period" })`N/A`),
+    openApp: resolve(msg`Open ${{ app: FORK_DISPLAY_NAME }}`),
     noLimits: resolve(msg("No subscription limits available.")),
-    asOf: resolve(msg("As of {time}", { time: "{time}" })),
-    tapToConnect: resolve(msg("Tap to connect in {app}", { app: FORK_DISPLAY_NAME })),
+    asOf: resolve(msg`As of ${{ time: "{time}" }}`),
+    tapToConnect: resolve(msg`Tap to connect in ${{ app: FORK_DISPLAY_NAME }}`),
     providerAccessibility: resolve(
       // oxlint-disable-next-line t3code/no-untranslated-copy -- placeholders the widget fills in
-      msg("{provider}. {detail}.", { provider: "{provider}", detail: "{detail}" }),
+      msg`${{ provider: "{provider}" }}. ${{ detail: "{detail}" }}.`,
     ),
     windowAccessibility: resolve(
-      msg("{provider}, {window}, {remaining} percent remaining. {reset}. {detail}.", {
-        provider: "{provider}",
-        window: "{window}",
-        remaining: "{remaining}",
-        reset: "{reset}",
-        // oxlint-disable-next-line t3code/no-untranslated-copy -- placeholders the widget fills in
-        detail: "{detail}",
-      }),
+      // oxlint-disable-next-line t3code/no-untranslated-copy -- placeholders the widget fills in
+      msg`${{ provider: "{provider}" }}, ${{ window: "{window}" }}, ${{ remaining: "{remaining}" }} percent remaining. ${{ reset: "{reset}" }}. ${{ detail: "{detail}" }}.`,
     ),
     moreInApp: Object.fromEntries(
       Array.from({ length: maxHiddenWindows }, (_, index) => [
         String(index + 1),
         resolve(
-          msg("{count, plural, one {{count} more in {app}} other {{count} more in {app}}}", {
-            count: index + 1,
-            app: FORK_DISPLAY_NAME,
-          }),
+          msg`${plural(
+            { count: index + 1 },
+            {
+              one: part`${{ count: index + 1 }} more in ${{ app: FORK_DISPLAY_NAME }}`,
+              other: part`${{ count: index + 1 }} more in ${{ app: FORK_DISPLAY_NAME }}`,
+            },
+          )}`,
         ),
       ]),
     ),
@@ -267,15 +264,16 @@ function subscriptionUsageProps(
           name,
           colors,
           detail: !fresh
-            ? resolve(msg("Open {app} to refresh", { app: FORK_DISPLAY_NAME }))
+            ? resolve(msg`Open ${{ app: FORK_DISPLAY_NAME }} to refresh`)
             : pool.accounts.length > 1
               ? resolve(
-                  msg(
-                    "{count, plural, one {{count} account · pooled} other {{count} accounts · pooled}}",
+                  msg`${plural(
+                    { count: pool.accounts.length },
                     {
-                      count: pool.accounts.length,
+                      one: part`${{ count: pool.accounts.length }} account · pooled`,
+                      other: part`${{ count: pool.accounts.length }} accounts · pooled`,
                     },
-                  ),
+                  )}`,
                 )
               : resolve(msg("Subscription remaining")),
           expiresAt: fresh ? expiresAt : 0,
@@ -287,8 +285,8 @@ function subscriptionUsageProps(
                 remaining: Math.round(window.remainingPercent),
                 reset: window.resets[0]
                   ? isUpcoming(window.resets[0])
-                    ? resolve(msg("Next reset {time}", { time: resetTime(window.resets[0].at) }))
-                    : resolve(msg("Reset {time}", { time: resetTime(window.resets[0].at) }))
+                    ? resolve(msg`Next reset ${{ time: resetTime(window.resets[0].at) }}`)
+                    : resolve(msg`Reset ${{ time: resetTime(window.resets[0].at) }}`)
                   : resolve(msg("Reset time unavailable")),
                 accounts: widgetAccounts(window, resolve),
               }))
@@ -348,8 +346,7 @@ export function subscriptionUsageTimeline(snapshot: SubscriptionUsageSnapshot, n
           ? {
               ...provider,
               detail:
-                snapshot.text?.refresh ??
-                m(msg("Open {app} to refresh", { app: FORK_DISPLAY_NAME })),
+                snapshot.text?.refresh ?? m(msg`Open ${{ app: FORK_DISPLAY_NAME }} to refresh`),
               windows: [],
               totalWindows: 0,
             }

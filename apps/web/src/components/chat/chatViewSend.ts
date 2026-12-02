@@ -116,7 +116,7 @@ export async function startFanoutThread(input: {
     const failureToastId = toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: m(msg("Could not start {model}", { model: input.model })),
+        title: m(msg`Could not start ${{ model: input.model }}`),
         description: error instanceof Error ? error.message : m(msg("Failed to send message.")),
         ...(retainedThreadId
           ? {
@@ -340,7 +340,7 @@ export function resolveMultipleModelTargets(input: {
       (entry) => entry.instanceId === selection.instanceId,
     );
     if (!provider?.enabled || !provider.isAvailable || provider.status !== "ready") {
-      return { error: m(msg("Provider for {model} is unavailable.", { model: selection.model })) };
+      return { error: m(msg`Provider for ${{ model: selection.model }} is unavailable.`) };
     }
     const providerBlockReason = getAntigravitySendBlockReason(provider.snapshot, selection.model);
     if (providerBlockReason) return { error: providerBlockReason };
@@ -393,9 +393,7 @@ export function prepareTurnAttachments(input: {
         });
         const uploaded = getUploadedAttachments({ environmentId, images: [attachment] })?.[0];
         if (!uploaded) {
-          throw new Error(
-            m(msg("Attachment ''{name}'' failed to upload.", { name: attachment.name })),
-          );
+          throw new Error(m(msg`Attachment '${{ name: attachment.name }}' failed to upload.`));
         }
         return uploaded;
       }

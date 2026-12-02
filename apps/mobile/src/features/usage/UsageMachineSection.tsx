@@ -151,7 +151,7 @@ function MeterRow(props: {
       <View className="flex-row items-baseline justify-between gap-3">
         <Text className="text-base text-foreground">{props.label}</Text>
         <Text className="text-base tabular-nums text-foreground">
-          {percent === null ? "–" : gt("{percent}% used", { percent })}
+          {percent === null ? "–" : gt`${{ percent }}% used`}
         </Text>
       </View>
       <View className="h-1.5 flex-row overflow-hidden rounded-full bg-subtle">
@@ -189,10 +189,7 @@ function HistoryGraph(props: {
     <View
       className="gap-1"
       accessible
-      accessibilityLabel={gt("{label} use over the past {hours} hours", {
-        label: props.label,
-        hours,
-      })}
+      accessibilityLabel={gt`${{ label: props.label }} use over the past ${{ hours }} hours`}
     >
       <Svg width="100%" height={48} viewBox={`0 0 ${width} 100`} preserveAspectRatio="none">
         <Line
@@ -222,9 +219,9 @@ function HistoryGraph(props: {
         ) : null}
       </Svg>
       <View className="flex-row justify-between">
-        <Text className="text-xs text-foreground-tertiary">{gt("{hours}h ago", { hours })}</Text>
+        <Text className="text-xs text-foreground-tertiary">{gt`${{ hours }}h ago`}</Text>
         <Text className="text-xs text-foreground-tertiary">
-          {gt("now", { $context: "right edge of a usage graph, the present moment" })}
+          {gt({ context: "right edge of a usage graph, the present moment" })`now`}
         </Text>
       </View>
     </View>

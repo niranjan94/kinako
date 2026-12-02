@@ -142,11 +142,11 @@ function PairingForm({
     }
     if (permission.canAskAgain) return;
     Dialog.alert(
-      gt("Camera access needed"),
-      gt("Camera access was denied for this app. Open Settings to enable it."),
+      gt`Camera access needed`,
+      gt`Camera access was denied for this app. Open Settings to enable it.`,
       [
-        { text: gt("Cancel"), style: "cancel" },
-        { text: gt("Open Settings"), onPress: () => void Linking.openSettings() },
+        { text: gt`Cancel`, style: "cancel" },
+        { text: gt`Open Settings`, onPress: () => void Linking.openSettings() },
       ],
     );
   };
@@ -169,10 +169,10 @@ function PairingForm({
     } catch (error) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       Dialog.alert(
-        gt("Invalid QR code"),
+        gt`Invalid QR code`,
         error instanceof Error
           ? (errorDisplayMessage(error, m) ?? error.message)
-          : gt("Scanned QR code was not recognized."),
+          : gt`Scanned QR code was not recognized.`,
       );
       setTimeout(() => {
         setScannerLocked(false);
@@ -214,18 +214,18 @@ function PairingForm({
     <SettingsScreen
       title={
         linked
-          ? gt("Connect to {environment}", { environment: linked.label })
+          ? gt`Connect to ${{ environment: linked.label }}`
           : routeFor === undefined
-            ? gt("Add environment")
-            : gt("Add route")
+            ? gt`Add environment`
+            : gt`Add route`
       }
       actions={[
         {
           accessibilityLabel: connecting
-            ? gt("Connecting", { $context: "connection status" })
+            ? gt({ context: "connection status" })`Connecting`
             : routeFor === undefined
-              ? gt("Add environment")
-              : gt("Add route"),
+              ? gt`Add environment`
+              : gt`Add route`,
           loading: connecting,
           icon: "checkmark",
           tintColor: headerIconColor,
@@ -270,7 +270,7 @@ function PairingForm({
               )}
             >
               <PairingInputRow
-                label={gt("Address")}
+                label={gt`Address`}
                 keyboardType="url"
                 placeholder="192.168.1.100:3873"
                 value={hostInput}
@@ -278,8 +278,8 @@ function PairingForm({
               />
               <View className="ml-4 border-t border-border-subtle" />
               <PairingInputRow
-                label={gt("Code", { $context: "pairing code field" })}
-                placeholder={canIssueCode ? gt("Not needed") : gt("Pairing code")}
+                label={gt({ context: "pairing code field" })`Code`}
+                placeholder={canIssueCode ? gt`Not needed` : gt`Pairing code`}
                 returnKeyType="go"
                 value={codeInput}
                 onChangeText={handleCodeChange}
@@ -297,17 +297,10 @@ function PairingForm({
             >
               {pairingConnectionError ??
                 (canIssueCode
-                  ? gt(
-                      "Another address for this machine, such as its LAN IP or tailnet name. While it is connected, it issues the code itself.",
-                    )
+                  ? gt`Another address for this machine, such as its LAN IP or tailnet name. While it is connected, it issues the code itself.`
                   : linked
-                    ? gt(
-                        "Create a pairing code on {environment}, in its Settings → Sharing & access or with `{cli} auth pairing create`, and enter it here.",
-                        { environment: linked.label, cli: FORK_CLI_NAME },
-                      )
-                    : gt(
-                        "For machines on your local network or tailnet. The machine keeps its own provider credentials.",
-                      ))}
+                    ? gt`Create a pairing code on ${{ environment: linked.label }}, in its Settings → Sharing & access or with \`${{ cli: FORK_CLI_NAME }} auth pairing create\`, and enter it here.`
+                    : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`)}
             </Text>
           </View>
 
@@ -333,7 +326,7 @@ function PairingScanCard(props: {
   return (
     <Pressable
       accessibilityRole={props.cameraActive ? undefined : "button"}
-      accessibilityLabel={props.cameraActive ? undefined : gt("Scan QR code")}
+      accessibilityLabel={props.cameraActive ? undefined : gt`Scan QR code`}
       disabled={props.cameraActive}
       onPress={props.onScanPress}
       className={cn(
@@ -404,9 +397,7 @@ function PairingScanCard(props: {
           )}
         </View>
         <Text className={cn("text-center text-sm", light ? "text-black/70" : "text-white/80")}>
-          {gt("Scan the code from {command} or desktop Connections settings", {
-            command: `${FORK_CLI_NAME} pair`,
-          })}
+          {gt`Scan the code from ${{ command: `${FORK_CLI_NAME} pair` }} or desktop Connections settings`}
         </Text>
       </View>
     </Pressable>
@@ -438,8 +429,8 @@ function T3ConnectSection() {
         />
       ) : (
         <ListRow
-          label={gt("Sign in to {product}", { product: "T3 Connect" })}
-          description={gt("Reach your machines from anywhere, no network setup.")}
+          label={gt`Sign in to ${{ product: "T3 Connect" }}`}
+          description={gt`Reach your machines from anywhere, no network setup.`}
           disabled={!isLoaded}
           onPress={() => navigation.navigate("SettingsAuth")}
         />

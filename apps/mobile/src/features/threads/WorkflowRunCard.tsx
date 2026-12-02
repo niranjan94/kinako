@@ -19,7 +19,7 @@ import {
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
-import { msg, useGT } from "gt-react-native";
+import { plural, part, msg, useGT } from "gt-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View, type ColorValue } from "react-native";
 
@@ -76,9 +76,7 @@ function MemberRow(props: {
       : resolveSubagentMetadata({ model: member.model, provider: props.provider }).modelLabel;
   const detail = [
     modelLabel,
-    member.usage === null
-      ? null
-      : gt("{tokens} tokens", { tokens: formatTokens(member.usage.totalTokens) }),
+    member.usage === null ? null : gt`${{ tokens: formatTokens(member.usage.totalTokens) }} tokens`,
   ]
     .filter((part) => part !== null)
     .join(" · ");
@@ -86,8 +84,8 @@ function MemberRow(props: {
     <Pressable
       accessible
       accessibilityRole={threadId === null ? undefined : "link"}
-      accessibilityLabel={gt("{title}, {status}", { title: member.title, status: member.status })}
-      accessibilityHint={threadId === null ? undefined : gt("Opens this agent's thread")}
+      accessibilityLabel={gt`${{ title: member.title }}, ${{ status: member.status }}`}
+      accessibilityHint={threadId === null ? undefined : gt`Opens this agent's thread`}
       disabled={threadId === null}
       onPress={() => {
         // Push, not navigate: navigate reuses this Thread route, so back would
@@ -131,11 +129,7 @@ function PhaseSection(props: {
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt("{title} phase, {done} of {total} done", {
-          title: phase.title,
-          done: phase.settledCount,
-          total: phase.members.length,
-        })}
+        accessibilityLabel={gt`${{ title: phase.title }} phase, ${{ done: phase.settledCount }} of ${{ total: phase.members.length }} done`}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen((value) => !value)}
         className="min-h-9 flex-row items-center gap-2 rounded-lg px-3 active:bg-subtle"
@@ -196,10 +190,10 @@ export function WorkflowRunCard(props: {
     (entry) => entry.instanceId === coordinator.providerInstanceId,
   );
   const summary = [
-    gt("{count, plural, one {{count} agent} other {{count} agents}}", { count: run.memberCount }),
+    gt`${plural({ count: run.memberCount }, { one: part`${{ count: run.memberCount }} agent`, other: part`${{ count: run.memberCount }} agents` })}`,
     workflow.usage === null
       ? null
-      : gt("{tokens} tokens", { tokens: formatTokens(workflow.usage.totalTokens) }),
+      : gt`${{ tokens: formatTokens(workflow.usage.totalTokens) }} tokens`,
   ]
     .filter((part) => part !== null)
     .join(" · ");
@@ -224,7 +218,7 @@ export function WorkflowRunCard(props: {
             {name}
           </Text>
           <View className="flex-row items-center gap-2">
-            <Text className="text-xs text-foreground-muted">{gt("Workflow")}</Text>
+            <Text className="text-xs text-foreground-muted">{gt`Workflow`}</Text>
             <SubagentElapsed agents={[timing(workflow)]} />
             <Text className="text-xs tabular-nums text-foreground-muted">{summary}</Text>
           </View>
@@ -232,7 +226,7 @@ export function WorkflowRunCard(props: {
         {canStop && workflow.status === "running" ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt("Stop workflow {name}", { name })}
+            accessibilityLabel={gt`Stop workflow ${{ name }}`}
             disabled={stopping}
             onPress={stop}
             className="h-8 w-8 items-center justify-center rounded-lg active:bg-subtle"
@@ -262,19 +256,19 @@ export function WorkflowRunCard(props: {
         />
       ))}
       {phases.length === 0 && run.unphasedMembers.length === 0 ? (
-        <Text className="px-3 py-1 text-sm text-foreground-muted">{gt("No agents yet")}</Text>
+        <Text className="px-3 py-1 text-sm text-foreground-muted">{gt`No agents yet`}</Text>
       ) : null}
       {script.length === 0 ? null : (
         <View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt("Workflow script")}
+            accessibilityLabel={gt`Workflow script`}
             accessibilityState={{ expanded: scriptOpen }}
             onPress={() => setScriptOpen((value) => !value)}
             className="min-h-9 flex-row items-center gap-2 rounded-lg px-3 active:bg-subtle"
           >
             <Text className="min-w-0 flex-1 font-t3-medium text-sm text-foreground-muted">
-              {gt("Script", { $context: "heading, source code of a workflow" })}
+              {gt({ context: "heading, source code of a workflow" })`Script`}
             </Text>
             <SymbolView
               name={scriptOpen ? "chevron.up" : "chevron.down"}

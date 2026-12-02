@@ -144,7 +144,7 @@ function ContextWindowDetails(props: { readonly usage: ContextWindowSnapshot }) 
       ) : null}
       {usage.totalProcessedTokens != null && usage.totalProcessedTokens > 0 ? (
         <View className="flex-row justify-between">
-          <Text className="text-sm text-foreground-muted">{gt("Total processed")}</Text>
+          <Text className="text-sm text-foreground-muted">{gt`Total processed`}</Text>
           <Text className="text-sm tabular-nums text-foreground-muted">
             {formatContextWindowTokens(usage.totalProcessedTokens)}
           </Text>
@@ -153,10 +153,8 @@ function ContextWindowDetails(props: { readonly usage: ContextWindowSnapshot }) 
       {usage.compactsAutomatically ? (
         <Text className="text-sm text-foreground-muted">
           {typeof usage.autoCompactThreshold === "number" && usage.autoCompactThreshold > 0
-            ? gt("Compacts automatically at {threshold} tokens.", {
-                threshold: usage.autoCompactThreshold.toLocaleString("en-US"),
-              })
-            : gt("Context compacts automatically when needed.")}
+            ? gt`Compacts automatically at ${{ threshold: usage.autoCompactThreshold.toLocaleString("en-US") }} tokens.`
+            : gt`Context compacts automatically when needed.`}
         </Text>
       ) : null}
     </ScrollView>
@@ -189,12 +187,8 @@ function ContextWindowRing(props: ComposerContextWindowMeterProps) {
   const size = Math.round(20 * scale);
   const label =
     usage.usedPercentage !== null
-      ? gt("Context window {percentage} used", {
-          percentage: formatPercentage(usage.usedPercentage),
-        })
-      : gt("Context window {tokens} tokens used", {
-          tokens: formatContextWindowTokens(usage.usedTokens),
-        });
+      ? gt`Context window ${{ percentage: formatPercentage(usage.usedPercentage) }} used`
+      : gt`Context window ${{ tokens: formatContextWindowTokens(usage.usedTokens) }} tokens used`;
 
   return (
     <>
@@ -235,7 +229,7 @@ function ContextWindowRing(props: ComposerContextWindowMeterProps) {
         </ThemedSvg>
       </Pressable>
       {open ? (
-        <Sheet title={gt("Context Window")} onClose={() => setOpen(false)}>
+        <Sheet title={gt`Context Window`} onClose={() => setOpen(false)}>
           <ContextWindowDetails usage={usage} />
         </Sheet>
       ) : null}

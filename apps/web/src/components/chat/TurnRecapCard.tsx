@@ -15,7 +15,7 @@ import {
   ShieldAlertIcon,
 } from "lucide-react";
 import { memo } from "react";
-import { msg, useGT, useMessages } from "gt-react";
+import { plural, part, msg, useGT, useMessages } from "gt-react";
 
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -47,7 +47,7 @@ export const TurnRecapCard = memo(function TurnRecapCard(props: {
   return (
     <div className="mb-3 px-1">
       <section
-        aria-label={gt("Turn recap")}
+        aria-label={gt`Turn recap`}
         data-turn-recap={recap.outcome}
         className="flex flex-col gap-1.5 rounded-lg bg-secondary px-3 py-2.5 text-sm sm:text-xs dark:bg-input/20"
       >
@@ -59,9 +59,7 @@ export const TurnRecapCard = memo(function TurnRecapCard(props: {
           {changes ? (
             <span className="flex min-w-0 items-center gap-2 font-medium text-foreground">
               <span className="truncate">
-                {gt("{count, plural, one {{count} changed file} other {{count} changed files}}", {
-                  count: changes.fileCount,
-                })}
+                {gt`${plural({ count: changes.fileCount }, { one: part`${{ count: changes.fileCount }} changed file`, other: part`${{ count: changes.fileCount }} changed files` })}`}
               </span>
               {changes.additions > 0 || changes.deletions > 0 ? (
                 <DiffStatLabel
@@ -78,11 +76,11 @@ export const TurnRecapCard = memo(function TurnRecapCard(props: {
                 type="button"
                 size="xs"
                 variant="ghost-muted"
-                aria-label={gt("Open diff")}
+                aria-label={gt`Open diff`}
                 onClick={() => onOpenTurnDiff(runId)}
               >
                 <FileDiffIcon className="size-3" />
-                <span className="max-sm:hidden">{gt("Open diff")}</span>
+                <span className="max-sm:hidden">{gt`Open diff`}</span>
               </Button>
             </span>
           ) : null}

@@ -15,11 +15,11 @@ export function WorktreeIncludePatternsSettings(props: {
   const edited = useRef(false);
   return (
     <SettingsSection
-      title={gt("Files to copy")}
+      title={gt`Files to copy`}
       trailing={
         props.patterns === null ? (
           <Text className="text-xs text-foreground-muted">
-            {gt("Mixed", { $context: "setting differs between the selected targets" })}
+            {gt({ context: "setting differs between the selected targets" })`Mixed`}
           </Text>
         ) : null
       }
@@ -33,14 +33,14 @@ export function WorktreeIncludePatternsSettings(props: {
         </Text>
         <AppTextInput
           key={props.patterns}
-          accessibilityLabel={gt("Files to copy")}
+          accessibilityLabel={gt`Files to copy`}
           onChangeText={() => {
             edited.current = true;
           }}
           defaultValue={props.patterns ?? ""}
           placeholder={
             props.patterns === null
-              ? gt("Mixed. Enter patterns for all selected targets.")
+              ? gt`Mixed. Enter patterns for all selected targets.`
               : // oxlint-disable-next-line t3code/no-untranslated-copy -- example gitignore patterns
                 ".env*\nconfig/local.json"
           }

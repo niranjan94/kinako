@@ -47,7 +47,7 @@ export function FollowUpCard(props: {
         <WorkLogRow
           data-v2-item-type={item.type}
           icon={<CheckIcon className="size-3.5 text-icon-muted" aria-hidden />}
-          label={gt("{label} · Started in a new thread", { label: item.label })}
+          label={gt`${{ label: item.label }} · Started in a new thread`}
           {...(threadId === null ? {} : { onClick: () => props.onOpenThread(threadId) })}
         />
       );
@@ -57,7 +57,7 @@ export function FollowUpCard(props: {
         <WorkLogRow
           data-v2-item-type={item.type}
           icon={icon}
-          label={gt("{label} · Suggested in the original thread", { label: item.label })}
+          label={gt`${{ label: item.label }} · Suggested in the original thread`}
         />
       );
   }
@@ -155,7 +155,7 @@ function SuggestedFollowUp(props: {
                   type="button"
                   size="icon-xs"
                   variant="outline"
-                  aria-label={gt("More ways to start")}
+                  aria-label={gt`More ways to start`}
                 />
               }
             >
@@ -187,10 +187,7 @@ function DismissedFollowUp(props: {
     <WorkLogRow
       data-v2-item-type={item.type}
       icon={<MinusIcon className="size-3.5 text-icon-muted" aria-hidden />}
-      label={gt("{label} · {status}", {
-        label: item.label,
-        status: error ?? gt("Dismissed"),
-      })}
+      label={gt`${{ label: item.label }} · ${{ status: error ?? gt`Dismissed` }}`}
       trailing={
         <Button
           type="button"

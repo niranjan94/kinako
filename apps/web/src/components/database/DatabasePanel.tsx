@@ -101,7 +101,7 @@ export default function DatabasePanel({
   const newConsole =
     connections.length > 1 ? (
       <Menu>
-        <MenuTrigger render={<DatabaseToolbarButton label={gt("New query console")} />}>
+        <MenuTrigger render={<DatabaseToolbarButton label={gt`New query console`} />}>
           <SquareTerminalIcon />
         </MenuTrigger>
         <MenuPopup align="end">
@@ -115,7 +115,7 @@ export default function DatabasePanel({
       </Menu>
     ) : (
       <DatabaseToolbarButton
-        label={gt("New query console")}
+        label={gt`New query console`}
         disabled={!selected}
         onClick={() => selected && newQuery(selected)}
       >
@@ -125,25 +125,25 @@ export default function DatabasePanel({
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
       {!allowed ? (
-        <p className="p-3 text-sm">{gt("Database access requires terminal permission.")}</p>
+        <p className="p-3 text-sm">{gt`Database access requires terminal permission.`}</p>
       ) : (
-        <aside className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label={gt("Connections")}>
+        <aside className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label={gt`Connections`}>
           {error && (
             <p role="alert" className="border-b p-2 text-xs text-destructive-foreground">
               {error}
             </p>
           )}
           <div className="flex h-8 shrink-0 items-center gap-1 border-b px-2">
-            <h2 className="mr-auto text-xs font-medium">{gt("Connections")}</h2>
+            <h2 className="mr-auto text-xs font-medium">{gt`Connections`}</h2>
             {newConsole}
             <DatabaseToolbarButton
-              label={gt("New connection")}
+              label={gt`New connection`}
               disabled={!canSave}
               onClick={() => setEditing("new")}
             >
               <PlusIcon />
             </DatabaseToolbarButton>
-            <DatabaseToolbarButton label={gt("Refresh schemas")} onClick={refresh}>
+            <DatabaseToolbarButton label={gt`Refresh schemas`} onClick={refresh}>
               <RefreshCwIcon />
             </DatabaseToolbarButton>
           </div>
@@ -153,8 +153,8 @@ export default function DatabasePanel({
               ref={findTable}
               size="compact"
               unstyled
-              aria-label={gt("Find table in loaded connections")}
-              placeholder={gt("Find table…")}
+              aria-label={gt`Find table in loaded connections`}
+              placeholder={gt`Find table…`}
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
               onKeyDown={(event) => {

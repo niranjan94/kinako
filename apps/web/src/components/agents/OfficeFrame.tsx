@@ -174,7 +174,7 @@ function OfficeFrameSession({
       <iframe
         ref={frame}
         src="/pixel-office/index.html"
-        title={gt("Agent office")}
+        title={gt`Agent office`}
         className="h-full min-h-0 w-full border-0"
       />
       {state !== "ready" && (
@@ -182,7 +182,7 @@ function OfficeFrameSession({
           className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-background p-6 text-center"
           role="status"
         >
-          <p>{state === "error" ? error : gt("Opening the office…")}</p>
+          <p>{state === "error" ? error : gt`Opening the office…`}</p>
           {state === "error" && (
             <Button onClick={onRetry}>
               <T>Reload office</T>
@@ -195,7 +195,7 @@ function OfficeFrameSession({
         type="file"
         accept="application/json"
         className="hidden"
-        aria-label={gt("Import office layout")}
+        aria-label={gt`Import office layout`}
         onChange={async (event) => {
           const file = event.target.files?.[0];
           event.target.value = "";

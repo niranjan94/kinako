@@ -9,7 +9,7 @@ import type {
   TurnItemId,
 } from "@t3tools/contracts";
 import { ChevronDownIcon, ListCollapseIcon, RotateCcwIcon } from "lucide-react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { plural, part, msg, T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -85,7 +85,7 @@ export function SummarizeMessageMenu(props: {
   const fromHereReason = fromHereUnavailableReason({ ...props, resolve: m });
   const upToHereReason = props.controls.upToHereMessageIds.has(props.messageId)
     ? null
-    : gt("There is nothing before this message to summarize.");
+    : gt`There is nothing before this message to summarize.`;
   const options: ReadonlyArray<{
     readonly direction: OrchestrationV2ConversationSummaryDirection;
     readonly reason: string | null;
@@ -105,7 +105,7 @@ export function SummarizeMessageMenu(props: {
                   size="xs"
                   variant="ghost"
                   disabled={props.disabled}
-                  aria-label={gt("Summarize conversation")}
+                  aria-label={gt`Summarize conversation`}
                 />
               }
             />
@@ -113,7 +113,7 @@ export function SummarizeMessageMenu(props: {
         >
           <ListCollapseIcon className="size-3" />
         </TooltipTrigger>
-        <TooltipPopup side="top">{gt("Summarize conversation")}</TooltipPopup>
+        <TooltipPopup side="top">{gt`Summarize conversation`}</TooltipPopup>
       </Tooltip>
       <MenuPopup align="end">
         {options.map((option) => (
@@ -153,7 +153,7 @@ function SummarizedTurns(props: {
   if (history.data == null) {
     return (
       <p className="text-muted-foreground text-xs">
-        {history.error ?? gt("Loading summarized turns…")}
+        {history.error ?? gt`Loading summarized turns…`}
       </p>
     );
   }
@@ -163,10 +163,10 @@ function SummarizedTurns(props: {
         <div key={message.itemId} className="flex flex-col gap-1">
           <span className="font-medium text-muted-foreground text-xs">
             {message.kind === "user_message"
-              ? gt("You", { $context: "label for the user's own message" })
+              ? gt({ context: "label for the user's own message" })`You`
               : message.kind === "assistant_message"
-                ? gt("Agent", { $context: "label for the agent's message" })
-                : gt("Agent · {kind}", { kind: message.kind.replaceAll("_", " ") })}
+                ? gt({ context: "label for the agent's message" })`Agent`
+                : gt`Agent · ${{ kind: message.kind.replaceAll("_", " ") }}`}
           </span>
           <div className="text-muted-foreground text-xs leading-relaxed">
             <ChatMarkdown
@@ -247,12 +247,7 @@ export function ConversationSummaryRow(props: {
             <CollapsibleTrigger
               render={<Button type="button" size="micro" variant="ghost-muted" />}
             >
-              {gt(
-                "{count, plural, one {{count} summarized turn} other {{count} summarized turns}}",
-                {
-                  count: turnCount,
-                },
-              )}
+              {gt`${plural({ count: turnCount }, { one: part`${{ count: turnCount }} summarized turn`, other: part`${{ count: turnCount }} summarized turns` })}`}
               <ChevronDownIcon aria-hidden="true" />
             </CollapsibleTrigger>
             <CollapsiblePanel>
@@ -313,12 +308,8 @@ export function SummarizeConversationDialog(props: {
           <AlertDialogTitle>{m(SUMMARY_DIRECTION_TITLES[direction].confirmTitle)}</AlertDialogTitle>
           <AlertDialogDescription>
             {direction === "from_here"
-              ? gt(
-                  "This message and everything after it are replaced by a summary in the agent's context. Your prompt and attachments return to the composer. Files are not changed.",
-                )
-              : gt(
-                  "Everything before this message is replaced by a summary in the agent's context. This message and everything after it stay as they are. Files are not changed, and you can restore the full context later.",
-                )}
+              ? gt`This message and everything after it are replaced by a summary in the agent's context. Your prompt and attachments return to the composer. Files are not changed.`
+              : gt`Everything before this message is replaced by a summary in the agent's context. This message and everything after it stay as they are. Files are not changed, and you can restore the full context later.`}
           </AlertDialogDescription>
           <Label htmlFor="summarize-conversation-instructions" className="mt-2">
             <T>Focus (optional)</T>
@@ -326,9 +317,7 @@ export function SummarizeConversationDialog(props: {
           <Textarea
             id="summarize-conversation-instructions"
             value={instructions}
-            placeholder={gt(
-              "What the summary should keep, such as decisions about the database schema",
-            )}
+            placeholder={gt`What the summary should keep, such as decisions about the database schema`}
             onChange={(event) => setInstructions(event.target.value)}
           />
         </AlertDialogHeader>

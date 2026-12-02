@@ -3,7 +3,7 @@ import {
   type TurnRecap,
   type TurnRecapOutcome,
 } from "@t3tools/client-runtime/state/turn-recap";
-import { useGT, useMessages } from "gt-react-native";
+import { plural, part, useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -29,7 +29,7 @@ export function TurnRecapCard(props: { readonly recap: TurnRecap }) {
   const generated = recap.generated;
   return (
     <View
-      accessibilityLabel={gt("Turn recap")}
+      accessibilityLabel={gt`Turn recap`}
       className="mb-3 gap-1.5 rounded-[20px] border border-border bg-card-alt px-4 py-3"
     >
       <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
@@ -44,9 +44,7 @@ export function TurnRecapCard(props: { readonly recap: TurnRecap }) {
         {changes ? (
           <View className="flex-row items-center gap-2">
             <Text className="font-t3-medium text-xs text-foreground-secondary">
-              {gt("{count, plural, one {{count} changed file} other {{count} changed files}}", {
-                count: changes.fileCount,
-              })}
+              {gt`${plural({ count: changes.fileCount }, { one: part`${{ count: changes.fileCount }} changed file`, other: part`${{ count: changes.fileCount }} changed files` })}`}
             </Text>
             <PullRequestDiffStats
               additions={changes.additions}

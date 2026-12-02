@@ -1,4 +1,4 @@
-import { msg, useGT } from "gt-react";
+import { plural, part, msg, useGT } from "gt-react";
 import { writeTextToClipboard, type ClipboardTarget } from "../../hooks/useCopyToClipboard";
 import type { DatabaseCell, DatabaseColumnInfo, DatabaseResultColumn } from "@t3tools/contracts";
 import { DataGrid, type Column, type SortColumn } from "react-data-grid";
@@ -180,9 +180,7 @@ export const DatabaseGrid = memo(function DatabaseGrid({
             }}
             aria-label={
               foreignKey
-                ? gt("References {target}", {
-                    target: `${foreignKey.schema}.${foreignKey.object}.${foreignKey.column}`,
-                  })
+                ? gt`References ${{ target: `${foreignKey.schema}.${foreignKey.object}.${foreignKey.column}` }}`
                 : undefined
             }
           >
@@ -249,7 +247,7 @@ export const DatabaseGrid = memo(function DatabaseGrid({
       }}
     >
       <DataGrid
-        aria-label={gt("Database results")}
+        aria-label={gt`Database results`}
         rowHeight={28}
         headerRowHeight={30}
         columns={gridColumns}
@@ -289,7 +287,7 @@ export const DatabaseGrid = memo(function DatabaseGrid({
           if (column.idx === 0) return;
           const value = row.cells[column.idx - 1];
           if (value !== undefined)
-            setViewer({ name: columns[column.idx - 1]?.name ?? gt("Value"), value });
+            setViewer({ name: columns[column.idx - 1]?.name ?? gt`Value`, value });
         }}
         onScroll={(event) => {
           const element = event.currentTarget;
@@ -304,27 +302,21 @@ export const DatabaseGrid = memo(function DatabaseGrid({
       <div className="flex h-8 shrink-0 items-center gap-1 border-t bg-muted/20 px-2 text-2xs text-muted-foreground">
         <Table2Icon className="mr-1 size-3.5" />
         <span role="status">
-          {gt("{count, plural, one {{formatted} row} other {{formatted} rows}}", {
-            count: rows.length === 1 && hasMore ? 2 : rows.length,
-            formatted: rows.length.toLocaleString(),
-          })}
+          {gt`${plural({ count: rows.length === 1 && hasMore ? 2 : rows.length }, { one: part`${{ formatted: rows.length.toLocaleString() }} row`, other: part`${{ formatted: rows.length.toLocaleString() }} rows` })}`}
           {hasMore ? "+" : ""}
-          {durationMs !== undefined ? ` · ${gt("{durationMs} ms", { durationMs })}` : ""}
+          {durationMs !== undefined ? ` · ${gt`${{ durationMs }} ms`}` : ""}
         </span>
         {hasMore && expires && (
-          <span className="ml-2 truncate">· {gt("Unread rows expire after 60 seconds idle")}</span>
+          <span className="ml-2 truncate">· {gt`Unread rows expire after 60 seconds idle`}</span>
         )}
         {bounds && (
           <span className="ml-2">
-            {gt("{rows} × {columns} selected", {
-              rows: bounds.bottom - bounds.top + 1,
-              columns: bounds.right - bounds.left + 1,
-            })}
+            {gt`${{ rows: bounds.bottom - bounds.top + 1 }} × ${{ columns: bounds.right - bounds.left + 1 }} selected`}
           </span>
         )}
         <div className="ml-auto flex items-center gap-1">
           <DatabaseToolbarButton
-            label={gt("Copy selection")}
+            label={gt`Copy selection`}
             disabled={!range}
             onClick={() => void writeTextToClipboard(selectedText(), SELECTION_CLIPBOARD_TARGET)}
           >
@@ -332,20 +324,18 @@ export const DatabaseGrid = memo(function DatabaseGrid({
           </DatabaseToolbarButton>
           <Menu>
             <MenuTrigger
-              render={<Button size="icon-xs" variant="ghost" aria-label={gt("Export results")} />}
+              render={<Button size="icon-xs" variant="ghost" aria-label={gt`Export results`} />}
             >
               <DownloadIcon />
             </MenuTrigger>
             <MenuPopup align="end">
-              <MenuItem onClick={() => download("csv")}>{gt("Export loaded rows as CSV")}</MenuItem>
-              <MenuItem onClick={() => download("json")}>
-                {gt("Export loaded rows as JSON")}
-              </MenuItem>
+              <MenuItem onClick={() => download("csv")}>{gt`Export loaded rows as CSV`}</MenuItem>
+              <MenuItem onClick={() => download("json")}>{gt`Export loaded rows as JSON`}</MenuItem>
             </MenuPopup>
           </Menu>
           {hasMore && (
             <Button variant="ghost" size="xs" disabled={loading} onClick={onLoadMore}>
-              {loading ? gt("Loading…") : gt("Next 200")}
+              {loading ? gt`Loading…` : gt`Next 200`}
               <ChevronRightIcon />
             </Button>
           )}
@@ -376,10 +366,7 @@ export const DatabaseGrid = memo(function DatabaseGrid({
                     <div className="flex items-center gap-2 pt-2">
                       {typeof viewer.value === "object" && viewer.value !== null && (
                         <p className="mr-auto text-xs text-muted-foreground">
-                          {gt("Showing the first {shown} of {total} characters.", {
-                            shown: viewer.value.truncated.length.toLocaleString(),
-                            total: viewer.value.length.toLocaleString(),
-                          })}
+                          {gt`Showing the first ${{ shown: viewer.value.truncated.length.toLocaleString() }} of ${{ total: viewer.value.length.toLocaleString() }} characters.`}
                         </p>
                       )}
                       <Button
@@ -390,7 +377,7 @@ export const DatabaseGrid = memo(function DatabaseGrid({
                         onClick={() => void writeTextToClipboard(value, CELL_CLIPBOARD_TARGET)}
                       >
                         <CopyIcon />
-                        {gt("Copy value")}
+                        {gt`Copy value`}
                       </Button>
                     </div>
                   </>

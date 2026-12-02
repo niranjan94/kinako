@@ -6,7 +6,7 @@ import type {
   OrchestrationV2TurnItem,
   ThreadId,
 } from "@t3tools/contracts";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { plural, part, msg, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View, type ColorValue } from "react-native";
 
@@ -66,7 +66,7 @@ export function UserMessageSummarizeButton(props: {
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt("Summarize conversation")}
+        accessibilityLabel={gt`Summarize conversation`}
         disabled={props.controls.busy}
         hitSlop={8}
         className="size-7 items-center justify-center"
@@ -91,7 +91,7 @@ function SummarizedTurns(props: {
   if (history.data === null) {
     return (
       <Text className="text-xs text-foreground-muted">
-        {history.error ?? gt("Loading summarized turns…")}
+        {history.error ?? gt`Loading summarized turns…`}
       </Text>
     );
   }
@@ -101,10 +101,10 @@ function SummarizedTurns(props: {
         <View key={message.itemId} className="gap-1">
           <Text className="font-t3-medium text-xs text-foreground-secondary">
             {message.kind === "user_message"
-              ? gt("You")
+              ? gt`You`
               : message.kind === "assistant_message"
-                ? gt("Agent")
-                : gt("Agent · {kind}", { kind: message.kind.replaceAll("_", " ") })}
+                ? gt`Agent`
+                : gt`Agent · ${{ kind: message.kind.replaceAll("_", " ") }}`}
           </Text>
           <Text selectable className="text-xs text-foreground-muted">
             {message.text}
@@ -143,15 +143,13 @@ export function ConversationSummaryDivider(props: {
       >
         <Pressable accessibilityRole="button" hitSlop={8} onPress={() => toggle("summary")}>
           <Text className="font-t3-medium text-xs text-foreground-secondary">
-            {gt("Summary", { $context: "toggle, shows the conversation summary text" })}
+            {gt({ context: "toggle, shows the conversation summary text" })`Summary`}
           </Text>
         </Pressable>
         {item.range.direction === "from_here" ? (
           <Pressable accessibilityRole="button" hitSlop={8} onPress={() => toggle("turns")}>
             <Text className="font-t3-medium text-xs text-foreground-secondary">
-              {gt("{count, plural, one {{count} turn} other {{count} turns}}", {
-                count: turnCount,
-              })}
+              {gt`${plural({ count: turnCount }, { one: part`${{ count: turnCount }} turn`, other: part`${{ count: turnCount }} turns` })}`}
             </Text>
           </Pressable>
         ) : null}
@@ -163,7 +161,7 @@ export function ConversationSummaryDivider(props: {
             onPress={() => props.controls?.restore(item.id)}
           >
             <Text className="font-t3-medium text-xs text-foreground-secondary">
-              {gt("Restore full context")}
+              {gt`Restore full context`}
             </Text>
           </Pressable>
         ) : null}
@@ -174,7 +172,7 @@ export function ConversationSummaryDivider(props: {
             <>
               {item.range.instructions === undefined ? null : (
                 <Text className="text-xs italic text-foreground-muted">
-                  {gt("Focus: {instructions}", { instructions: item.range.instructions })}
+                  {gt`Focus: ${{ instructions: item.range.instructions }}`}
                 </Text>
               )}
               <Text selectable className="text-xs text-foreground-muted">

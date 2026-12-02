@@ -115,11 +115,11 @@ export function UsageQuotaForecast({
   if (!hub) return null;
 
   return (
-    <section className="space-y-4" aria-label={gt("Quota forecast")}>
+    <section className="space-y-4" aria-label={gt`Quota forecast`}>
       {hubs.length > 1 && (
         <div className="w-fit max-w-full">
           <QuotaSelect
-            label={gt("Usage hub")}
+            label={gt`Usage hub`}
             value={hub.key}
             onChange={setHubKey}
             options={hubs.map(({ key, label }) => ({ value: key, label }))}
@@ -229,10 +229,7 @@ function QuotaDashboard({
             <T>Quota management</T>
           </h2>
           <span className="text-sm text-muted-foreground tabular-nums">
-            {gt("{total} credentials · {loaded} loaded", {
-              total: number.format(total),
-              loaded: number.format(loaded),
-            })}
+            {gt`${{ total: number.format(total) }} credentials · ${{ loaded: number.format(loaded) }} loaded`}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -263,7 +260,7 @@ function QuotaDashboard({
           variant="default"
           size="sm"
           className="max-w-full flex-wrap"
-          aria-label={gt("Filter quota by provider")}
+          aria-label={gt`Filter quota by provider`}
           value={[selected]}
           onValueChange={([value]) => setProvider(value ?? "")}
         >
@@ -292,7 +289,7 @@ function QuotaDashboard({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <ToggleGroup
           className="shrink-0"
-          aria-label={gt("Quota chart metric")}
+          aria-label={gt`Quota chart metric`}
           value={[metric]}
           onValueChange={([value]) => setMetric(value === "drain" ? "drain" : "remaining")}
         >
@@ -308,7 +305,7 @@ function QuotaDashboard({
             <T>Lookback</T>
           </span>
           <ToggleGroup
-            aria-label={gt("Burn rate lookback")}
+            aria-label={gt`Burn rate lookback`}
             value={[String(hours)]}
             onValueChange={([value]) => {
               if (value) setHours(Number(value));
@@ -316,7 +313,7 @@ function QuotaDashboard({
           >
             {[1, 3, 6].map((hour) => (
               <ToggleGroupItem key={hour} value={String(hour)}>
-                {gt("{hours}h", { hours: hour })}
+                {gt`${{ hours: hour }}h`}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
@@ -327,15 +324,15 @@ function QuotaDashboard({
           </span>
           <QuotaSelect
             compact
-            label={gt("Future usage")}
+            label={gt`Future usage`}
             value={String(multiplier)}
             onChange={(value) => setMultiplier(Number(value))}
             options={[
-              { value: "0", label: gt("Paused") },
-              { value: "0.5", label: gt("Half as much") },
-              { value: "1", label: gt("Same as now") },
-              { value: "1.5", label: gt("50% more") },
-              { value: "2", label: gt("Twice as much") },
+              { value: "0", label: gt`Paused` },
+              { value: "0.5", label: gt`Half as much` },
+              { value: "1", label: gt`Same as now` },
+              { value: "1.5", label: gt`50% more` },
+              { value: "2", label: gt`Twice as much` },
             ]}
           />
         </div>
@@ -355,7 +352,7 @@ function QuotaDashboard({
           <Button
             variant="ghost-muted"
             size="icon-xs"
-            aria-label={gt("Previous quota period")}
+            aria-label={gt`Previous quota period`}
             disabled={weeksAgo >= 4}
             onClick={() => setWeeksAgo((current) => current + 1)}
           >
@@ -367,7 +364,7 @@ function QuotaDashboard({
           <Button
             variant="ghost-muted"
             size="icon-xs"
-            aria-label={gt("Next quota period")}
+            aria-label={gt`Next quota period`}
             disabled={weeksAgo === 0}
             onClick={() => setWeeksAgo((current) => Math.max(0, current - 1))}
           >
@@ -476,11 +473,9 @@ function QuotaCard({
       ? buildQuotaForecast({ samples, driver, window, hours, multiplier, drain, now, end })
       : null;
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
-  const percent = (value: number) => gt("{value}%", { value: number.format(value) });
+  const percent = (value: number) => gt`${{ value: number.format(value) }}%`;
   const rate = (value: number) =>
-    gt("{value}%/h", {
-      value: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value),
-    });
+    gt`${{ value: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value) }}%/h`;
   const moment = new Intl.DateTimeFormat(locale, {
     weekday: "short",
     hour: "numeric",
@@ -489,10 +484,8 @@ function QuotaCard({
   const accounts = source.accounts.filter((account) => account.driver === driver);
   const accountLabel = (key: string) => {
     const index = accounts.findIndex((account) => account.historyKey === key);
-    if (index === -1) return gt("Account");
-    return (
-      (showEmails ? accounts[index]?.email : null) ?? gt("Account {number}", { number: index + 1 })
-    );
+    if (index === -1) return gt`Account`;
+    return (showEmails ? accounts[index]?.email : null) ?? gt`Account ${{ number: index + 1 }}`;
   };
   const projection = forecast?.projection;
   const refill = projection?.refills[0];
@@ -520,16 +513,16 @@ function QuotaCard({
           )}
           <h3 className="text-sm font-semibold">{label}</h3>
           <span className="text-xs text-muted-foreground">
-            {gt("{count} accounts", { count: number.format(enabled) })}
+            {gt`${{ count: number.format(enabled) }} accounts`}
             {credentialCount > enabled && (
-              <> · {gt("{count} disabled", { count: number.format(credentialCount - enabled) })}</>
+              <> · {gt`${{ count: number.format(credentialCount - enabled) }} disabled`}</>
             )}
           </span>
         </div>
         {window && windows.length > 1 && (
           <div className="max-w-full">
             <QuotaSelect
-              label={gt("{provider} quota window", { provider: label })}
+              label={gt`${{ provider: label }} quota window`}
               value={window.key}
               options={windows.map(({ key, label }) => ({ value: key, label }))}
               onChange={setWindowKey}
@@ -551,7 +544,7 @@ function QuotaCard({
                     {percent(forecast.remaining)}
                   </span>
                   <span className="text-sm text-muted-foreground">
-                    {gt("of {total}", { total: percent(forecast.capacity ?? 0) })}
+                    {gt`of ${{ total: percent(forecast.capacity ?? 0) }}`}
                   </span>
                 </>
               )}
@@ -559,38 +552,36 @@ function QuotaCard({
             {live && (
               <dl className="grid min-w-0 grid-cols-2 gap-x-5 gap-y-2 text-xs sm:grid-cols-4">
                 <QuotaStat
-                  label={gt("Pool empty")}
+                  label={gt`Pool empty`}
                   value={
                     forecast.poolEmpty !== null
                       ? moment.format(forecast.poolEmpty)
                       : projection
-                        ? gt("Beyond chart range")
-                        : gt("Unavailable")
+                        ? gt`Beyond chart range`
+                        : gt`Unavailable`
                   }
                 />
                 <QuotaStat
-                  label={gt("First empty")}
+                  label={gt`First empty`}
                   value={
                     firstEmpty
                       ? `${moment.format(firstEmpty.at)} · ${accountLabel(firstEmpty.key)}`
                       : projection
-                        ? gt("Beyond chart range")
-                        : gt("Unavailable")
+                        ? gt`Beyond chart range`
+                        : gt`Unavailable`
                   }
                 />
                 <QuotaStat
-                  label={gt("Next reset")}
+                  label={gt`Next reset`}
                   value={
                     nextReset
                       ? `+${percent(nextReset.restores)} · ${moment.format(nextReset.at)}`
-                      : gt("Unavailable")
+                      : gt`Unavailable`
                   }
                 />
                 <QuotaStat
-                  label={gt("Burn, last {hours}h", { hours })}
-                  value={
-                    forecast.hourlyBurn === null ? gt("Unavailable") : rate(forecast.hourlyBurn)
-                  }
+                  label={gt`Burn, last ${{ hours }}h`}
+                  value={forecast.hourlyBurn === null ? gt`Unavailable` : rate(forecast.hourlyBurn)}
                 />
               </dl>
             )}
@@ -644,7 +635,7 @@ function QuotaCard({
             const reset = Date.parse(member?.effective.window.resetsAt ?? "");
             const hourly = forecast?.rates.get(key);
             const title =
-              (showEmails ? account.email : null) ?? gt("Account {number}", { number: index + 1 });
+              (showEmails ? account.email : null) ?? gt`Account ${{ number: index + 1 }}`;
             return (
               <li
                 key={account.id}
@@ -668,7 +659,7 @@ function QuotaCard({
                       ]
                         .filter(Boolean)
                         .join(" · ")
-                    : gt("Quota unavailable")}
+                    : gt`Quota unavailable`}
                 </span>
               </li>
             );

@@ -37,7 +37,7 @@ function ContextWindowBreakdownView(props: { breakdown: ContextWindowBreakdown }
       <div
         className="flex h-1.5 w-full gap-px overflow-hidden rounded-full bg-muted/60"
         role="img"
-        aria-label={gt("Context window usage by category")}
+        aria-label={gt`Context window usage by category`}
       >
         {rows.map((row) => (
           <div
@@ -114,10 +114,8 @@ export function ContextWindowMeter(props: {
             className="size-7"
             aria-label={
               usage.maxTokens !== null && usedPercentage
-                ? gt("Context window {percentage} used", { percentage: usedPercentage })
-                : gt("Context window {tokens} tokens used", {
-                    tokens: formatContextWindowTokens(usage.usedTokens),
-                  })
+                ? gt`Context window ${{ percentage: usedPercentage }} used`
+                : gt`Context window ${{ tokens: formatContextWindowTokens(usage.usedTokens) }} tokens used`
             }
           >
             <span className="relative flex size-5 items-center justify-center">
@@ -189,7 +187,7 @@ export function ContextWindowMeter(props: {
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(normalizedPercentage)}
-              aria-label={gt("Context window usage")}
+              aria-label={gt`Context window usage`}
             >
               <div
                 className="h-full rounded-full transition-[width,background-color] duration-500 ease-out motion-reduce:transition-none"

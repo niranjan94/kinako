@@ -22,7 +22,7 @@ import {
   SaveIcon,
   SquareIcon,
 } from "lucide-react";
-import { msg, useGT, useMessages } from "gt-react";
+import { plural, part, msg, useGT, useMessages } from "gt-react";
 import { useContext, useRef, useState } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { formatShortcutLabel } from "../../keybindings";
@@ -67,10 +67,7 @@ const RUN_ALL_SHORTCUT = shortcut(true);
 const sqlLocation = (sql: string, offset: number, resolve: MessageResolver = m) => {
   const before = sql.slice(0, offset).split("\n");
   return resolve(
-    msg("Line {line}, column {column}", {
-      line: before.length,
-      column: (before.at(-1)?.length ?? 0) + 1,
-    }),
+    msg`Line ${{ line: before.length }}, column ${{ column: (before.at(-1)?.length ?? 0) + 1 }}`,
   );
 };
 
@@ -205,10 +202,10 @@ function ConsoleView({
         risky.statement.length > 300 ? `${risky.statement.slice(0, 300)}…` : risky.statement;
       const confirmed = await ensureLocalApi().dialogs.confirm(
         [
-          gt("Run this on {name}?", { name: tabConnection.name }),
+          gt`Run this on ${{ name: tabConnection.name }}?`,
           risky.risk === "drop"
-            ? gt("It drops or truncates data.")
-            : gt("It runs UPDATE or DELETE without a WHERE clause, so it changes every row."),
+            ? gt`It drops or truncates data.`
+            : gt`It runs UPDATE or DELETE without a WHERE clause, so it changes every row.`,
           "",
           statement,
         ].join("\n"),
@@ -333,7 +330,7 @@ function ConsoleView({
         }),
       );
       if (!isLive(tab.id)) return;
-      if (current(tab.id)?.queryId !== queryId) throw new Error(gt("Query cancelled."));
+      if (current(tab.id)?.queryId !== queryId) throw new Error(gt`Query cancelled.`);
       updateTab(tab.id, {
         result: {
           ...previousResult,
@@ -360,7 +357,7 @@ function ConsoleView({
           ...(sessionLost ? { sessionId: undefined, queryId: undefined } : {}),
           result: { ...previousResult, hasMore: false },
           error: cancelled
-            ? gt("Query cancelled. Run again to start a new session.")
+            ? gt`Query cancelled. Run again to start a new session.`
             : databaseErrorMessage(error),
         });
       })
@@ -382,18 +379,11 @@ function ConsoleView({
         });
         // The server cannot tell a missing file from an unreadable one, so any failure asks.
         const question = !AsyncResult.isSuccess(probe)
-          ? gt("Save to {filePath}?\nIt does not exist yet, or could not be read: {reason}", {
-              filePath,
-              reason: databaseErrorMessage(squashAtomCommandFailure(probe)),
-            })
+          ? gt`Save to ${{ filePath }}?\nIt does not exist yet, or could not be read: ${{ reason: databaseErrorMessage(squashAtomCommandFailure(probe)) }}`
           : probe.value.truncated
-            ? gt("Overwrite {filePath}?\nThe file is too large to compare with this console.", {
-                filePath,
-              })
+            ? gt`Overwrite ${{ filePath }}?\nThe file is too large to compare with this console.`
             : probe.value.contents !== tab.sql && probe.value.contents !== tab.savedSql
-              ? gt("Overwrite {filePath}?\nThe file has contents this console did not write.", {
-                  filePath,
-                })
+              ? gt`Overwrite ${{ filePath }}?\nThe file has contents this console did not write.`
               : null;
         if (question && !(await confirm(question))) return;
         databaseValue(
@@ -408,10 +398,7 @@ function ConsoleView({
           tab.sql.trim() &&
           tab.sql !== tab.savedSql &&
           !(await confirm(
-            gt("Replace {title} with {filePath}?\nThe console's unsaved SQL is discarded.", {
-              title: tab.title,
-              filePath,
-            }),
+            gt`Replace ${{ title: tab.title }} with ${{ filePath }}?\nThe console's unsaved SQL is discarded.`,
           ))
         )
           return;
@@ -419,12 +406,10 @@ function ConsoleView({
           await readFile({ environmentId, input: { cwd: workspaceRoot, relativePath: filePath } }),
         );
         if (result.truncated)
-          throw new Error(gt("This SQL file is too large to open in the editor."));
+          throw new Error(gt`This SQL file is too large to open in the editor.`);
         updateTab(tab.id, { sql: result.contents, savedSql: result.contents });
       }
-      setNotice(
-        save ? gt("Saved {filePath}", { filePath }) : gt("Opened {filePath}", { filePath }),
-      );
+      setNotice(save ? gt`Saved ${{ filePath }}` : gt`Opened ${{ filePath }}`);
     })().catch(async (error: unknown) => {
       setNotice(databaseErrorMessage(error));
     });
@@ -454,14 +439,11 @@ function ConsoleView({
     });
   };
   if (!allowed)
-    return <p className="p-3 text-sm">{gt("Database access requires terminal permission.")}</p>;
+    return <p className="p-3 text-sm">{gt`Database access requires terminal permission.`}</p>;
   const status = tab.loading
     ? tab.progress
-      ? gt("Running {current} of {total}", {
-          current: tab.progress.index + 1,
-          total: tab.progress.total,
-        })
-      : gt("Running")
+      ? gt`Running ${{ current: tab.progress.index + 1 }} of ${{ total: tab.progress.total }}`
+      : gt`Running`
     : null;
   const result = (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -478,14 +460,8 @@ function ConsoleView({
           {tab.progress && (
             <p className="mb-2 text-muted-foreground">
               {tab.result.cancelled
-                ? gt("Statement {current} of {total} was cancelled. Earlier statements ran.", {
-                    current: tab.progress.index + 1,
-                    total: tab.progress.total,
-                  })
-                : gt("Statement {current} of {total} failed. Earlier statements ran.", {
-                    current: tab.progress.index + 1,
-                    total: tab.progress.total,
-                  })}
+                ? gt`Statement ${{ current: tab.progress.index + 1 }} of ${{ total: tab.progress.total }} was cancelled. Earlier statements ran.`
+                : gt`Statement ${{ current: tab.progress.index + 1 }} of ${{ total: tab.progress.total }} failed. Earlier statements ran.`}
             </p>
           )}
           <p
@@ -495,13 +471,11 @@ function ConsoleView({
                 : "whitespace-pre-wrap text-destructive-foreground"
             }
           >
-            {tab.result.cancelled ? gt("Query cancelled.") : tab.result.message}
+            {tab.result.cancelled ? gt`Query cancelled.` : tab.result.message}
           </p>
           {tab.result.cancelled && tabConnection && tabConnection.target.engine !== "postgres" && (
             <p className="mt-2 text-muted-foreground">
-              {gt("{engine} session reset. Run again to start a new session.", {
-                engine: ENGINE_LABELS[tabConnection.target.engine],
-              })}
+              {gt`${{ engine: ENGINE_LABELS[tabConnection.target.engine] }} session reset. Run again to start a new session.`}
             </p>
           )}
           {(tab.result.code || tab.errorAt !== undefined) && (
@@ -514,18 +488,12 @@ function ConsoleView({
         </div>
       ) : tab.result?.kind === "command" ? (
         <div className="p-4 font-mono text-xs" role="status">
-          <p>{gt("{command} completed", { command: tab.result.command })}</p>
+          <p>{gt`${{ command: tab.result.command }} completed`}</p>
           <p className="mt-1 text-muted-foreground">
             {tab.result.affectedRows !== null
-              ? `${gt(
-                  "{count, plural, one {{formatted} row affected} other {{formatted} rows affected}}",
-                  {
-                    count: tab.result.affectedRows,
-                    formatted: tab.result.affectedRows.toLocaleString(),
-                  },
-                )} · `
+              ? `${gt`${plural({ count: tab.result.affectedRows }, { one: part`${{ formatted: tab.result.affectedRows.toLocaleString() }} row affected`, other: part`${{ formatted: tab.result.affectedRows.toLocaleString() }} rows affected` })}`} · `
               : ""}
-            {gt("{durationMs} ms", { durationMs: tab.result.durationMs })}
+            {gt`${{ durationMs: tab.result.durationMs }} ms`}
           </p>
         </div>
       ) : tab.result?.kind === "rows" ? (
@@ -543,7 +511,7 @@ function ConsoleView({
       ) : (
         <div className="flex flex-1 items-center justify-center gap-2 px-6 text-xs text-muted-foreground">
           {tab.loading && <Spinner size="sm" tone="muted" />}
-          {tab.loading ? gt("Executing query…") : gt("Run a query to see results here.")}
+          {tab.loading ? gt`Executing query…` : gt`Run a query to see results here.`}
         </div>
       )}
     </div>
@@ -553,7 +521,7 @@ function ConsoleView({
       <div
         className="flex h-9 shrink-0 items-center gap-1 border-b px-2"
         role="toolbar"
-        aria-label={gt("SQL actions")}
+        aria-label={gt`SQL actions`}
       >
         <Button
           size="xs"
@@ -563,12 +531,12 @@ function ConsoleView({
           aria-keyshortcuts="Control+Enter Meta+Enter"
         >
           {tab.loading ? <Spinner /> : <PlayIcon className="text-success" />}
-          {status ?? gt("Run")}
+          {status ?? gt`Run`}
           {!tab.loading && <Kbd>{RUN_SHORTCUT}</Kbd>}
         </Button>
         <Menu>
           <MenuTrigger
-            render={<Button size="icon-xs" variant="ghost" aria-label={gt("Run options")} />}
+            render={<Button size="icon-xs" variant="ghost" aria-label={gt`Run options`} />}
           >
             <ChevronDownIcon />
           </MenuTrigger>
@@ -579,13 +547,13 @@ function ConsoleView({
                 void run(sqlStatementRanges(tab.sql, tabConnection?.target.engine ?? "postgres"))
               }
             >
-              {gt("Run entire script")}
+              {gt`Run entire script`}
               <MenuShortcut>{RUN_ALL_SHORTCUT}</MenuShortcut>
             </MenuItem>
           </MenuPopup>
         </Menu>
         <DatabaseToolbarButton
-          label={gt("Cancel query (Escape)")}
+          label={gt`Cancel query (Escape)`}
           disabled={!tab.loading}
           onClick={cancel}
         >
@@ -593,7 +561,7 @@ function ConsoleView({
         </DatabaseToolbarButton>
         <span className="mx-1 h-4 border-l" />
         <DatabaseToolbarButton
-          label={filesOpen ? gt("Hide SQL file") : gt("Open or save a SQL file")}
+          label={filesOpen ? gt`Hide SQL file` : gt`Open or save a SQL file`}
           onClick={() => setFilesOpen(!filesOpen)}
           aria-pressed={filesOpen}
         >
@@ -611,9 +579,7 @@ function ConsoleView({
                 <Button
                   size="xs"
                   variant="ghost"
-                  aria-label={gt("Database: {name}. Change database", {
-                    name: databaseName ?? gt("unavailable"),
-                  })}
+                  aria-label={gt`Database: ${{ name: databaseName ?? gt`unavailable` }}. Change database`}
                 />
               }
             >
@@ -643,9 +609,7 @@ function ConsoleView({
                 size="xs"
                 variant="ghost"
                 className="ml-auto min-w-0"
-                aria-label={gt("Connection: {name}. Change connection", {
-                  name: tabConnection?.name ?? gt("unavailable"),
-                })}
+                aria-label={gt`Connection: ${{ name: tabConnection?.name ?? gt`unavailable` }}. Change connection`}
               />
             }
           >
@@ -653,9 +617,9 @@ function ConsoleView({
             <span className="truncate">
               {tabConnection
                 ? tabConnection.readOnly
-                  ? gt("{name} · Read-only", { name: tabConnection.name })
+                  ? gt`${{ name: tabConnection.name }} · Read-only`
                   : tabConnection.name
-                : gt("Connection unavailable")}
+                : gt`Connection unavailable`}
             </span>
             <ChevronDownIcon />
           </MenuTrigger>
@@ -666,7 +630,7 @@ function ConsoleView({
                 {connection.name}
                 <span className="ml-auto pl-4 text-xs text-muted-foreground">
                   {ENGINE_LABELS[connection.target.engine]}
-                  {connection.readOnly ? ` · ${gt("Read-only")}` : ""}
+                  {connection.readOnly ? ` · ${gt`Read-only`}` : ""}
                 </span>
               </MenuItem>
             ))}
@@ -679,7 +643,7 @@ function ConsoleView({
             <Input
               size="compact"
               font="mono"
-              aria-label={gt("SQL file path, relative to the project")}
+              aria-label={gt`SQL file path, relative to the project`}
               value={filePath}
               onChange={(event) => updateTab(tab.id, { filePath: event.target.value })}
               onKeyDown={(event) => {
@@ -688,13 +652,13 @@ function ConsoleView({
             />
           </div>
           <DatabaseToolbarButton
-            label={gt("Open file into this console")}
+            label={gt`Open file into this console`}
             onClick={() => void queryFile(false)}
           >
             <FolderOpenIcon />
           </DatabaseToolbarButton>
           <DatabaseToolbarButton
-            label={gt("Save console to file")}
+            label={gt`Save console to file`}
             onClick={() => void queryFile(true)}
           >
             <SaveIcon />
@@ -719,7 +683,7 @@ function ConsoleView({
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <DatabaseSplit
         direction="horizontal"
-        label={gt("Resize SQL editor and results")}
+        label={gt`Resize SQL editor and results`}
         first={editor}
         second={result}
         initial={45}

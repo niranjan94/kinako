@@ -1,5 +1,5 @@
 import type { NotificationSoundTheme } from "@t3tools/contracts/settings";
-import { msg } from "gt-react";
+import { msg, type Msg } from "gt-react";
 
 // Desktop CSP blocks fetching data URLs, so even small audio files must stay external.
 import completionUrl from "./assets/notification-completion.mp3?no-inline";
@@ -21,7 +21,7 @@ import smoothInput from "./assets/notification-sounds/smooth-input.mp3?no-inline
 
 export const NOTIFICATION_SOUND_THEMES = {
   default: {
-    label: msg("Default", { $context: "notification sound theme" }),
+    label: msg({ context: "notification sound theme" })`Default`,
     completion: completionUrl,
     input: inputUrl,
   },
@@ -37,4 +37,7 @@ export const NOTIFICATION_SOUND_THEMES = {
   re: { label: "Resident Evil", completion: reCompletion, input: reInput },
   // oxlint-disable-next-line t3code/no-untranslated-copy -- game and franchise names are proper nouns
   argento: { label: "Argento", completion: argentoCompletion, input: argentoInput },
-} satisfies Record<NotificationSoundTheme, { label: string; completion: string; input: string }>;
+} satisfies Record<
+  NotificationSoundTheme,
+  { label: string | Msg; completion: string; input: string }
+>;
