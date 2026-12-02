@@ -5,6 +5,7 @@ import {
   PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE,
   PreviewStreamHostSetup,
 } from "@t3tools/contracts";
+import { FORK_NPM_PACKAGE_NAME } from "@t3tools/shared/forkBrand";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -100,7 +101,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
               const setup = hostSetup(error.cause);
               return setup === undefined
                 ? Effect.fail(error)
-                : Effect.succeed({ _tag: "hostSetup" as const, reason: encodeHostSetup(setup) });
+                : Effect.succeed({ _tag: "hostSetup" as const, setup });
             },
           }),
         );
@@ -120,8 +121,9 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
         return HttpServerResponse.empty();
       }
       if (attached._tag === "hostSetup") {
+        yield* writer.write(encodeJson({ type: "hostSetup", ...attached.setup }));
         yield* writer.write(
-          new Socket.CloseEvent(PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE, attached.reason),
+          new Socket.CloseEvent(PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE, closeReason(attached.setup)),
         );
         return HttpServerResponse.empty();
       }
@@ -236,6 +238,17 @@ const hostSetup = (cause: unknown): PreviewStreamHostSetup | undefined =>
 const isSandboxError = Schema.is(PreviewBrowserHost.PreviewBrowserSandboxError);
 const isLibrariesError = Schema.is(PreviewBrowserHost.PreviewBrowserLibrariesError);
 const encodeHostSetup = Schema.encodeSync(Schema.fromJsonString(PreviewStreamHostSetup));
+const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+// ws throws on a close reason over 123 bytes; the full command goes ahead as a message.
+const closeReason = (setup: PreviewStreamHostSetup) => {
+  const reason = encodeHostSetup(setup);
+  return Buffer.byteLength(reason) <= 123
+    ? reason
+    : encodeHostSetup({
+        need: setup.need,
+        command: `sudo npx ${FORK_NPM_PACKAGE_NAME}@nightly ${PreviewBrowserHost.SETUP_SUBCOMMAND}`,
+      });
+};
 
 // The request span already covers this download route.
 const serveDownload = Effect.fnUntraced(function* (
