@@ -206,6 +206,10 @@ export function AddEnvironmentDialog({
       return;
     }
 
+    if (session !== savedBackendSessionRef.current) {
+      setIsAddingSavedBackend(false);
+      return;
+    }
     handleOpenChange(false);
     toastManager.add({
       type: "success",
@@ -260,6 +264,7 @@ export function AddEnvironmentDialog({
 
     setIsAddingSavedBackend(true);
     onErrorChange(null);
+    const session = savedBackendSessionRef.current;
     const host = savedBackendHost.trim();
     const pairing =
       mintRouteCodeTarget !== null && host.length > 0 && savedBackendPairingCode.trim().length === 0
@@ -279,7 +284,7 @@ export function AddEnvironmentDialog({
             ...(expected ? { expectedEnvironmentId: expected.environmentId } : {}),
           });
     if (result._tag === "Failure") {
-      if (!isAtomCommandInterrupted(result)) {
+      if (session === savedBackendSessionRef.current && !isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
         const message =
           error instanceof Error
@@ -298,6 +303,10 @@ export function AddEnvironmentDialog({
       return;
     }
 
+    if (session !== savedBackendSessionRef.current) {
+      setIsAddingSavedBackend(false);
+      return;
+    }
     handleOpenChange(false);
     toastManager.add(
       routeTarget

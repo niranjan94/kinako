@@ -35,7 +35,7 @@ If Kinako reports a server is already running, connect with `kinako pair` or pas
 
 ### Intel Macs
 
-Use the desktop app or build the server from source. See the [development runbook](../operations/00_development.md#first-checkout).
+Use the desktop app or build the server from source. See the [development runbook](https://github.com/niranjan94/kinako/blob/main/docs/operations/00_development.md#first-checkout).
 
 ## Desktop app
 

@@ -40,6 +40,7 @@ const makeFixture = Effect.fnUntraced(function* (stored?: string, policy?: Manag
       const handle = ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(pid),
         exitCode: Effect.never,
+        exitStatus: Effect.never,
         isRunning: Effect.sync(() => running),
         kill: () =>
           Effect.sync(() => {

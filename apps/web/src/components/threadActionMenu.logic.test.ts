@@ -108,6 +108,19 @@ describe("buildThreadActionMenuItems", () => {
     ]);
   });
 
+  it("gives project and checkout moves separate menu actions", () => {
+    const items = buildThreadActionMenuItems({
+      ...baseState,
+      worktreePath: "/srv/worktrees/branch",
+      canMoveCheckout: true,
+      canMoveWorkspace: true,
+    });
+    expect(items.filter(({ id }) => id === "move-checkout" || id === "move-workspace")).toEqual([
+      expect.objectContaining({ id: "move-checkout", label: "Move to local…" }),
+      expect.objectContaining({ id: "move-workspace", label: "Move to project…" }),
+    ]);
+  });
+
   it("disables archive, moving and turning into a project while the thread is running", () => {
     const items = buildThreadActionMenuItems({
       ...baseState,

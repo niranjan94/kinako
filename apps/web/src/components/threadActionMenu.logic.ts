@@ -26,10 +26,11 @@ export type ThreadActionMenuId =
   | "group:remove"
   | `group:set:${string}`
   | "rename"
-  | "move-workspace"
+  | "move-checkout"
   | "regenerate-title"
   | "mark-unread"
   | "share-guest"
+  | "move-workspace"
   | "continue-elsewhere"
   | "copy"
   | "copy-path"
@@ -103,7 +104,7 @@ export function buildDraftActionMenuItems(
 
 export interface ThreadActionMenuState {
   readonly worktreePath?: string | null;
-  readonly canMoveWorkspace?: boolean;
+  readonly canMoveCheckout?: boolean;
   readonly canOperate: boolean;
   /** Settle, snooze and their undo stay available until the host denies the operate scope. */
   readonly canTriage?: boolean;
@@ -145,6 +146,7 @@ export interface ThreadActionMenuState {
   readonly canShareWithGuest?: boolean;
   /** The thread's machine offers links, this client may move threads, and no move is under way. */
   readonly canContinueElsewhere?: boolean;
+  readonly canMoveWorkspace?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
 }
@@ -204,10 +206,10 @@ export function buildThreadActionMenuItems(
           },
         ]
       : []),
-    ...(state.canMoveWorkspace
+    ...(state.canMoveCheckout
       ? [
           {
-            id: "move-workspace" as const,
+            id: "move-checkout" as const,
             label: state.worktreePath
               ? resolve(msg("Move to local…"))
               : resolve(msg("Move to worktree…")),
@@ -315,6 +317,16 @@ export function buildThreadActionMenuItems(
       : []),
     ...(state.canShareWithGuest
       ? [{ id: "share-guest" as const, label: resolve(msg("Share with guest")), icon: "user-plus" }]
+      : []),
+    ...(state.canMoveWorkspace
+      ? [
+          {
+            id: "move-workspace" as const,
+            label: resolve(msg("Move to project…")),
+            icon: "folder",
+            disabled: state.isRunning,
+          },
+        ]
       : []),
     ...(state.canContinueElsewhere
       ? [

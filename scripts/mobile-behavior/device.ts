@@ -29,6 +29,7 @@ const InspectorTargets = Schema.Array(
 
 export class DeviceError extends Schema.TaggedError<DeviceError>()("DeviceError", {
   message: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 export const APP_ID = FORK_DESKTOP_DEV_APP_ID;
