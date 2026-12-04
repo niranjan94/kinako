@@ -180,6 +180,16 @@ const decodeRawKeybindingsEntriesExit = Schema.decodeUnknownExit(RawKeybindingsE
 const encodeRawKeybindingsEntriesPrettyJson = Schema.encodeEffect(RawKeybindingsEntriesPrettyJson);
 const isSameResolvedKeybindingRule = Schema.toEquivalence(ResolvedKeybindingRule);
 
+function isRetiredSideQuestionDefault(entry: unknown): boolean {
+  return (
+    Predicate.isObject(entry) &&
+    entry.command === "thread.sideQuestion" &&
+    entry.key === "mod+alt+/" &&
+    entry.when === "!terminalFocus" &&
+    Object.keys(entry).length === 3
+  );
+}
+
 export interface KeybindingsConfigState {
   readonly keybindings: ResolvedKeybindingsConfig;
   readonly issues: readonly ServerConfigIssue[];
@@ -197,24 +207,25 @@ export interface KeybindingsChangeEvent {
   readonly issues: readonly ServerConfigIssue[];
 }
 
-function trimIssueMessage(message: string): string {
-  const trimmed = message.trim();
-  return trimmed.length > 0 ? trimmed : "Invalid keybindings configuration.";
-}
+function describeInvalidRule(entry: unknown, cause: Cause.Cause<Schema.SchemaError>): string {
+  const error = Cause.findError(cause);
+  if (Result.isFailure(error)) return "Invalid keybinding rule.";
 
-function malformedConfigIssue(detail: string): ServerConfigIssue {
-  return {
-    kind: "keybindings.malformed-config",
-    message: trimIssueMessage(detail),
-  };
-}
+  const issue = error.success.issue;
+  const fieldIssue = issue._tag === "Composite" ? issue.issues[0] : issue;
+  if (fieldIssue?._tag !== "Pointer") return "Expected a keybinding rule object.";
 
-function invalidEntryIssue(index: number, detail: string): ServerConfigIssue {
-  return {
-    kind: "keybindings.invalid-entry",
-    index,
-    message: trimIssueMessage(detail),
-  };
+  const field = fieldIssue.path[0];
+  if (fieldIssue.issue._tag === "MissingKey") {
+    return `Missing ${JSON.stringify(field)} field.`;
+  }
+  if (field === "command" && Predicate.isObject(entry)) {
+    const command = entry.command;
+    if (typeof command !== "string") return '"command" must be a string.';
+    const preview = command.length > 64 ? `${command.slice(0, 64)}…` : command;
+    return `Unknown command ${JSON.stringify(preview)}.`;
+  }
+  return `Invalid ${JSON.stringify(field)} field.`;
 }
 
 export class Keybindings extends Context.Service<
@@ -330,59 +341,77 @@ const make = Effect.gen(function* () {
     });
   });
 
-  const loadRuntimeCustomKeybindingsConfig = Effect.fn(function* (): Effect.fn.Return<
+  const loadRuntimeCustomKeybindingsConfig = Effect.fn(function* ({
+    removeRetiredDefault = false,
+  }: { readonly removeRetiredDefault?: boolean } = {}): Effect.fn.Return<
     {
       readonly keybindings: readonly KeybindingRule[];
       readonly issues: readonly ServerConfigIssue[];
+      readonly entries: readonly unknown[];
+      readonly hasRetiredDefault: boolean;
     },
     KeybindingsConfigError
   > {
     if (!(yield* readConfigExists)) {
-      return { keybindings: [], issues: [] };
+      return { keybindings: [], issues: [], entries: [], hasRetiredDefault: false };
     }
 
     const rawConfig = yield* readRawConfig;
     const decodedEntries = decodeRawKeybindingsEntriesExit(rawConfig);
     if (decodedEntries._tag === "Failure") {
-      const detail = `expected JSON array (${Cause.pretty(decodedEntries.cause)})`;
       return {
         keybindings: [],
-        issues: [malformedConfigIssue(detail)],
+        issues: [
+          {
+            kind: "keybindings.malformed-config",
+            message: "Expected a JSON array of keybinding rules.",
+          },
+        ],
+        entries: [],
+        hasRetiredDefault: false,
       };
     }
 
+    const entries = removeRetiredDefault
+      ? decodedEntries.value.filter((entry) => !isRetiredSideQuestionDefault(entry))
+      : decodedEntries.value;
     const keybindings: KeybindingRule[] = [];
     const issues: ServerConfigIssue[] = [];
-    for (const [index, entry] of decodedEntries.value.entries()) {
+    for (const [index, entry] of entries.entries()) {
       const decodedRule = decodeKeybindingRuleExit(entry);
+      let detail: string;
       if (decodedRule._tag === "Failure") {
-        const detail = Cause.pretty(decodedRule.cause);
-        issues.push(invalidEntryIssue(index, detail));
-        yield* Effect.logWarning("ignoring invalid keybinding entry", {
-          path: keybindingsConfigPath,
-          index,
-          entry,
-          error: detail,
-        });
-        continue;
+        detail = describeInvalidRule(entry, decodedRule.cause);
+      } else {
+        const rule = decodedRule.value;
+        if (decodeResolvedKeybindingFromConfigExit(rule)._tag === "Success") {
+          keybindings.push(rule);
+          continue;
+        }
+        detail =
+          rule.when !== undefined && !parseKeybindingWhenExpression(rule.when)
+            ? 'Invalid "when" condition.'
+            : "Invalid shortcut.";
       }
 
-      const resolvedRule = decodeResolvedKeybindingFromConfigExit(decodedRule.value);
-      if (resolvedRule._tag === "Failure") {
-        const detail = Cause.pretty(resolvedRule.cause);
-        issues.push(invalidEntryIssue(index, detail));
-        yield* Effect.logWarning("ignoring invalid keybinding entry", {
-          path: keybindingsConfigPath,
-          index,
-          entry,
-          error: detail,
-        });
-        continue;
-      }
-      keybindings.push(decodedRule.value);
+      issues.push({
+        kind: "keybindings.invalid-entry",
+        index,
+        message: `Entry ${index + 1}: ${detail}`,
+      });
+      yield* Effect.logWarning("ignoring invalid keybinding entry", {
+        path: keybindingsConfigPath,
+        index,
+        error: detail,
+      });
     }
 
-    return { keybindings, issues };
+    return {
+      keybindings,
+      issues,
+      entries,
+      hasRetiredDefault: entries.length < decodedEntries.value.length,
+    };
   });
 
   const appliedMigrationsPath = path.join(
@@ -492,8 +521,13 @@ const make = Effect.gen(function* () {
         return;
       }
 
-      const runtimeConfig = yield* loadRuntimeCustomKeybindingsConfig();
+      const runtimeConfig = yield* loadRuntimeCustomKeybindingsConfig({
+        removeRetiredDefault: true,
+      });
       if (runtimeConfig.issues.length > 0) {
+        if (runtimeConfig.hasRetiredDefault) {
+          yield* writeConfigAtomically(runtimeConfig.entries);
+        }
         yield* Effect.logWarning(
           "skipping startup keybindings default sync because config has issues",
           {
@@ -578,8 +612,8 @@ const make = Effect.gen(function* () {
           commands: skippedDefaults.map((rule) => rule.command),
         });
       }
-      if (defaultsToAppend.length > 0) {
-        yield* writeConfigAtomically([...defaultsToAppend, ...customConfig]);
+      if (defaultsToAppend.length > 0 || runtimeConfig.hasRetiredDefault) {
+        yield* writeConfigAtomically([...defaultsToAppend, ...runtimeConfig.entries]);
       }
       const settledLateDefaults = pendingLateDefaults.filter(
         (late) => !skippedDefaults.includes(late.rule),
