@@ -14,6 +14,7 @@ import { CircleAlertIcon, ChevronDownIcon, InfoIcon, SlidersHorizontalIcon } fro
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
+import { DEFAULT_HOST_RESOURCES_LIVE_INTERVAL_MS } from "@t3tools/client-runtime/state/host-resources";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
 import { environmentIdsKey, refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
@@ -201,6 +202,8 @@ export function UsagePage() {
     ),
   }));
   const metric = preferences.metric;
+  const machineSampleIntervalMs =
+    preferences.machineSampleIntervalMs ?? DEFAULT_HOST_RESOURCES_LIVE_INTERVAL_MS;
   const showingLimits = metric === "limits";
   const showingMachine = metric === "machine";
   const showingUsage = !showingLimits && !showingMachine;
@@ -324,7 +327,10 @@ export function UsagePage() {
     if (showingMachine) {
       refreshMachineUsage(
         registry,
-        selectedEnvironments.map((environment) => environment.environmentId),
+        selectedEnvironments
+          .filter((environment) => environment.isConnected)
+          .map((environment) => environment.environmentId),
+        machineSampleIntervalMs,
       );
       return;
     }
@@ -575,7 +581,13 @@ export function UsagePage() {
                       : gt`Select an environment to see usage.`}
               </p>
             ) : showingMachine ? (
-              <UsageMachineSection environments={selectedEnvironments} />
+              <UsageMachineSection
+                environments={selectedEnvironments}
+                sampleIntervalMs={machineSampleIntervalMs}
+                onSampleIntervalChange={(machineSampleIntervalMs) =>
+                  updatePreferences({ machineSampleIntervalMs })
+                }
+              />
             ) : showingLimits ? (
               <UsageLimitsSection
                 selectedEnvironmentIds={selectedEnvironmentIds}

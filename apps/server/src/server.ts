@@ -354,8 +354,10 @@ const layerUsage = UsageService.layer.pipe(
   Layer.provide(layerServerSettings),
 );
 
+const layerPersistence = Layer.empty.pipe(Layer.provideMerge(SqlitePersistence.layerConfig));
+
 const layerResourceDiagnostics = Layer.mergeAll(
-  HostResources.layer.pipe(Layer.provide(layerNativeTelemetry)),
+  HostResources.layer.pipe(Layer.provide(Layer.merge(layerNativeTelemetry, layerPersistence))),
   layerResourceTelemetry,
   ProcessDiagnostics.layer.pipe(Layer.provide(layerResourceTelemetry)),
   ProcessResourceMonitor.layer.pipe(Layer.provide(layerResourceTelemetry)),
@@ -443,8 +445,6 @@ const layerPlatformServices = DocumentText.layer.pipe(
     Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, layerSpawner, layerFileSystem),
   ),
 );
-
-const layerPersistence = Layer.empty.pipe(Layer.provideMerge(SqlitePersistence.layerConfig));
 
 const layerVcsDriverRegistry = VcsDriverRegistry.layer.pipe(Layer.provide(VcsProjectConfig.layer));
 

@@ -12,6 +12,7 @@ import {
 } from "@t3tools/client-runtime/host-pressure-dismissals";
 import {
   EnvironmentId,
+  HostResourcesLiveIntervalMs,
   IssueInvolvement,
   IssueListSort,
   IssueListState,
@@ -173,6 +174,7 @@ export interface Preferences {
   /** Per host, when the newest T3 Connect device this phone has announced first signed in. */
   readonly connectDevicesSeenThrough?: Readonly<Record<string, number>>;
   readonly hostPressureDismissals?: HostPressureDismissals;
+  readonly machineSampleIntervalMs?: HostResourcesLiveIntervalMs;
   /** Hardware-keyboard Return behavior in the composer. */
   readonly composerEnterBehavior?: ComposerEnterBehavior;
   readonly followUpBehavior?: FollowUpBehavior;
@@ -247,6 +249,7 @@ export class MobilePreferencesStore extends Context.Service<
 
 const isToolCallVisibility = Schema.is(ToolCallVisibility);
 const isPullRequestMergeMethod = Schema.is(PullRequestMergeMethod);
+const isHostResourcesLiveIntervalMs = Schema.is(HostResourcesLiveIntervalMs);
 
 function sanitizePreferences(parsed: Preferences): Preferences {
   const preferences: {
@@ -278,6 +281,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     dismissedDatabaseStorageNotices?: readonly string[];
     connectDevicesSeenThrough?: Readonly<Record<string, number>>;
     hostPressureDismissals?: HostPressureDismissals;
+    machineSampleIntervalMs?: HostResourcesLiveIntervalMs;
     composerEnterBehavior?: ComposerEnterBehavior;
     followUpBehavior?: FollowUpBehavior;
     language?: string;
@@ -417,6 +421,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (Array.isArray(parsed.hostPressureDismissals)) {
     preferences.hostPressureDismissals =
       parsed.hostPressureDismissals.filter(isHostPressureDismissal);
+  }
+  if (isHostResourcesLiveIntervalMs(parsed.machineSampleIntervalMs)) {
+    preferences.machineSampleIntervalMs = parsed.machineSampleIntervalMs;
   }
   if (parsed.composerEnterBehavior === "send" || parsed.composerEnterBehavior === "newline") {
     preferences.composerEnterBehavior = parsed.composerEnterBehavior;

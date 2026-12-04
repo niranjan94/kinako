@@ -1,14 +1,23 @@
 import type {
   HostResourcesHistory,
   HostResourcesHistoryBucket,
+  HostResourcesLiveIntervalMs,
   HostResourcesSnapshot,
 } from "@t3tools/contracts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-export const HOST_RESOURCES_REFRESH_MS = 5_000;
-export const HOST_RESOURCES_HISTORY_REFRESH_MS = 30_000;
+export const DEFAULT_HOST_RESOURCES_LIVE_INTERVAL_MS: HostResourcesLiveIntervalMs = 2_000;
+export const HOST_RESOURCES_HISTORY_REFRESH_MS = 10_000;
 export const HOST_RESOURCES_HISTORY_INPUT = { windowMs: 24 * 60 * 60_000, bucketMs: 5 * 60_000 };
+
+export function hostResourcesIntervalLabel(interval: HostResourcesLiveIntervalMs, locale: string) {
+  return new Intl.NumberFormat(locale, {
+    style: "unit",
+    unit: "second",
+    unitDisplay: "narrow",
+  }).format(interval / 1_000);
+}
 
 export type HostResourceMeter =
   | {

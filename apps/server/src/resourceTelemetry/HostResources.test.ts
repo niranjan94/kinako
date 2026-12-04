@@ -3,17 +3,21 @@ import { afterEach, assert, describe, expect, it } from "@effect/vitest";
 import type * as NodeOS from "node:os";
 import * as AgentScope from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as PlatformError from "effect/PlatformError";
 import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ChildProcessSpawner } from "effect/process";
 import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
 
 import * as Config from "../config.ts";
+import { runMigrations } from "../persistence/Migrations.ts";
+import * as Sqlite from "../persistence/Sqlite.ts";
 import * as HostResources from "./HostResources.ts";
 import * as NativeTelemetryClient from "./NativeTelemetryClient.ts";
 
@@ -89,7 +93,10 @@ const unlimitedCgroup = {
 };
 
 // Each path serves its values in order and repeats the last one.
-const linuxHost = (files: Record<string, ReadonlyArray<string>>) => {
+const linuxHost = (
+  files: Record<string, ReadonlyArray<string>>,
+  persistence = Sqlite.layerMemory,
+) => {
   const reads = new Map<string, number>();
   return HostResources.layer.pipe(
     Layer.provide(
@@ -121,6 +128,7 @@ const linuxHost = (files: Record<string, ReadonlyArray<string>>) => {
         ),
       ),
     ),
+    Layer.provideMerge(persistence),
   );
 };
 
@@ -285,13 +293,27 @@ describe("HostResources.layer", () => {
     }).pipe(Effect.provide(linuxHost(unlimitedCgroup))),
   );
 
-  it.effect("records a 30-second history with CPU averaged across each interval", () =>
+  it.effect("keeps machine history when the server closes and reopens its database", () =>
     Effect.gen(function* () {
       setup(0.25, { bsize: 4096, blocks: (100 * GiB) / 4096, bavail: (40 * GiB) / 4096 });
-      const host = yield* HostResources.HostResources;
-      // The first tick takes the CPU baseline; samples land at 60s and 90s.
-      yield* TestClock.adjust("90 seconds");
-      const history = yield* host.history({ windowMs: 10 * 60_000, bucketMs: 60_000 });
+      const fs = yield* FileSystem.FileSystem;
+      const directory = yield* fs.makeTempDirectoryScoped();
+      const start = () =>
+        linuxHost(
+          unlimitedCgroup,
+          Layer.effectDiscard(runMigrations()).pipe(
+            Layer.provideMerge(NodeSqliteClient.layer({ filename: `${directory}/state.sqlite` })),
+          ),
+        );
+
+      yield* Effect.gen(function* () {
+        yield* HostResources.HostResources;
+        yield* TestClock.adjust("90 seconds");
+      }).pipe(Effect.provide(start()));
+
+      const history = yield* Effect.flatMap(HostResources.HostResources, (host) =>
+        host.history({ windowMs: 10 * 60_000, bucketMs: 60_000 }),
+      ).pipe(Effect.provide(start()));
 
       assert.strictEqual(history.sampleIntervalMs, 30_000);
       assert.strictEqual(history.endsAt, 120_000);
@@ -304,42 +326,71 @@ describe("HostResources.layer", () => {
         memoryPeak: 0.5,
         diskUsed: 0.6,
       });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("uses the fastest recent request and resumes background sampling after expiry", () =>
+    Effect.gen(function* () {
+      setup(0.25);
+      const host = yield* HostResources.HostResources;
+      const sql = yield* SqlClient.SqlClient;
+      const history = () => host.history({ windowMs: 60_000, bucketMs: 30_000 });
+      const sampleCount = sql<{
+        count: number;
+      }>`SELECT COUNT(*) AS count FROM host_resources_history`;
+      const initialRead = yield* Effect.forkChild(host.readLive(1_000));
+      yield* TestClock.adjust("200 millis");
+      yield* Fiber.join(initialRead);
+      yield* host.readLive(5_000);
+
+      yield* TestClock.adjust("3 seconds");
+      assert.strictEqual((yield* history()).sampleIntervalMs, 1_000);
+      const fastSample = yield* host.readLive(5_000);
+      assert.isAtLeast(fastSample.sampledAt, 2_000);
+
+      yield* TestClock.adjust("3 seconds");
+      assert.strictEqual((yield* history()).sampleIntervalMs, 5_000);
+      assert.isAbove((yield* host.readLive(5_000)).sampledAt, fastSample.sampledAt);
+
+      yield* TestClock.adjust("16 seconds");
+      const lastLiveHistory = yield* history();
+      assert.strictEqual(lastLiveHistory.sampleIntervalMs, 30_000);
+      assert.isNotNull(lastLiveHistory.buckets.at(-1));
+      const samples = yield* sampleCount;
+      yield* TestClock.adjust("6 seconds");
+      assert.deepStrictEqual(yield* sampleCount, samples);
     }).pipe(Effect.provide(linuxHost(unlimitedCgroup))),
   );
-});
 
-describe("bucketHostResourcesHistory", () => {
-  const sample = (sampledAt: number, cpuUtilization: number | null) => ({
-    sampledAt,
-    cpuUtilization,
-    cpuCount: 4,
-    availableMemoryBytes: 3 * GiB,
-    totalMemoryBytes: 4 * GiB,
-  });
+  it.effect("keeps empty buckets and weights averages by sample duration", () =>
+    Effect.gen(function* () {
+      const host = yield* HostResources.HostResources;
+      const sql = yield* SqlClient.SqlClient;
+      yield* TestClock.adjust("170 seconds");
+      yield* sql`
+        DELETE FROM host_resources_history
+      `;
+      yield* sql`
+        INSERT INTO host_resources_history (sampled_at, covers_from, cpu_used, memory_used, disk_used)
+        VALUES (10000, 0, 0.1, 0.2, 0.3),
+               (12000, 10000, 0.7, 0.8, 0.4),
+               (18000, 12000, NULL, 0.3, NULL),
+               (150000, 120000, NULL, 0.5, 0.6)
+      `;
 
-  it("aligns buckets to a fixed grid, leaves gaps empty, and caps the bucket count", () => {
-    const samples = [sample(0, 0.1), sample(30_000, 0.5), sample(150_000, null)];
-    const history = HostResources.bucketHostResourcesHistory(samples, {
-      windowMs: 180_000,
-      bucketMs: 60_000,
-      now: 170_000,
-    });
+      const history = yield* host.history({ windowMs: 180_000, bucketMs: 60_000 });
+      assert.strictEqual(history.endsAt, 180_000);
+      assert.deepStrictEqual(history.buckets, [
+        { cpuAverage: 0.2, cpuPeak: 0.7, memoryAverage: 0.3, memoryPeak: 0.8, diskUsed: null },
+        null,
+        { cpuAverage: null, cpuPeak: null, memoryAverage: 0.5, memoryPeak: 0.5, diskUsed: 0.6 },
+      ]);
 
-    assert.strictEqual(history.endsAt, 180_000);
-    assert.deepStrictEqual(history.buckets, [
-      { cpuAverage: 0.3, cpuPeak: 0.5, memoryAverage: 0.25, memoryPeak: 0.25, diskUsed: null },
-      null,
-      { cpuAverage: null, cpuPeak: null, memoryAverage: 0.25, memoryPeak: 0.25, diskUsed: null },
-    ]);
-
-    const day = HostResources.bucketHostResourcesHistory([], {
-      windowMs: 7 * 24 * 60 * 60_000,
-      bucketMs: 1,
-      now: 0,
-    });
-    assert.isAtMost(day.buckets.length, 500);
-    assert.isAtMost(day.buckets.length * day.bucketMs, 24 * 60 * 60_000 + day.bucketMs);
-  });
+      const day = yield* host.history({ windowMs: 7 * 24 * 60 * 60_000, bucketMs: 1 });
+      assert.isAtMost(day.buckets.length, 500);
+      assert.isAtMost(day.buckets.length * day.bucketMs, 24 * 60 * 60_000 + day.bucketMs);
+    }).pipe(Effect.provide(linuxHost(unlimitedCgroup))),
+  );
 });
 
 const quiet: HostResources.PressureSample = {
@@ -768,6 +819,7 @@ const layerDarwin = (memoryPressureLevel: Effect.Effect<number | null>) =>
         Layer.succeed(HostProcess.Platform, "darwin"),
         FileSystem.layerNoop({}),
         layerConfig,
+        Sqlite.layerMemory,
         // Under pressure a new process may never start, so sampling must not spawn one.
         Layer.succeed(
           ChildProcessSpawner.ChildProcessSpawner,

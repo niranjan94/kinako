@@ -3,7 +3,9 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import type {
   HostResourcesHistory,
+  HostResourcesHistoryBucket,
   HostResourcesHistoryInput,
+  HostResourcesLiveIntervalMs,
   HostPressure,
   HostPressureAgent,
   HostPressureLevel,
@@ -13,17 +15,20 @@ import type {
 import { CALM_HOST_PRESSURE, HOST_PRESSURE_KINDS, ThreadId } from "@t3tools/contracts";
 import * as AgentScope from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Cache from "effect/Cache";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Latch from "effect/Latch";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Config from "../config.ts";
 import * as NativeTelemetryClient from "./NativeTelemetryClient.ts";
@@ -32,6 +37,9 @@ export class HostResources extends Context.Service<
   HostResources,
   {
     readonly read: Effect.Effect<HostResourcesSnapshot>;
+    readonly readLive: (
+      interval: HostResourcesLiveIntervalMs,
+    ) => Effect.Effect<HostResourcesSnapshot>;
     readonly history: (input: HostResourcesHistoryInput) => Effect.Effect<HostResourcesHistory>;
     /** Changes only; samples while someone listens. */
     readonly pressure: Stream.Stream<HostPressure>;
@@ -330,10 +338,7 @@ function cgroupNumber(text: string, pattern: RegExp): number | null {
 
 const HISTORY_SAMPLE_INTERVAL_MS = 30_000;
 const HISTORY_WINDOW_MS = 24 * 60 * 60_000;
-const HISTORY_CAPACITY = HISTORY_WINDOW_MS / HISTORY_SAMPLE_INTERVAL_MS;
 const MAX_HISTORY_BUCKETS = 500;
-
-const round = (fraction: number) => Math.round(fraction * 1000) / 1000;
 
 function usedMemoryFraction(snapshot: HostResourcesSnapshot) {
   return snapshot.totalMemoryBytes > 0
@@ -347,48 +352,6 @@ function usedDiskFraction(snapshot: HostResourcesSnapshot) {
   return free !== undefined && total != null && total > 0 ? 1 - free / total : null;
 }
 
-/** Buckets on a grid aligned to `bucketMs`, so repeated reads keep each bar's time range. */
-export function bucketHostResourcesHistory(
-  samples: ReadonlyArray<HostResourcesSnapshot>,
-  input: HostResourcesHistoryInput & { readonly now: number },
-): HostResourcesHistory {
-  const windowMs = Math.min(HISTORY_WINDOW_MS, input.windowMs);
-  const bucketMs = Math.max(
-    HISTORY_SAMPLE_INTERVAL_MS,
-    input.bucketMs,
-    Math.ceil(windowMs / MAX_HISTORY_BUCKETS),
-  );
-  const count = Math.ceil(windowMs / bucketMs);
-  const endsAt = Math.ceil((input.now + 1) / bucketMs) * bucketMs;
-  const startsAt = endsAt - count * bucketMs;
-  const groups: HostResourcesSnapshot[][] = Array.from({ length: count }, () => []);
-  for (const sample of samples) {
-    if (sample.sampledAt < startsAt || sample.sampledAt >= endsAt) continue;
-    groups[Math.floor((sample.sampledAt - startsAt) / bucketMs)]!.push(sample);
-  }
-  return {
-    sampleIntervalMs: HISTORY_SAMPLE_INTERVAL_MS,
-    bucketMs,
-    endsAt,
-    buckets: groups.map((group) => {
-      const last = group.at(-1);
-      if (last === undefined) return null;
-      const cpu = group.flatMap((sample) =>
-        sample.cpuUtilization === null ? [] : [sample.cpuUtilization],
-      );
-      const memory = group.map(usedMemoryFraction);
-      const disk = usedDiskFraction(last);
-      return {
-        cpuAverage: cpu.length === 0 ? null : round(cpu.reduce((a, b) => a + b, 0) / cpu.length),
-        cpuPeak: cpu.length === 0 ? null : round(Math.max(...cpu)),
-        memoryAverage: round(memory.reduce((a, b) => a + b, 0) / memory.length),
-        memoryPeak: round(Math.max(...memory)),
-        diskUsed: disk === null ? null : round(disk),
-      };
-    }),
-  };
-}
-
 const make = Effect.fn("makeHostResources")(function* () {
   const fs = yield* FileSystem.FileSystem;
   const platform = yield* HostProcess.Platform;
@@ -396,6 +359,7 @@ const make = Effect.fn("makeHostResources")(function* () {
   const agentScope = yield* AgentScope.AgentScope;
   const nativeTelemetry = yield* NativeTelemetryClient.NativeTelemetryClient;
   const config = yield* Config.ServerConfig;
+  const sql = yield* SqlClient.SqlClient;
   const levels = yield* Ref.make(CALM);
   const severeSince = yield* Ref.make<HostPressureSevereSince>({});
   const lastSampledAt = yield* Ref.make<number | null>(null);
@@ -768,23 +732,120 @@ const make = Effect.fn("makeHostResources")(function* () {
     timeToLive: "5 seconds",
   });
 
-  const history: HostResourcesSnapshot[] = [];
+  const cadenceChanged = yield* Latch.make();
+  const liveUntil = new Map<HostResourcesLiveIntervalMs, number>();
+  const sampleInterval = (now: number) => {
+    let interval = HISTORY_SAMPLE_INTERVAL_MS;
+    for (const [requestedInterval, expiresAt] of liveUntil) {
+      if (expiresAt > now) interval = Math.min(interval, requestedInterval);
+    }
+    return interval;
+  };
+
+  let latest: HostResourcesSnapshot | null = null;
   let previous: CpuCounters | null = null;
-  const recordHistory = Effect.gen(function* () {
-    if (previous === null) {
-      previous = yield* readCounters();
+  let lastTick = yield* Clock.currentTimeMillis;
+  let nextPruneAt = lastTick;
+
+  const recordHistory = Effect.fn("HostResources.recordHistory")(
+    function* () {
+      if (previous === null) {
+        previous = yield* readCounters();
+        return;
+      }
+
+      const { snapshot, counters } = yield* sampleSince(previous);
+      const duration = Math.min(HISTORY_SAMPLE_INTERVAL_MS, counters.cpu.at - previous.cpu.at);
+      const coversFrom = snapshot.sampledAt - Math.max(1, duration);
+      previous = counters;
+      latest = snapshot;
+
+      yield* sql`
+        INSERT OR REPLACE INTO host_resources_history
+          (sampled_at, covers_from, cpu_used, memory_used, disk_used)
+        VALUES (
+          ${snapshot.sampledAt}, ${coversFrom}, ${snapshot.cpuUtilization},
+          ${usedMemoryFraction(snapshot)}, ${usedDiskFraction(snapshot)}
+        )
+      `;
+      if (snapshot.sampledAt >= nextPruneAt) {
+        yield* sql`
+          DELETE FROM host_resources_history WHERE sampled_at < ${snapshot.sampledAt - HISTORY_WINDOW_MS}
+        `;
+        nextPruneAt = snapshot.sampledAt + HISTORY_SAMPLE_INTERVAL_MS;
+      }
+    },
+    Effect.ignoreCause({ log: true }),
+  );
+
+  yield* Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis;
+    const remaining = lastTick + sampleInterval(now) - now;
+    if (remaining > 0) {
+      cadenceChanged.closeUnsafe();
+      yield* cadenceChanged.await.pipe(
+        Effect.timeoutOrElse({ duration: remaining, orElse: () => Effect.void }),
+      );
       return;
     }
-    const { snapshot, counters } = yield* sampleSince(previous);
-    previous = counters;
-    history.push(snapshot);
-    if (history.length > HISTORY_CAPACITY) history.splice(0, history.length - HISTORY_CAPACITY);
+
+    lastTick = now;
+    yield* recordHistory();
+  }).pipe(Effect.forever, Effect.forkScoped);
+
+  const read = Cache.get(cache, "host");
+  const readLive = Effect.fn("HostResources.readLive")(function* (
+    interval: HostResourcesLiveIntervalMs,
+  ) {
+    const now = yield* Clock.currentTimeMillis;
+    const previousInterval = sampleInterval(now);
+    liveUntil.set(interval, now + Math.max(5_000, 3 * interval));
+    if (interval < previousInterval) yield* cadenceChanged.open;
+
+    return latest !== null && now - latest.sampledAt <= 5_000 ? latest : yield* read;
   });
-  yield* Effect.sleep(HISTORY_SAMPLE_INTERVAL_MS).pipe(
-    Effect.andThen(recordHistory),
-    Effect.forever,
-    Effect.forkScoped,
-  );
+
+  const history = Effect.fn("HostResources.history")(function* (input: HostResourcesHistoryInput) {
+    const now = yield* Clock.currentTimeMillis;
+    const windowMs = Math.min(HISTORY_WINDOW_MS, input.windowMs);
+    const bucketMs = Math.max(
+      HISTORY_SAMPLE_INTERVAL_MS,
+      input.bucketMs,
+      Math.ceil(windowMs / MAX_HISTORY_BUCKETS),
+    );
+    const count = Math.ceil(windowMs / bucketMs);
+    const endsAt = Math.ceil((now + 1) / bucketMs) * bucketMs;
+    const startsAt = endsAt - count * bucketMs;
+    const rows = yield* sql<HostResourcesHistoryBucket & { readonly bucket: number }>`
+      WITH samples AS (
+        SELECT CAST((sampled_at - ${startsAt}) / ${bucketMs} AS INTEGER) AS bucket,
+          sampled_at, MAX(1, sampled_at - covers_from) AS duration, cpu_used, memory_used
+        FROM host_resources_history
+        WHERE sampled_at >= ${Math.max(startsAt, now - HISTORY_WINDOW_MS)} AND sampled_at <= ${now}
+      ), buckets AS (
+        SELECT bucket, MAX(sampled_at) AS last_sample,
+          ROUND(SUM(cpu_used * duration) / SUM(CASE WHEN cpu_used IS NOT NULL THEN duration END), 3) AS cpuAverage,
+          ROUND(MAX(cpu_used), 3) AS cpuPeak,
+          ROUND(SUM(memory_used * duration) / SUM(duration), 3) AS memoryAverage,
+          ROUND(MAX(memory_used), 3) AS memoryPeak
+        FROM samples GROUP BY bucket
+      )
+      SELECT bucket, cpuAverage, cpuPeak, memoryAverage, memoryPeak, ROUND(disk_used, 3) AS diskUsed
+      FROM buckets JOIN host_resources_history ON sampled_at = last_sample
+    `.pipe(
+      NodeSqliteClient.readOnly,
+      Effect.catch((cause) =>
+        Effect.logWarning("Could not read machine resource history", cause).pipe(Effect.as([])),
+      ),
+    );
+
+    const buckets: Array<HostResourcesHistoryBucket | null> = Array.from(
+      { length: count },
+      () => null,
+    );
+    for (const { bucket, ...sample } of rows) buckets[bucket] = sample;
+    return { sampleIntervalMs: sampleInterval(now), bucketMs, endsAt, buckets };
+  });
 
   const pressure = yield* Stream.fromEffectSchedule(
     samplePressure(),
@@ -797,12 +858,11 @@ const make = Effect.fn("makeHostResources")(function* () {
     Effect.map((latest) => (latest._tag === "Some" ? latest.value : CALM_HOST_PRESSURE)),
   );
   return HostResources.of({
-    read: Cache.get(cache, "host"),
+    read,
+    readLive,
     pressure,
     readPressure,
-    history: Effect.fn("HostResources.history")(function* (input) {
-      return bucketHostResourcesHistory(history, { ...input, now: yield* Clock.currentTimeMillis });
-    }),
+    history,
   });
 });
 

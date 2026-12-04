@@ -108,6 +108,13 @@ export const HostResourcesSnapshot = Schema.Struct({
 });
 export type HostResourcesSnapshot = typeof HostResourcesSnapshot.Type;
 
+export const HostResourcesLiveIntervalMs = Schema.Literals([1_000, 2_000, 5_000]);
+export type HostResourcesLiveIntervalMs = typeof HostResourcesLiveIntervalMs.Type;
+
+export const HostResourcesInput = Schema.Struct({
+  sampleIntervalMs: Schema.optionalKey(HostResourcesLiveIntervalMs),
+});
+
 export const HostResourcesHistoryInput = Schema.Struct({
   windowMs: PositiveInt,
   bucketMs: PositiveInt,
