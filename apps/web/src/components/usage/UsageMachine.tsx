@@ -2,53 +2,102 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   HOST_RESOURCES_HISTORY_INPUT,
   HOST_RESOURCES_HISTORY_REFRESH_MS,
-  HOST_RESOURCES_REFRESH_MS,
   hostResourceHistoryPaths,
   hostResourceHistorySeries,
   hostResourceMeterDetail,
   hostResourceMeters,
+  hostResourcesIntervalLabel,
   type HostResourceMeter,
 } from "@t3tools/client-runtime/state/host-resources";
-import type { EnvironmentId, HostResourcesHistory } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  type HostResourcesHistory,
+  HostResourcesLiveIntervalMs,
+} from "@t3tools/contracts";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { type ContextType, useContext, useEffect } from "react";
-import { T, useGT, useMessages } from "gt-react";
+import { type ContextType, useContext, useEffect, useId, useSyncExternalStore } from "react";
+import { T, useGT, useLocale, useMessages } from "gt-react";
 
 import { cn } from "../../lib/utils";
+import { getDocumentActivity, subscribeDocumentActivity } from "../../lib/documentActivity";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { formatBytes } from "../../lib/formatBytes";
 import { serverEnvironment } from "../../state/server";
 
-const hostResourcesAtom = (environmentId: EnvironmentId) =>
-  serverEnvironment.hostResources({ environmentId, input: {} });
+const hostResourcesAtom = (
+  environmentId: EnvironmentId,
+  sampleIntervalMs?: HostResourcesLiveIntervalMs,
+) =>
+  serverEnvironment.hostResources({
+    environmentId,
+    input: sampleIntervalMs === undefined ? {} : { sampleIntervalMs },
+  });
 const hostResourcesHistoryAtom = (environmentId: EnvironmentId) =>
   serverEnvironment.hostResourcesHistory({ environmentId, input: HOST_RESOURCES_HISTORY_INPUT });
 
 export function refreshMachineUsage(
   registry: ContextType<typeof RegistryContext>,
   environmentIds: readonly EnvironmentId[],
+  sampleIntervalMs: HostResourcesLiveIntervalMs,
 ) {
   for (const environmentId of environmentIds) {
-    registry.refresh(hostResourcesAtom(environmentId));
+    registry.refresh(hostResourcesAtom(environmentId, sampleIntervalMs));
     registry.refresh(hostResourcesHistoryAtom(environmentId));
   }
 }
 
 export function UsageMachineSection({
   environments,
+  sampleIntervalMs,
+  onSampleIntervalChange,
 }: {
   readonly environments: readonly {
     readonly environmentId: EnvironmentId;
     readonly label: string;
     readonly isConnected: boolean;
   }[];
+  readonly sampleIntervalMs: HostResourcesLiveIntervalMs;
+  readonly onSampleIntervalChange: (interval: HostResourcesLiveIntervalMs) => void;
 }) {
+  const locale = useLocale();
+  const labelId = useId();
+  const visible = useSyncExternalStore(
+    subscribeDocumentActivity,
+    () => getDocumentActivity().visible,
+    () => true,
+  );
   return (
     <div className="flex flex-col gap-8">
+      <div className="flex flex-wrap items-center gap-2">
+        <span id={labelId} className="text-sm text-muted-foreground">
+          <T>Sampling interval</T>
+        </span>
+        <ToggleGroup
+          aria-labelledby={labelId}
+          value={[String(sampleIntervalMs)]}
+          onValueChange={([value]) => {
+            const interval = HostResourcesLiveIntervalMs.literals.find(
+              (interval) => String(interval) === value,
+            );
+            if (interval !== undefined) onSampleIntervalChange(interval);
+          }}
+        >
+          {HostResourcesLiveIntervalMs.literals.map((interval) => (
+            <Toggle key={interval} value={String(interval)}>
+              {hostResourcesIntervalLabel(interval, locale)}
+            </Toggle>
+          ))}
+        </ToggleGroup>
+      </div>
       {environments.map((environment) => (
         <section key={environment.environmentId} className="flex flex-col gap-3">
           <h2 className="text-sm font-medium text-foreground">{environment.label}</h2>
           {environment.isConnected ? (
-            <MachineMeters environmentId={environment.environmentId} />
+            <MachineMeters
+              environmentId={environment.environmentId}
+              active={visible}
+              sampleIntervalMs={sampleIntervalMs}
+            />
           ) : (
             <p className="text-sm text-muted-foreground">
               <T>This environment is not connected.</T>
@@ -60,31 +109,42 @@ export function UsageMachineSection({
   );
 }
 
-function MachineMeters({ environmentId }: { readonly environmentId: EnvironmentId }) {
+function MachineMeters({
+  environmentId,
+  active,
+  sampleIntervalMs,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly active: boolean;
+  readonly sampleIntervalMs: HostResourcesLiveIntervalMs;
+}) {
   const resolve = useMessages();
   const gt = useGT();
   const registry = useContext(RegistryContext);
-  const result = useAtomValue(hostResourcesAtom(environmentId));
+  const result = useAtomValue(
+    hostResourcesAtom(environmentId, active ? sampleIntervalMs : undefined),
+  );
   const historyResult = useAtomValue(hostResourcesHistoryAtom(environmentId));
   const snapshot = AsyncResult.getOrElse(result, () => null);
   const history = AsyncResult.getOrElse(historyResult, () => null);
   // Older servers have no history call; only then do the cards drop the graph's space.
   const showGraph = history !== null || historyResult._tag !== "Failure";
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls the environment's machine usage only while the Machine view is mounted
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls machine usage while the Machine view is visible
   useEffect(() => {
+    if (!active) return;
+    const snapshotAtom = hostResourcesAtom(environmentId, sampleIntervalMs);
+    const historyAtom = hostResourcesHistoryAtom(environmentId);
     const timers = [
-      setInterval(
-        () => registry.refresh(hostResourcesAtom(environmentId)),
-        HOST_RESOURCES_REFRESH_MS,
-      ),
-      setInterval(
-        () => registry.refresh(hostResourcesHistoryAtom(environmentId)),
-        HOST_RESOURCES_HISTORY_REFRESH_MS,
-      ),
+      setInterval(() => {
+        if (!registry.get(snapshotAtom).waiting) registry.refresh(snapshotAtom);
+      }, sampleIntervalMs),
+      setInterval(() => {
+        if (!registry.get(historyAtom).waiting) registry.refresh(historyAtom);
+      }, HOST_RESOURCES_HISTORY_REFRESH_MS),
     ];
     return () => timers.forEach(clearInterval);
-  }, [registry, environmentId]);
+  }, [registry, environmentId, active, sampleIntervalMs]);
 
   if (snapshot === null && result._tag === "Failure") {
     return (

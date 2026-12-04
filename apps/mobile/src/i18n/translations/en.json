@@ -12196,6 +12196,7 @@
   "8992a74502fa4c9c": [["label"], " use over the past ", ["hours"], " hours"],
   "6c5b2e15fa6344de": [["hours"], "h ago"],
   "fa74dad842dea798": "now",
+  "457c57d0bfe012fe": "Sampling interval",
   "099f7e25532a4d8d": "This environment is not connected.",
   "c1b2cf8494c10946": "This environment could not report machine usage.",
   "b8e877bba55ea3a9": "Cost",

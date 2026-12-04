@@ -1,8 +1,10 @@
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ChatGptUsageSummary } from "./ChatGptUsageSummary";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
-import { RegistryContext } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { EnvironmentId, USAGE_CONTRACT_VERSION, type UsageProviderKind } from "@t3tools/contracts";
+import { DEFAULT_HOST_RESOURCES_LIVE_INTERVAL_MS } from "@t3tools/client-runtime/state/host-resources";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { type RouteProp, useIsFocused, useRoute } from "@react-navigation/native";
 import {
   updatingProvidersLabel,
@@ -43,7 +45,7 @@ import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
-import { useReduceMotionEnabled } from "../../lib/appState";
+import { useAppActive, useReduceMotionEnabled } from "../../lib/appState";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useWorkspaceSettledContentWidth } from "../layout/workspace-content-width";
 import { cn } from "../../lib/cn";
@@ -51,6 +53,8 @@ import type { MessageResolver } from "../../i18n/messages";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useUsage, type EnvironmentUsageStatus } from "../../state/usage";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { usageAxisDayLabel, usageAxisHourLabel } from "./usageAxisLabels";
 import { UsageAccessCard, type UsageAccessPrompt } from "./UsageAccessCard";
@@ -118,7 +122,8 @@ function UsageScreen(props: {
     accessibilityLabel: m(option.accessibilityLabel),
   }));
   const insets = useSafeAreaInsets();
-  const headerOnly = use(NativeWorkspaceTabActivityContext)?.headerOnly === true;
+  const tabActivity = use(NativeWorkspaceTabActivityContext);
+  const headerOnly = tabActivity?.headerOnly === true;
   const [selection, setSelection] = useState(() => ({
     params: props.tabParam,
     view: (props.tabParam === "usage" ? "cost" : "limits") as UsageView,
@@ -149,6 +154,12 @@ function UsageScreen(props: {
     !headerOnly,
   );
   const isFocused = useIsFocused();
+  const appActive = useAppActive();
+  const machineActive = isFocused && appActive && !headerOnly && (tabActivity?.active ?? true);
+  const preferences = AsyncResult.getOrElse(useAtomValue(mobilePreferencesAtom), () => null);
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  const machineSampleIntervalMs =
+    preferences?.machineSampleIntervalMs ?? DEFAULT_HOST_RESOURCES_LIVE_INTERVAL_MS;
   const limits = useRefreshLimits(
     selectedEnvironmentIds,
     isFocused && view === "limits" && !headerOnly,
@@ -282,7 +293,10 @@ function UsageScreen(props: {
                 onRefresh={() =>
                   refreshMachineUsage(
                     registry,
-                    selectedEnvironments.map((environment) => environment.environmentId),
+                    selectedEnvironments
+                      .filter((environment) => environment.isConnected)
+                      .map((environment) => environment.environmentId),
+                    machineSampleIntervalMs,
                   )
                 }
               />
@@ -338,7 +352,14 @@ function UsageScreen(props: {
                       : gt`Select an environment to see machine usage.`}
                   </Text>
                 ) : (
-                  <UsageMachineSection environments={selectedEnvironments} active={isFocused} />
+                  <UsageMachineSection
+                    environments={selectedEnvironments}
+                    active={machineActive}
+                    sampleIntervalMs={machineSampleIntervalMs}
+                    onSampleIntervalChange={(machineSampleIntervalMs) =>
+                      savePreferences({ machineSampleIntervalMs })
+                    }
+                  />
                 )
               ) : accessPrompts.length > 0 ? (
                 <UsageAccessCard prompts={accessPrompts} />

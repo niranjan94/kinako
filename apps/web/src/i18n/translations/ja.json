@@ -21916,6 +21916,7 @@
   "21cb25af7e3bfb49": [["label"], " used"],
   "8992a74502fa4c9c": [["label"], " use over the past ", ["hours"], " hours"],
   "6c5b2e15fa6344de": [["hours"], "h ago"],
+  "457c57d0bfe012fe": "サンプリング間隔",
   "099f7e25532a4d8d": "This environment is not connected.",
   "c1b2cf8494c10946": "This environment could not report machine usage.",
   "462095c763185056": "now",

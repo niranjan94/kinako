@@ -2,38 +2,50 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   HOST_RESOURCES_HISTORY_INPUT,
   HOST_RESOURCES_HISTORY_REFRESH_MS,
-  HOST_RESOURCES_REFRESH_MS,
   hostResourceHistoryPaths,
   hostResourceHistorySeries,
   hostResourceMeterDetail,
   hostResourceMeters,
+  hostResourcesIntervalLabel,
   type HostResourceMeter,
 } from "@t3tools/client-runtime/state/host-resources";
-import type { EnvironmentId, HostResourcesHistory } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  type HostResourcesHistory,
+  HostResourcesLiveIntervalMs,
+} from "@t3tools/contracts";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { T, useGT, useMessages } from "gt-react-native";
+import { T, useGT, useLocale, useMessages } from "gt-react-native";
 import { type ContextType, useContext, useEffect } from "react";
 import { type ColorValue, View } from "react-native";
 import Svg, { Line, Path } from "react-native-svg";
 import { useResolveClassNames } from "uniwind";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { cn } from "../../lib/cn";
 import { formatBytes } from "../../lib/formatBytes";
 import { serverEnvironment } from "../../state/server";
 import { SettingsSection } from "../settings/components/SettingsSection";
 
-const hostResourcesAtom = (environmentId: EnvironmentId) =>
-  serverEnvironment.hostResources({ environmentId, input: {} });
+const hostResourcesAtom = (
+  environmentId: EnvironmentId,
+  sampleIntervalMs?: HostResourcesLiveIntervalMs,
+) =>
+  serverEnvironment.hostResources({
+    environmentId,
+    input: sampleIntervalMs === undefined ? {} : { sampleIntervalMs },
+  });
 const hostResourcesHistoryAtom = (environmentId: EnvironmentId) =>
   serverEnvironment.hostResourcesHistory({ environmentId, input: HOST_RESOURCES_HISTORY_INPUT });
 
 export function refreshMachineUsage(
   registry: ContextType<typeof RegistryContext>,
   environmentIds: readonly EnvironmentId[],
+  sampleIntervalMs: HostResourcesLiveIntervalMs,
 ) {
   for (const environmentId of environmentIds) {
-    registry.refresh(hostResourcesAtom(environmentId));
+    registry.refresh(hostResourcesAtom(environmentId, sampleIntervalMs));
     registry.refresh(hostResourcesHistoryAtom(environmentId));
   }
 }
@@ -45,13 +57,34 @@ export function UsageMachineSection(props: {
     readonly isConnected: boolean;
   }[];
   readonly active: boolean;
+  readonly sampleIntervalMs: HostResourcesLiveIntervalMs;
+  readonly onSampleIntervalChange: (interval: HostResourcesLiveIntervalMs) => void;
 }) {
+  const locale = useLocale();
   return (
     <>
+      <View className="flex-row flex-wrap items-center gap-2">
+        <Text className="text-sm text-foreground-muted">
+          <T>Sampling interval</T>
+        </Text>
+        <SegmentedControl
+          size="compact"
+          options={HostResourcesLiveIntervalMs.literals.map((value) => ({
+            value,
+            label: hostResourcesIntervalLabel(value, locale),
+          }))}
+          selected={props.sampleIntervalMs}
+          onSelect={props.onSampleIntervalChange}
+        />
+      </View>
       {props.environments.map((environment) => (
         <SettingsSection key={environment.environmentId} title={environment.label}>
           {environment.isConnected ? (
-            <MachineMeters environmentId={environment.environmentId} active={props.active} />
+            <MachineMeters
+              environmentId={environment.environmentId}
+              active={props.active}
+              sampleIntervalMs={props.sampleIntervalMs}
+            />
           ) : (
             <Text className="p-4 text-sm text-foreground-muted">
               <T>This environment is not connected.</T>
@@ -63,32 +96,41 @@ export function UsageMachineSection(props: {
   );
 }
 
-function MachineMeters(props: { readonly environmentId: EnvironmentId; readonly active: boolean }) {
-  const { environmentId, active } = props;
+function MachineMeters({
+  environmentId,
+  active,
+  sampleIntervalMs,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly active: boolean;
+  readonly sampleIntervalMs: HostResourcesLiveIntervalMs;
+}) {
   const resolve = useMessages();
   const registry = useContext(RegistryContext);
-  const result = useAtomValue(hostResourcesAtom(environmentId));
+  const result = useAtomValue(
+    hostResourcesAtom(environmentId, active ? sampleIntervalMs : undefined),
+  );
   const historyResult = useAtomValue(hostResourcesHistoryAtom(environmentId));
   const snapshot = AsyncResult.getOrElse(result, () => null);
   const history = AsyncResult.getOrElse(historyResult, () => null);
   // Older servers have no history call; only then do the rows drop the graph's space.
   const showGraph = history !== null || historyResult._tag !== "Failure";
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls the environment's machine usage only while the Machine view is focused
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls machine usage while the Machine view is visible
   useEffect(() => {
     if (!active) return;
+    const snapshotAtom = hostResourcesAtom(environmentId, sampleIntervalMs);
+    const historyAtom = hostResourcesHistoryAtom(environmentId);
     const timers = [
-      setInterval(
-        () => registry.refresh(hostResourcesAtom(environmentId)),
-        HOST_RESOURCES_REFRESH_MS,
-      ),
-      setInterval(
-        () => registry.refresh(hostResourcesHistoryAtom(environmentId)),
-        HOST_RESOURCES_HISTORY_REFRESH_MS,
-      ),
+      setInterval(() => {
+        if (!registry.get(snapshotAtom).waiting) registry.refresh(snapshotAtom);
+      }, sampleIntervalMs),
+      setInterval(() => {
+        if (!registry.get(historyAtom).waiting) registry.refresh(historyAtom);
+      }, HOST_RESOURCES_HISTORY_REFRESH_MS),
     ];
     return () => timers.forEach(clearInterval);
-  }, [registry, environmentId, active]);
+  }, [registry, environmentId, active, sampleIntervalMs]);
 
   if (snapshot === null && result._tag === "Failure") {
     return (
