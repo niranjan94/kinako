@@ -6,6 +6,7 @@ import {
   extractTerminalLinks,
   isTerminalUrl,
   resolveTerminalLinkTarget,
+  terminalLinkPanelTarget,
   type TerminalBufferLineLike,
 } from "./terminal-links";
 
@@ -581,5 +582,24 @@ describe("resolvePathLinkTarget", () => {
     expect(resolvePathLinkTarget("file:notes.md", "/workspace/project")).toBe(
       "/workspace/project/file:notes.md",
     );
+  });
+});
+
+describe("terminalLinkPanelTarget", () => {
+  it("splits a resolved path from its line", () => {
+    expect(terminalLinkPanelTarget("/repo/src/a.ts:12:3")).toEqual({
+      path: "/repo/src/a.ts",
+      line: 12,
+    });
+    expect(terminalLinkPanelTarget("/home/me/projects/site")).toEqual({
+      path: "/home/me/projects/site",
+    });
+  });
+
+  it("decodes file URIs and reads their line from the hash", () => {
+    expect(terminalLinkPanelTarget("file:///repo/my%20file.ts#L7C2")).toEqual({
+      path: "/repo/my file.ts",
+      line: 7,
+    });
   });
 });

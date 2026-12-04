@@ -63,7 +63,12 @@ import {
 } from "~/terminal/ghostty/surface";
 import { type GhosttyColor, type GhosttyTheme } from "~/terminal/ghostty/core";
 import { useOpenInPreferredEditor } from "../editorPreferences";
-import { isTerminalUrl, resolveTerminalLinkTarget } from "../terminal-links";
+import {
+  isTerminalUrl,
+  resolveTerminalLinkTarget,
+  terminalLinkPanelTarget,
+} from "../terminal-links";
+import { useRightPanelStore } from "../rightPanelStore";
 import {
   isDiffToggleShortcut,
   isTerminalClearShortcut,
@@ -501,6 +506,8 @@ interface TerminalViewportProps {
   providerInstanceId?: ProviderInstanceId;
   onSessionExited: () => void;
   onAddTerminalContext?: (selection: TerminalContextSelection) => void;
+  /** Opens clicked paths in the thread's file panel when the host has no editor. */
+  openPathsInPanel?: boolean;
   /** Focuses the viewport when it mounts; otherwise focus arrives through `focusTerminal`. */
   autoFocus?: boolean;
   visible: boolean;
@@ -537,6 +544,7 @@ function TerminalSessionViewport({
   providerInstanceId,
   onSessionExited,
   onAddTerminalContext,
+  openPathsInPanel = false,
   autoFocus = false,
   visible,
   keybindings,
@@ -609,7 +617,13 @@ function TerminalSessionViewport({
     serverConfig?.availableEditors ?? [],
     worktreePath ?? cwd,
   );
-  const openTerminalPath = useEffectEvent((target: string) => openInPreferredEditor(target));
+  const hasHostEditor = (serverConfig?.availableEditors.length ?? 0) > 0;
+  const openTerminalPath = useEffectEvent((target: string) => {
+    if (hasHostEditor || !openPathsInPanel) return openInPreferredEditor(target);
+    const { path, line } = terminalLinkPanelTarget(target);
+    useRightPanelStore.getState().openFile(threadRef, path, line);
+    return null;
+  });
   const openPreview = useAtomCommand(previewEnvironment.open, {
     reportFailure: false,
   });
@@ -1199,7 +1213,7 @@ function TerminalSessionViewport({
         const target = resolveTerminalLinkTarget(text, cwd, readHostname());
         void (async () => {
           const result = await openTerminalPath(target);
-          if (result._tag === "Success" || isAtomCommandInterrupted(result)) {
+          if (result === null || result._tag === "Success" || isAtomCommandInterrupted(result)) {
             return;
           }
           const error = squashAtomCommandFailure(result);
@@ -1466,6 +1480,7 @@ function TerminalSplitPanes({
                   : {})}
                 onSessionExited={() => onCloseTerminal(terminalId, threadRef)}
                 onAddTerminalContext={onAddTerminalContext}
+                openPathsInPanel
                 visible={visible}
                 keybindings={keybindings}
               />

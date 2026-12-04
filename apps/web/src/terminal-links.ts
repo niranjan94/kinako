@@ -1,5 +1,9 @@
-import { scriptPunctuationAfterAscii } from "@t3tools/shared/markdownLinks";
-import { parseFileUrlHref, resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
+import { safeDecodeURIComponent, scriptPunctuationAfterAscii } from "@t3tools/shared/markdownLinks";
+import {
+  parseFileUrlHref,
+  resolvePathLinkTarget,
+  splitFilePathPosition,
+} from "@t3tools/shared/fileLinks";
 import { isMacPlatform } from "./lib/utils";
 
 export type TerminalLinkKind = "url" | "path";
@@ -282,6 +286,15 @@ export function resolveTerminalLinkTarget(text: string, cwd: string, hostname?: 
   const uri = new URL(text);
   if (!fileUrl.path.startsWith("\\")) uri.hostname = "";
   return uri.href;
+}
+
+/** The host path and line a `resolveTerminalLinkTarget` result opens at in the file panel. */
+export function terminalLinkPanelTarget(target: string): { path: string; line?: number } {
+  const fileUrl = parseFileUrlHref(target);
+  const { path, line } = fileUrl
+    ? { ...splitFilePathPosition("", fileUrl.hash), path: safeDecodeURIComponent(fileUrl.path) }
+    : splitFilePathPosition(target);
+  return line === undefined ? { path } : { path, line };
 }
 
 export function collectWrappedTerminalLinkLine(
