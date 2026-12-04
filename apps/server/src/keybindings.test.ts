@@ -185,7 +185,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       assert.deepEqual(configState.issues, [
         {
           kind: "keybindings.malformed-config",
-          message: configState.issues[0]?.message ?? "",
+          message: "Expected a JSON array of keybinding rules.",
         },
       ]);
       assert.equal(yield* fs.readFileString(keybindingsConfigPath), "{ not-json");
@@ -201,10 +201,14 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         JSON.stringify([
           { key: "mod+j", command: "terminal.toggle" },
           { key: "mod+shift+d+o", command: "terminal.new" },
-          { key: "mod+x", command: "invalid.command" },
+          { key: "mod+alt+/", command: "thread.sideQuestion", when: "!terminalFocus" },
           { key: "mod+", command: "sidebar.toggle" },
           { key: "mod+a+++", command: "sidebar.toggle" },
           { key: "mod+shift k", command: "commandPalette.toggle" },
+          { key: "mod+o", command: "terminal.toggle", when: "terminalFocus && (" },
+          { key: "mod+x" },
+          { key: "mod+x", command: 42 },
+          { key: "İ".repeat(33), command: "terminal.toggle" },
         ]),
       );
 
@@ -215,33 +219,53 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
 
       assert.isTrue(configState.keybindings.some((entry) => entry.command === "terminal.toggle"));
       assert.isFalse(
-        configState.keybindings.some((entry) => String(entry.command) === "invalid.command"),
+        configState.keybindings.some((entry) => String(entry.command) === "thread.sideQuestion"),
       );
       assert.deepEqual(configState.issues, [
         {
           kind: "keybindings.invalid-entry",
           index: 1,
-          message: configState.issues[0]?.message ?? "",
+          message: "Entry 2: Invalid shortcut.",
         },
         {
           kind: "keybindings.invalid-entry",
           index: 2,
-          message: configState.issues[1]?.message ?? "",
+          message: 'Entry 3: Unknown command "thread.sideQuestion".',
         },
         {
           kind: "keybindings.invalid-entry",
           index: 3,
-          message: configState.issues[2]?.message ?? "",
+          message: "Entry 4: Invalid shortcut.",
         },
         {
           kind: "keybindings.invalid-entry",
           index: 4,
-          message: configState.issues[3]?.message ?? "",
+          message: "Entry 5: Invalid shortcut.",
         },
         {
           kind: "keybindings.invalid-entry",
           index: 5,
-          message: configState.issues[4]?.message ?? "",
+          message: "Entry 6: Invalid shortcut.",
+        },
+        {
+          kind: "keybindings.invalid-entry",
+          index: 6,
+          message: 'Entry 7: Invalid "when" condition.',
+        },
+        {
+          kind: "keybindings.invalid-entry",
+          index: 7,
+          message: 'Entry 8: Missing "command" field.',
+        },
+        {
+          kind: "keybindings.invalid-entry",
+          index: 8,
+          message: 'Entry 9: "command" must be a string.',
+        },
+        {
+          kind: "keybindings.invalid-entry",
+          index: 9,
+          message: "Entry 10: Invalid shortcut.",
         },
       ]);
       assert.deepEqual(
@@ -250,6 +274,36 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
           .map((entry) => entry.shortcut.key),
         ["k"],
       );
+    }).pipe(Effect.provide(layerKeybindings())),
+  );
+
+  it.effect("removes the retired side-question default while preserving other rules", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+      const keybindings = yield* Keybindings.Keybindings;
+      const custom = { key: " mod+j ", command: "script.run-tests.run" };
+      const future = { key: "mod+x", command: "future.command" };
+      yield* fs.writeFileString(
+        keybindingsConfigPath,
+        JSON.stringify([
+          { key: "mod+alt+/", command: "thread.sideQuestion", when: "!terminalFocus" },
+          custom,
+          future,
+        ]),
+      );
+
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+
+      assert.deepEqual((yield* keybindings.loadConfigState).issues, [
+        {
+          kind: "keybindings.invalid-entry",
+          index: 1,
+          message: 'Entry 2: Unknown command "future.command".',
+        },
+      ]);
+      const persisted: unknown = JSON.parse(yield* fs.readFileString(keybindingsConfigPath));
+      assert.deepEqual(persisted, [custom, future]);
     }).pipe(Effect.provide(layerKeybindings())),
   );
 
