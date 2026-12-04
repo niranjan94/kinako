@@ -180,6 +180,29 @@ describe("thread links", () => {
     }
   });
 
+  it.each([
+    String.raw`[Example](${FORK_THREAD_LINK_ORIGIN}/threads/there/t1 "say \"hi\"")`,
+    String.raw`[${FORK_THREAD_LINK_ORIGIN}/threads/there/t1](https://example.com 'a \'b')`,
+    `[${FORK_THREAD_LINK_ORIGIN}/threads/there/t1](t3-thread://v2/there/t2 (My Title))`,
+    `[${FORK_THREAD_LINK_ORIGIN}/threads/there/t1](t3-thread://v2/there/t2 (first\nsecond))`,
+    `[Example](${FORK_THREAD_LINK_ORIGIN}/threads/there/t1 "first\r\nsecond")`,
+  ])("keeps titled Markdown intact: %s", (markdown) => {
+    expect(replaceThreadLinks(markdown, () => "[There](t3-thread://v2/there/t1)")).toBe(markdown);
+  });
+
+  it.each([
+    ["(", ")"],
+    ['"', '"'],
+    ["'", "'"],
+  ])("replaces bare thread URLs after a blank line in a %s...%s title", (open, close) => {
+    for (const blankLine of ["\r\r", "\n\n", "\n \t\n", "\r\n\r\n"]) {
+      const markdown = `[x](https://example.com ${open}a${blankLine}${FORK_THREAD_LINK_ORIGIN}/threads/there/t1${close})`;
+      expect(replaceThreadLinks(markdown, () => "[There](t3-thread://v2/there/t1)")).toBe(
+        `[x](https://example.com ${open}a${blankLine}[There](t3-thread://v2/there/t1)${close})`,
+      );
+    }
+  });
+
   it.each(["", "!"])("rewrites a plain multiline label (%j)", (prefix) => {
     const markdown = `${prefix}[Release\nnotes](${FORK_THREAD_LINK_ORIGIN}/threads/there/t1)`;
     expect(replaceThreadLinks(markdown, (_link, label) => `{${label}}`)).toBe(

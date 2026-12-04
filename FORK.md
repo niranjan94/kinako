@@ -97,6 +97,7 @@ Some files cannot import TypeScript and repeat the values. Re-check them when me
 - `apps/desktop/resources/linux/io.niranjan.kinako.metainfo.xml`, `apps/desktop/package.json` (`productName`).
 - `apps/desktop/resources/installer.nsh`: the stage product names (`Kinako (Alpha)`, `Kinako (Beta)`, `Kinako (Nightly)`) the Windows installer matches against running executables.
 - `apps/mobile/src/widgets/AgentActivity.tsx`, `apps/mobile/src/widgets/AgentActivityWidget.tsx`, `apps/mobile/src/widgets/SubscriptionUsage.tsx`, `apps/mobile/src/widgets/SubscriptionUsage.android.tsx`: widget deep link scheme and widget text (widgets are serialized, so they cannot import).
+- `apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3NativeControlsModule.kt`: the Android gallery folder matches the name shown by the save confirmation in `apps/mobile/src/state/mediaActions.ts`.
 - `apps/web/test/fixtures/terminal-layout/seed.mjs`: the live home (`~/.kinako`) it refuses to write to.
 - `apps/server/src/preview/ServerBrowserStream.ts`: the WebSocket close reason uses the Kinako nightly npm launcher if the full browser setup command exceeds the protocol's length limit.
 - `SECURITY.md`: the live home (`~/.kinako/userdata`) it tells maintainers to keep out of security tests.
