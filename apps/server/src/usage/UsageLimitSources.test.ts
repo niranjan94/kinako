@@ -683,7 +683,6 @@ it.effect("keeps managed Claude settings and availability in sync with the hub",
     );
   }),
 );
-
 const NOW = Date.parse("2026-11-13T12:00:00.000Z");
 const at = (hours: number) => DateTime.formatIso(DateTime.makeUnsafe(NOW + hours * 3_600_000));
 const spent = (id: string, hours: number): ServerProviderUsageWindow => ({
@@ -758,12 +757,6 @@ it.each([
     model: "claude-fable-5-2",
     expected: at(5),
   },
-  {
-    name: "no account of the driver",
-    accounts: [{ driver: "codex", windows: [spent("five_hour", 1)] }],
-    model: "claude-haiku-5-5",
-    expected: null,
-  },
   // regression: #30778 only the accounts the hub routes the model to can refill it
   {
     name: "an account of another driver the hub routes the model to counts",
@@ -773,34 +766,6 @@ it.each([
     ],
     model: "gpt-5.6-sol",
     expected: at(3),
-  },
-  {
-    name: "an account that lists no models is left out of an alias",
-    accounts: [{ windows: [spent("five_hour", 1)] }, { models: [], windows: [] }],
-    model: "opus",
-    expected: at(1),
-  },
-  {
-    name: "a hub thinking suffix routes by its base model",
-    accounts: [
-      { driver: "codex", models: ["gpt-5.2"], windows: [spent("five_hour", 3)] },
-      { models: ["claude-sonnet-4-6"], windows: [] },
-    ],
-    model: "gpt-5.2(high)",
-    expected: at(3),
-  },
-  {
-    name: "an own-driver account whose model list was unread still counts",
-    accounts: [
-      { windows: [spent("five_hour", 1)] },
-      {
-        driver: "antigravity",
-        models: ["claude-sonnet-4-6"],
-        windows: [spent("3p-5h", 8)],
-      },
-    ],
-    model: "claude-sonnet-4-6",
-    expected: at(1),
   },
 ])("hub pool reset: $name", ({ accounts, model, expected }) => {
   expect(

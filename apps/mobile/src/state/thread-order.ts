@@ -21,6 +21,7 @@ export const threadDropBusyAtom = Atom.make(false).pipe(Atom.keepAlive);
 
 export const pendingThreadOrderAtom = Atom.make<PendingThreadOrder | null>(null).pipe(
   Atom.keepAlive,
+  Atom.withLabel("mobile:pending-thread-order"),
 );
 
 export function usePendingThreadOrder() {

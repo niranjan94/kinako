@@ -99,6 +99,12 @@ seam_files="$(
       apps/desktop/src/snapShot/captureConfigEdit.ts \
       apps/mobile/app.config.ts apps/mobile/eas.json apps/mobile/package.json \
       apps/mobile/src/widgets/AgentActivity.tsx \
+      apps/mobile-nitro/ios/ReactNitro.xcodeproj/project.pbxproj \
+      apps/mobile-nitro/ios/ReactNitro/ReactNitro.entitlements \
+      apps/mobile-nitro/ios/ReactNitro/Info.plist \
+      apps/mobile-nitro/android/app/build.gradle.kts \
+      apps/mobile-nitro/android/app/src/main/AndroidManifest.xml \
+      apps/mobile-nitro/android/app/src/main/res/values/strings.xml \
       packages/contracts/src/settings.ts apps/server/package.json apps/server/src/serviceLauncher.ts \
       .github/workflows/fork-release.yml .github/workflows/release-desktop.yml \
       .github/workflows/ci.yml \
@@ -142,9 +148,9 @@ printf '\n'
 printf '== 4. Upstream identity literals on added lines\n\n'
 # label<TAB>extended regex. Kept broad on purpose: a false positive costs one
 # glance, a miss ships a build that collides with upstream T3 Code.
-patterns='scheme	t3code(-dev|-preview)?(://|:")|"t3code(-dev|-preview)?"|--scheme[=[:space:]]+t3code(-dev|-preview)?
+patterns='scheme	(t3code(-dev|-preview)?|t3nitro(-dev)?)(://|:")|"(t3code(-dev|-preview)?|t3nitro(-dev)?)"|--scheme[=[:space:]]+(t3code(-dev|-preview)?|t3nitro(-dev)?)
 home-dir	~/\.t3([^a-z0-9]|$)|\$HOME/\.t3([^a-z0-9]|$)|["'"'"'/]\.t3(["'"'"'/]|$)
-app-id	com\.t3tools\.(t3code|T3Code)
+app-id	com\.t3tools\.(t3code|T3Code|nitrotrial)
 cli-exe	t3\.(exe|cmd)|["'"'"'/]t3["'"'"'`]|t3-\$\{?[a-zA-Z_]*[vV]ersion|lib/node_modules/t3
 desktop	t3code-v2|"t3code-dev"|T3-Code-\$|executableName|StartupWMClass|dataHome, *"t3code"
 service	t3code\.service|app-t3code-agents|`t3code-\$\{
@@ -189,7 +195,7 @@ apps/server/src/httpForwardedProto.ts apps/server/src/httpCors.ts apps/server/sr
 apps/server/src/httpResponseErrorGuard.ts
 apps/server/src/ws.ts apps/server/src/guest apps/server/src/scheduledTasks/webhookRoute.ts
 apps/server/src/cloud/http.ts apps/server/src/cloud/CliTokenManager.ts
-apps/server/src/mcp/McpHttpServer.ts apps/server/src/assets/AttachmentUpload.ts
+apps/server/src/mcp/McpHttpServer.ts apps/server/src/mcp/McpGatewayHttp.ts apps/server/src/assets/AttachmentUpload.ts
 apps/server/src/device/DeviceHubProxy.ts apps/server/src/preview/ServerBrowserStream.ts
 apps/server/src/preview/PreviewTunnel.ts apps/server/src/peer/http.ts
 apps/server/src/peer/linkThreadHttp.ts apps/server/src/speech/http.ts apps/server/src/speech/stream.ts

@@ -48,7 +48,7 @@ export interface FileContextMenuTarget {
   readonly isDirectory?: boolean;
 }
 
-export function resolveFileContextMenuAbsolutePath(target: FileContextMenuTarget): string | null {
+function resolveFileContextMenuAbsolutePath(target: FileContextMenuTarget): string | null {
   if (target.resolvedAbsolutePath !== undefined) return target.resolvedAbsolutePath;
   const workspaceFilePath = resolveDiffPathForWorkspace({
     filePath: target.filePath,

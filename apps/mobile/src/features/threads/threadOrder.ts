@@ -1,126 +1,41 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import * as ThreadOrder from "@t3tools/client-runtime/state/thread-order";
 import {
   activeThreadSortKey,
   generateSpreadPinOrderKeys,
   pinOrderKeyBetween,
-  planPinnedReorder,
 } from "@t3tools/client-runtime/state/thread-sort";
-import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { msg } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import { m } from "../../i18n/messages";
 
-export type ThreadMoveDestination =
-  | "up"
-  | "down"
-  | {
-      readonly targetId: string | null;
-      readonly section?: "pinned" | "active" | "settled";
-      readonly placement: "before" | "after";
-    };
+export {
+  createThreadMovePlanner,
+  threadDropLifecycle,
+  threadOrderAfterMove,
+  type OrderRow,
+  type ThreadDragSection,
+  type ThreadMoveAvailability,
+  type ThreadMoveDestination,
+} from "@t3tools/client-runtime/state/thread-order";
 
-export function threadOrderAfterMove(
-  orderedIds: readonly string[],
-  movedId: string,
-  destination: ThreadMoveDestination,
-): string[] | null {
-  if (typeof destination === "object" && destination.section === "settled") return null;
-  const from = orderedIds.indexOf(movedId);
-  if (from < 0 && (typeof destination === "string" || destination.section === undefined))
-    return null;
-  const result = orderedIds.filter((id) => id !== movedId);
-  let to: number;
-  if (typeof destination === "string") {
-    to = from + (destination === "up" ? -1 : 1);
-    if (to < 0 || to >= orderedIds.length) return null;
-  } else {
-    if (destination.targetId === null) {
-      if (destination.section === undefined) return null;
-      to = destination.placement === "before" ? 0 : result.length;
-    } else {
-      const target = result.indexOf(destination.targetId);
-      if (target < 0) return null;
-      to = target + (destination.placement === "after" ? 1 : 0);
-    }
-  }
-  if (to === from) return null;
-  result.splice(to, 0, movedId);
-  return result;
-}
-
-export type OrderRow = Pick<
-  EnvironmentThreadShell,
-  | "id"
-  | "environmentId"
-  | "pinOrderKey"
-  | "activeOrderKey"
-  | "createdAt"
-  | "unsettledAt"
-  | "pinnedAt"
->;
-
-export interface PendingThreadOrder {
-  readonly section: "pinned" | "active";
+export interface PendingThreadOrder extends ThreadOrder.PendingThreadOrder {
   /** The Active group being arranged; each group keeps its own order. */
   readonly group?: string | null;
-  readonly orderedIds: readonly string[];
-  readonly before: ReadonlyMap<string, { readonly key: string | null; readonly anchor: string }>;
-  readonly assignments: ReadonlyMap<string, string>;
-  readonly confirmed: ReadonlySet<string>;
-  readonly commandsComplete: boolean;
 }
 
-function rowId(row: OrderRow): string {
+function rowId(row: ThreadOrder.OrderRow): string {
   return `${row.environmentId}:${row.id}`;
 }
 
-function storedKey(row: OrderRow, section: PendingThreadOrder["section"]) {
+function storedKey(row: ThreadOrder.OrderRow, section: PendingThreadOrder["section"]) {
   return (section === "pinned" ? row.pinOrderKey : row.activeOrderKey) ?? null;
 }
 
-function rowOrder(row: OrderRow, section: PendingThreadOrder["section"]) {
+function rowOrder(row: ThreadOrder.OrderRow, section: PendingThreadOrder["section"]) {
   return {
     key: section === "pinned" ? storedKey(row, section) : activeThreadSortKey(row),
     anchor: section === "pinned" ? (row.pinnedAt ?? "") : (row.unsettledAt ?? row.createdAt),
   };
-}
-
-export function createThreadMovePlanner(input: {
-  readonly ordered: readonly OrderRow[];
-  readonly allThreads?: readonly OrderRow[];
-  readonly section: PendingThreadOrder["section"];
-  readonly reorderableEnvironmentIds: ReadonlySet<EnvironmentId>;
-}) {
-  const orderedIds = input.ordered.map(rowId);
-  // Hidden rows keep their stored key: only stored keys can collide with a write.
-  const keysById = new Map([
-    ...(input.allThreads ?? input.ordered).map(
-      (row) => [rowId(row), storedKey(row, input.section)] as const,
-    ),
-    ...input.ordered.map((row) => [rowId(row), rowOrder(row, input.section).key] as const),
-  ]);
-  const writableIds = new Set(
-    (input.allThreads ?? input.ordered)
-      .filter((row) => input.reorderableEnvironmentIds.has(row.environmentId))
-      .map(rowId),
-  );
-  return (movedId: string, direction: ThreadMoveDestination) => {
-    if (!writableIds.has(movedId)) return null;
-    const nextIds = threadOrderAfterMove(orderedIds, movedId, direction);
-    if (nextIds === null) return null;
-    const assignments = planPinnedReorder({ orderedIds: nextIds, keysById, movedId });
-    return assignments === null ||
-      assignments.length === 0 ||
-      assignments.some((assignment) => !writableIds.has(assignment.id))
-      ? null
-      : assignments;
-  };
-}
-
-export interface ThreadMoveAvailability {
-  readonly canMoveUp: boolean;
-  readonly canMoveDown: boolean;
 }
 
 export interface ThreadMoveAvailabilityIndex {
@@ -132,7 +47,7 @@ export interface ThreadMoveAvailabilityIndex {
 
 /** Section-wide lookups, built once and shared by every group's availability pass. */
 export function createThreadMoveAvailabilityIndex(input: {
-  readonly allThreads: readonly OrderRow[];
+  readonly allThreads: readonly ThreadOrder.OrderRow[];
   readonly section: PendingThreadOrder["section"];
   readonly reorderableEnvironmentIds: ReadonlySet<EnvironmentId>;
 }): ThreadMoveAvailabilityIndex {
@@ -152,14 +67,14 @@ export function createThreadMoveAvailabilityIndex(input: {
 
 /** Compute per section; per-card planner probes make minute ticks quadratic. */
 export function computeThreadMoveAvailability(input: {
-  readonly ordered: readonly OrderRow[];
-  readonly allThreads?: readonly OrderRow[];
+  readonly ordered: readonly ThreadOrder.OrderRow[];
+  readonly allThreads?: readonly ThreadOrder.OrderRow[];
   readonly index?: ThreadMoveAvailabilityIndex;
   readonly section: PendingThreadOrder["section"];
   readonly reorderableEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly pendingOrder?: PendingThreadOrder | null;
-}): Map<string, ThreadMoveAvailability> {
-  const result = new Map<string, ThreadMoveAvailability>();
+}): Map<string, ThreadOrder.ThreadMoveAvailability> {
+  const result = new Map<string, ThreadOrder.ThreadMoveAvailability>();
   if (input.pendingOrder != null) return result;
   const rows = input.ordered;
   if (rows.length < 2) {
@@ -273,83 +188,35 @@ export function computeThreadMoveAvailability(input: {
 
 export function createPendingThreadOrder(input: {
   readonly section: PendingThreadOrder["section"];
-  readonly ordered: readonly OrderRow[];
+  readonly ordered: readonly ThreadOrder.OrderRow[];
   readonly movedId: string;
-  readonly direction: ThreadMoveDestination;
+  readonly direction: ThreadOrder.ThreadMoveDestination;
   readonly assignments: readonly { readonly id: string; readonly orderKey: string }[];
 }): PendingThreadOrder {
-  const orderedIds = threadOrderAfterMove(input.ordered.map(rowId), input.movedId, input.direction);
-  if (orderedIds === null) throw new Error("Cannot begin an invalid thread move");
-  return {
-    section: input.section,
-    orderedIds,
-    before: new Map(input.ordered.map((row) => [rowId(row), rowOrder(row, input.section)])),
-    assignments: new Map(input.assignments.map(({ id, orderKey }) => [id, orderKey])),
-    confirmed: new Set(),
-    commandsComplete: false,
-  };
+  return ThreadOrder.createPendingThreadOrder(input);
 }
 
 /** Receipts and shell updates arrive independently. Only our own key writes
  * may pass through the hold; membership and other arrangement changes win. */
 export function reconcilePendingThreadOrder(
   pending: PendingThreadOrder,
-  ordered: readonly OrderRow[],
+  ordered: readonly ThreadOrder.OrderRow[],
 ): PendingThreadOrder | null {
-  if (ordered.length !== pending.before.size) return null;
-  const confirmed = new Set(pending.confirmed);
-  for (const row of ordered) {
-    const id = rowId(row);
-    const before = pending.before.get(id);
-    const current = rowOrder(row, pending.section);
-    if (before === undefined || current.anchor !== before.anchor) return null;
-    const assigned = pending.assignments.get(id);
-    if (assigned !== undefined && current.key === assigned) confirmed.add(id);
-    else if (current.key !== before.key || confirmed.has(id)) return null;
-  }
-  if (pending.commandsComplete && confirmed.size === pending.assignments.size) return null;
-  return confirmed.size === pending.confirmed.size ? pending : { ...pending, confirmed };
+  return ThreadOrder.reconcilePendingThreadOrder(pending, ordered) as PendingThreadOrder | null;
 }
 
-export function applyPendingThreadOrder<T extends OrderRow>(
+export function applyPendingThreadOrder<T extends ThreadOrder.OrderRow>(
   rows: readonly T[],
   section: PendingThreadOrder["section"],
   pending: PendingThreadOrder | null | undefined,
 ): T[] {
-  if (pending == null || pending.section !== section) return [...rows];
-  const rank = new Map(pending.orderedIds.map((id, index) => [id, index]));
-  return [...rows].sort(
-    (left, right) => (rank.get(rowId(left)) ?? Infinity) - (rank.get(rowId(right)) ?? Infinity),
-  );
+  return ThreadOrder.applyPendingThreadOrder(rows, section, pending);
 }
-
-export function threadDropLifecycle(
-  thread: EnvironmentThreadShell,
-  section: "pinned" | "active",
-  now: string,
-) {
-  if (section === "pinned") return { pin: true, unpin: false, unsettle: false, unsnooze: false };
-  return {
-    pin: false,
-    unpin: thread.pinnedAt != null,
-    unsettle: thread.settledOverride === "settled",
-    unsnooze: effectiveSnoozed(thread, { now }),
-  };
-}
-
-export type ThreadDragSection = "pinned" | "active" | "snoozed" | "settled";
 
 export function threadDragAction(
-  source: ThreadDragSection,
-  destination: ThreadDragSection,
-  resolve: MessageResolver = m,
+  source: ThreadOrder.ThreadDragSection,
+  destination: ThreadOrder.ThreadDragSection,
+  resolve = m,
 ) {
-  if (destination === "snoozed") return null;
-  if (destination === "settled")
-    return source === "settled" ? null : resolve(msg({ context: "verb, thread action" })`Settle`);
-  if (source === destination) return resolve(msg({ context: "verb, thread action" })`Reorder`);
-  if (destination === "pinned") return resolve(msg({ context: "verb, thread action" })`Pin`);
-  if (source === "pinned") return resolve(msg({ context: "verb, thread action" })`Unpin`);
-  if (source === "settled") return resolve(msg({ context: "verb, thread action" })`Unsettle`);
-  return resolve(msg({ context: "verb, thread action" })`Unsnooze`);
+  return ThreadOrder.threadDragAction(source, destination, resolve);
 }

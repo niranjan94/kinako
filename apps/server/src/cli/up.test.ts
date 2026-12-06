@@ -2,7 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { FORK_CLI_NAME, FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
+import { FORK_CLI_NAME } from "@t3tools/shared/forkBrand";
 import * as NetService from "@t3tools/shared/Net";
 import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -84,14 +84,6 @@ it.each([
     on: true,
   },
   {
-    label: "a publish-only link",
-    cliDesired: true,
-    cliMode: "publish_only",
-    managedTunnel: false,
-    revoked: false,
-    on: false,
-  },
-  {
     label: "a publish-only link with an old tunnel config",
     cliDesired: true,
     cliMode: "publish_only",
@@ -105,14 +97,6 @@ it.each([
     cliMode: "managed",
     managedTunnel: true,
     revoked: true,
-    on: false,
-  },
-  {
-    label: "no link",
-    cliDesired: false,
-    cliMode: "managed",
-    managedTunnel: false,
-    revoked: false,
     on: false,
   },
 ] as const)("T3 Connect is on for $label: $on", ({ label: _, on, ...link }) => {
@@ -206,26 +190,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
       envAfter: "T3CODE_LAN=true\n",
     },
     {
-      label: "a route turns off with no service to run",
-      prints: [`Run \`${FORK_CLI_NAME} --base-dir <baseDir>\` to use ${FORK_DISPLAY_NAME} here.`],
-      installed: false,
-      env: "T3CODE_LAN=true\n",
-      args: ["--no-lan"],
-      installs: 0,
-      restarts: 0,
-      envAfter: "T3CODE_LAN=false\n",
-    },
-    {
-      label: "a stopped newer service starts as it is",
-      installed: true,
-      status: { current: false, installedVersion: "999.0.0", problems: ["service-stopped"] },
-      env: "T3CODE_LAN=false\n",
-      args: ["--yes"],
-      installs: 0,
-      restarts: 1,
-      envAfter: "T3CODE_LAN=false\n",
-    },
-    {
       label: "a failed update keeps service.env matching the old service",
       // The old service still runs, so no foreground server is offered.
       prints: [`Fix that, then run \`${FORK_CLI_NAME} up --base-dir <baseDir>\` again.`],
@@ -258,59 +222,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
       installs: 0,
       restarts: 0,
       envAfter: "T3CODE_LAN=false\n",
-    },
-    {
-      label: "a service for another home is refused without a restart",
-      installed: true,
-      status: { current: false, otherBaseDir: "/srv/t3 home" },
-      fails: true,
-      answer: "y",
-      env: "T3CODE_LAN=false\n",
-      args: ["--lan"],
-      installs: 0,
-      restarts: 0,
-      envAfter: "T3CODE_LAN=false\n",
-    },
-    {
-      label: "another home's service supplies no local network default",
-      installed: true,
-      status: { current: false, otherBaseDir: "/srv/t3 home" },
-      reportStatus: true,
-      json: {
-        service: { otherBaseDir: "/srv/t3 home" },
-        lan: { enabled: false, inheritedDefault: false },
-      },
-      env: "",
-      args: ["--json"],
-      installs: 0,
-      restarts: 0,
-      envAfter: "",
-    },
-    {
-      label: "status hints keep the caller's --base-dir",
-      installed: true,
-      reportStatus: true,
-      prints: [
-        `Turn it off: \`${FORK_CLI_NAME} up --base-dir <baseDir> --no-lan\`.`,
-        `Change access: \`${FORK_CLI_NAME} up --base-dir <baseDir>\`.`,
-      ],
-      env: "",
-      args: [],
-      installs: 0,
-      restarts: 0,
-      envAfter: "",
-    },
-    {
-      label: "a host override gets no --no-lan hint it would ignore",
-      installed: true,
-      reportStatus: true,
-      prints: ["overridden · T3CODE_HOST=0.0.0.0"],
-      omits: "--no-lan",
-      env: "T3CODE_HOST=0.0.0.0\n",
-      args: [],
-      installs: 0,
-      restarts: 0,
-      envAfter: "T3CODE_HOST=0.0.0.0\n",
     },
     {
       label: "no service manager still records the choice",

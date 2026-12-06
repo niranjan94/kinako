@@ -33,6 +33,10 @@ export const FORK_GIT_EMAIL = "kinako@localhost";
 export const FORK_DESKTOP_APP_ID = "io.niranjan.kinako";
 export const FORK_DESKTOP_DEV_APP_ID = `${FORK_DESKTOP_APP_ID}.dev`;
 
+/** Experimental Nitro mobile client bundle/application IDs. */
+export const FORK_NITRO_APP_ID = `${FORK_DESKTOP_APP_ID}.nitro`;
+export const FORK_NITRO_DEV_APP_ID = `${FORK_NITRO_APP_ID}.dev`;
+
 /**
  * Desktop package name, Linux executable, and the desktop entry's StartupWMClass. Distinct from
  * `FORK_CLI_NAME` because a .deb links its executable into /usr/bin.
@@ -58,6 +62,8 @@ export const FORK_THREAD_LINK_ORIGIN = "https://kinako.niranjan.io";
 export const FORK_URL_SCHEME = "kinako";
 export const FORK_DEV_URL_SCHEME = "kinako-dev";
 export const FORK_PREVIEW_URL_SCHEME = "kinako-preview";
+export const FORK_NITRO_URL_SCHEME = `${FORK_URL_SCHEME}-nitro`;
+export const FORK_NITRO_DEV_URL_SCHEME = `${FORK_NITRO_URL_SCHEME}-dev`;
 
 /**
  * Managed policy locations administrators deploy to. Sharing upstream's would let a T3 Code policy

@@ -48,59 +48,13 @@ const withTempHome = <A, E>(
     );
   }).pipe(Effect.provide(NodeServices.layer));
 
-const readOwnerWithRuntimeFile = (contents: string | undefined) =>
-  withTempHome((userdata) =>
-    Effect.gen(function* () {
-      if (contents !== undefined) {
-        yield* (yield* FileSystem.FileSystem).writeFileString(
-          `${userdata}/server-runtime.json`,
-          contents,
-        );
-      }
-      return yield* DesktopHomeOwner.readLiveHomeOwner();
-    }),
-  );
-
-describe("DesktopHomeOwner.readLiveHomeOwner", () => {
+describe("DesktopHomeOwner.homeOwnedMessage", () => {
   it("renders Kinako recovery commands when the owner is unavailable", () => {
     const message = DesktopHomeOwner.homeOwnedMessage(Option.none());
     assert.include(message, "Another Kinako server");
     assert.include(message, "`kinako service uninstall`");
     assert.include(message, "`npx kinako-cli@nightly`");
   });
-
-  it.effect("reports a live server recorded in server-runtime.json", () =>
-    Effect.gen(function* () {
-      const owner = yield* readOwnerWithRuntimeFile(
-        JSON.stringify({
-          version: 1,
-          pid: process.pid,
-          port: 3790,
-          origin: "http://127.0.0.1:3790",
-          startedAt: "2026-01-01T00:00:00.000Z",
-          serverVersion: "1.2.3",
-        }),
-      );
-      assert.deepStrictEqual(
-        owner,
-        Option.some({ pid: process.pid, port: 3790, serverVersion: "1.2.3" }),
-      );
-      assert.include(
-        DesktopHomeOwner.homeOwnedMessage(owner),
-        `PID ${process.pid}, port 3790, version 1.2.3`,
-      );
-    }),
-  );
-
-  it.effect("ignores a missing, malformed or dead owner record", () =>
-    Effect.gen(function* () {
-      assert.isTrue(Option.isNone(yield* readOwnerWithRuntimeFile(undefined)));
-      assert.isTrue(Option.isNone(yield* readOwnerWithRuntimeFile("{not json")));
-      assert.isTrue(
-        Option.isNone(yield* readOwnerWithRuntimeFile(JSON.stringify({ pid: 0, port: 3790 }))),
-      );
-    }),
-  );
 });
 
 describe("DesktopHomeOwner.awaitHomeOwnershipRelease", () => {

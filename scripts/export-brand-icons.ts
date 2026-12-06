@@ -24,7 +24,6 @@ const root = NodePath.join(import.meta.dirname, "..");
 const appleCanvas = 1024;
 const macBodySize = 824;
 const androidCanvas = 432;
-const androidSplashCanvas = 1152;
 
 const variants = [
   {
@@ -198,7 +197,6 @@ async function exportAndroidIcons(outputs: Outputs) {
   // Android masks the center 72dp of the 108dp canvas. Keep the mark in that area.
   const adaptiveViewBox = "-16 -16 160 160";
   const foreground = svg(colorMark, adaptiveViewBox);
-  const splashMark = await render(foreground, androidSplashCanvas).png().toBuffer();
   outputs.set(
     `${directory}/android-icon-foreground.png`,
     await render(foreground, androidCanvas).png().toBuffer(),
@@ -221,13 +219,6 @@ async function exportAndroidIcons(outputs: Outputs) {
     outputs.set(
       `${directory}/android-icon-background-${variant.name}.png`,
       await render(backdrop, androidCanvas).png().toBuffer(),
-    );
-    outputs.set(
-      `${directory}/android-splash-icon-${variant.name}.png`,
-      await render(backdrop, androidSplashCanvas)
-        .composite([{ input: splashMark }])
-        .png()
-        .toBuffer(),
     );
   }
 }

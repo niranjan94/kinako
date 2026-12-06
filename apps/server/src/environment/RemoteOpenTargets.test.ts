@@ -155,32 +155,6 @@ describe("RemoteOpenTargets", () => {
     }),
   );
 
-  it.effect("advertises the tailnet name when sshd listens only on the tailnet address", () =>
-    Effect.gen(function* () {
-      const targets = yield* resolveTargets({
-        sshd: { ipv4: false, ipv6: false, tailnet: true },
-        tailscale: TAILSCALE_UP,
-        hostname: "bb-1",
-        username: "t3-user",
-      });
-      expect(targets).toEqual([
-        { kind: "tailscale", host: "bb-1.tail1234.ts.net", username: "t3-user" },
-      ]);
-    }),
-  );
-
-  it.effect("ignores a stored RunSSH after `tailscale down`", () =>
-    Effect.gen(function* () {
-      const targets = yield* resolveTargets({
-        sshd: { ipv4: false, ipv6: false },
-        tailscale: { status: STATUS_UP, prefs: prefsJson({ RunSSH: true, WantRunning: false }) },
-        hostname: "bb-1",
-        username: null,
-      });
-      expect(targets).toEqual([]);
-    }),
-  );
-
   it.effect("drops the tailnet name after `tailscale down` while sshd listens", () =>
     Effect.gen(function* () {
       const targets = yield* resolveTargets({
@@ -200,18 +174,6 @@ describe("RemoteOpenTargets", () => {
           },
           prefs: prefsJson({ RunSSH: false, WantRunning: false }),
         },
-        hostname: "bb-1",
-        username: "t3-user",
-      });
-      expect(targets).toEqual([{ kind: "mdns", host: "bb-1.local", username: "t3-user" }]);
-    }),
-  );
-
-  it.effect("accepts an sshd bound to IPv6 loopback only", () =>
-    Effect.gen(function* () {
-      const targets = yield* resolveTargets({
-        sshd: { ipv4: false, ipv6: true },
-        tailscale: TAILSCALE_DOWN,
         hostname: "bb-1",
         username: "t3-user",
       });

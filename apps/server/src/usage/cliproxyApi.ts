@@ -15,7 +15,13 @@ import * as Hex from "effect/encoding/Hex";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http";
+import {
+  FetchHttpClient,
+  HttpClient,
+  HttpClientError,
+  HttpClientRequest,
+  HttpClientResponse,
+} from "effect/http";
 
 import { codexPlanLabel } from "../provider/CodexProvider.ts";
 import { codexRateLimitsToLimits } from "../provider/codexUsageLimits.ts";
@@ -474,6 +480,7 @@ export const makeCliproxyApi = Effect.gen(function* () {
                 Effect.flatMap((response) => response.json),
               ),
         ),
+        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
         Effect.timeout("15 seconds"),
         Effect.mapError(
           (error) => new UsageLimitSourceError({ detail: describeManagementFailure(error) }),
@@ -488,15 +495,17 @@ export const makeCliproxyApi = Effect.gen(function* () {
   ) {
     for (const key of keys) {
       if (key.trim() === "") continue;
-      const response = yield* client.execute(
-        HttpClientRequest.get(url).pipe(
-          HttpClientRequest.setHeaders({
-            authorization: `Bearer ${key}`,
-            "anthropic-version": "2023-06-01",
-            "user-agent": "claude-cli",
-          }),
-        ),
-      );
+      const response = yield* client
+        .execute(
+          HttpClientRequest.get(url).pipe(
+            HttpClientRequest.setHeaders({
+              authorization: `Bearer ${key}`,
+              "anthropic-version": "2023-06-01",
+              "user-agent": "claude-cli",
+            }),
+          ),
+        )
+        .pipe(Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }));
       if (response.status === 401 || response.status === 403) continue;
       const models = yield* HttpClientResponse.filterStatusOk(response).pipe(
         Effect.flatMap((response) => response.json),
