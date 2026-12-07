@@ -144,6 +144,47 @@ function keepLastGoodReadings(
   });
 }
 
+function samePlainValue(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true;
+  if (typeof left !== "object" || typeof right !== "object" || left === null || right === null) {
+    return false;
+  }
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) {
+      return false;
+    }
+    for (let index = 0; index < left.length; index += 1) {
+      if (!samePlainValue(left[index], right[index])) return false;
+    }
+    return true;
+  }
+  const before = left as Record<string, unknown>;
+  const after = right as Record<string, unknown>;
+  for (const key of Object.keys(before)) {
+    if (!samePlainValue(before[key], Object.hasOwn(after, key) ? after[key] : undefined)) {
+      return false;
+    }
+  }
+  for (const key of Object.keys(after)) {
+    if (!Object.hasOwn(before, key) && after[key] !== undefined) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function watchedUsageLimitSettings(
+  settings: Pick<ServerSettings, "usageLimitSources" | "secretProviders">,
+) {
+  const hasEnabledSecretSource = Object.values(settings.usageLimitSources).some(
+    (config) => config.enabled && typeof config.managementKey !== "string",
+  );
+  return {
+    usageLimitSources: settings.usageLimitSources,
+    ...(hasEnabledSecretSource ? { secretProviders: settings.secretProviders } : {}),
+  };
+}
+
 function missingManagementKey(config: UsageLimitSourceConfig): string {
   return typeof config.managementKey === "string"
     ? "No management key configured."
@@ -258,6 +299,15 @@ export const make = Effect.gen(function* () {
             origin: url.origin,
             endpoint: url.href.slice(0, -1),
           }
+        : {}),
+      // A token or query can scope the dataset, and neither may reach clients, so only an
+      // anonymous bare URL names a source that environments share. Its path is kept as is.
+      ...(config.kind === "http" &&
+      url &&
+      /^https?:$/.test(url.protocol) &&
+      !url.search &&
+      config.managementKey === ""
+        ? { endpoint: `${url.origin}${url.pathname}` }
         : {}),
       checkedAt,
     } as const;
@@ -381,7 +431,7 @@ export const make = Effect.gen(function* () {
     next: ReadonlyArray<UsageLimitSourceSnapshot>,
   ) {
     const changed = yield* Ref.modify(stateRef, (previous) =>
-      Equal.equals(previous, next) ? [false, previous] : [true, next],
+      samePlainValue(previous, next) ? [false, previous] : [true, next],
     );
     if (changed) yield* PubSub.publish(changes, next);
   });
@@ -448,14 +498,21 @@ export const make = Effect.gen(function* () {
     return result;
   }, refreshLock.withPermits(1));
 
+  const emptyWatchedSettings = {
+    usageLimitSources: {} as ServerSettings["usageLimitSources"],
+  };
   const settingsChanges = yield* settingsService.subscribeChanges;
-  const initialSettings = settingsService.getSettings.pipe(Effect.orElseSucceed(() => undefined));
   yield* Stream.concat(
-    Stream.fromEffect(initialSettings).pipe(Stream.filter((settings) => settings !== undefined)),
-    settingsChanges,
+    Stream.fromEffect(
+      settingsService.getSettings.pipe(
+        Effect.map(watchedUsageLimitSettings),
+        Effect.orElseSucceed(() => emptyWatchedSettings),
+      ),
+    ),
+    settingsChanges.pipe(Stream.map(watchedUsageLimitSettings)),
   ).pipe(
-    Stream.map((settings) => settings.usageLimitSources),
-    Stream.changesWith(Equal.equals),
+    Stream.changesWith((previous, next) => samePlainValue(previous, next)),
+    Stream.drop(1),
     Stream.runForEach(() => refresh),
     Effect.forkScoped,
   );
@@ -480,6 +537,8 @@ export const make = Effect.gen(function* () {
     ),
   ).pipe(Effect.forkScoped);
 
+  yield* refresh.pipe(Effect.forkScoped);
+
   return {
     current: Ref.get(stateRef),
     consumeResetCredit,
@@ -492,7 +551,7 @@ export const make = Effect.gen(function* () {
           const subscription = yield* PubSub.subscribe(changes);
           const snapshot = yield* Ref.get(stateRef);
           return Stream.concat(Stream.make(snapshot), Stream.fromSubscription(subscription)).pipe(
-            Stream.changes,
+            Stream.changesWith((previous, next) => samePlainValue(previous, next)),
           );
         }),
       );

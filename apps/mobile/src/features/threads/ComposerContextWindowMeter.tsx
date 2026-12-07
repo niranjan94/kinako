@@ -22,6 +22,7 @@ import { Sheet } from "../../components/ui/Sheet";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { cn } from "../../lib/cn";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { useThreadProjection, useThreadVisibleTurnItems } from "../../state/use-thread-detail";
 
@@ -70,6 +71,7 @@ function useThreadContextWindow(
 function ContextWindowDetails(props: { readonly usage: ContextWindowSnapshot }) {
   const { usage } = props;
   const gt = useGT();
+  const formattingLocale = useFormattingLocale();
   const resolve = useMessages();
   const breakdown = deriveContextWindowBreakdown(usage, resolve);
   const windowTokens = breakdown?.segments.reduce((sum, segment) => sum + segment.tokens, 0) ?? 0;
@@ -88,10 +90,10 @@ function ContextWindowDetails(props: { readonly usage: ContextWindowSnapshot }) 
     >
       <View className="flex-row items-baseline justify-between">
         <Text className="text-2xl font-t3-bold text-foreground">
-          {formatContextWindowTokens(usage.usedTokens)}
+          {formatContextWindowTokens(usage.usedTokens, formattingLocale)}
           {usage.maxTokens != null ? (
             <Text className="text-base text-foreground-muted">
-              {` / ${formatContextWindowTokens(usage.maxTokens)}`}
+              {` / ${formatContextWindowTokens(usage.maxTokens, formattingLocale)}`}
             </Text>
           ) : null}
         </Text>
@@ -121,7 +123,7 @@ function ContextWindowDetails(props: { readonly usage: ContextWindowSnapshot }) 
                 {row.label}
               </Text>
               <Text className="text-sm tabular-nums text-foreground-muted">
-                {formatContextWindowTokens(row.tokens)}
+                {formatContextWindowTokens(row.tokens, formattingLocale)}
               </Text>
               <Text className="w-12 text-right text-sm tabular-nums text-foreground-muted">
                 {formatPercentage(share(row.tokens))}
@@ -135,7 +137,7 @@ function ContextWindowDetails(props: { readonly usage: ContextWindowSnapshot }) 
                 {row.label}
               </Text>
               <Text className="text-sm tabular-nums text-foreground-muted">
-                {formatContextWindowTokens(row.tokens)}
+                {formatContextWindowTokens(row.tokens, formattingLocale)}
               </Text>
               <View className="w-12" />
             </View>
@@ -146,7 +148,7 @@ function ContextWindowDetails(props: { readonly usage: ContextWindowSnapshot }) 
         <View className="flex-row justify-between">
           <Text className="text-sm text-foreground-muted">{gt`Total processed`}</Text>
           <Text className="text-sm tabular-nums text-foreground-muted">
-            {formatContextWindowTokens(usage.totalProcessedTokens)}
+            {formatContextWindowTokens(usage.totalProcessedTokens, formattingLocale)}
           </Text>
         </View>
       ) : null}
@@ -177,6 +179,7 @@ export function ComposerContextWindowMeter(props: ComposerContextWindowMeterProp
 
 function ContextWindowRing(props: ComposerContextWindowMeterProps) {
   const gt = useGT();
+  const formattingLocale = useFormattingLocale();
   const usage = useThreadContextWindow(props.environmentId, props.threadId);
   const { scale } = useAndroidControlSizing();
   const [open, setOpen] = useState(false);
@@ -188,7 +191,7 @@ function ContextWindowRing(props: ComposerContextWindowMeterProps) {
   const label =
     usage.usedPercentage !== null
       ? gt`Context window ${{ percentage: formatPercentage(usage.usedPercentage) }} used`
-      : gt`Context window ${{ tokens: formatContextWindowTokens(usage.usedTokens) }} tokens used`;
+      : gt`Context window ${{ tokens: formatContextWindowTokens(usage.usedTokens, formattingLocale) }} tokens used`;
 
   return (
     <>

@@ -1,4 +1,5 @@
 import { FORK_DISPLAY_NAME, FORK_THREAD_LINK_ORIGIN, FORK_URL_SCHEME } from "./forkBrand.ts";
+import { trimMessageText } from "./model.ts";
 import { parseUrl } from "./url.ts";
 
 export const PROMPT_LINK_MAX_PROMPT_LENGTH = 8_000;
@@ -79,7 +80,7 @@ export function sanitizeLinkedPrompt(raw: string): LinkedPrompt {
       return kept;
     })
     .join("");
-  return { text: text.trim(), hiddenCharacters };
+  return { text: trimMessageText(text), hiddenCharacters };
 }
 
 // `owner/name` and `owner/name/123` (or `#123`) are short for GitHub.

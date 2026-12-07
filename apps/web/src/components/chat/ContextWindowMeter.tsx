@@ -1,5 +1,6 @@
 import { Button } from "../ui/button";
 import { T, useGT, useMessages } from "gt-react";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import {
   type ContextWindowBreakdown,
   deriveContextWindowBreakdown,
@@ -19,6 +20,7 @@ function formatPercentage(value: number | null): string | null {
 
 function ContextWindowBreakdownView(props: { breakdown: ContextWindowBreakdown }) {
   const gt = useGT();
+  const formattingLocale = useFormattingLocale();
   const { segments, deferred } = props.breakdown;
   const windowTokens = segments.reduce((sum, segment) => sum + segment.tokens, 0);
   const share = (tokens: number) => (windowTokens > 0 ? (tokens / windowTokens) * 100 : 0);
@@ -57,7 +59,7 @@ function ContextWindowBreakdownView(props: { breakdown: ContextWindowBreakdown }
             />
             <dt className="min-w-0 flex-1 truncate text-secondary-label">{row.label}</dt>
             <dd className="tabular-nums text-secondary-label">
-              {formatContextWindowTokens(row.tokens)}
+              {formatContextWindowTokens(row.tokens, formattingLocale)}
             </dd>
             <dd className="w-10 text-right font-medium tabular-nums text-secondary-label">
               {formatPercentage(share(row.tokens))}
@@ -69,7 +71,7 @@ function ContextWindowBreakdownView(props: { breakdown: ContextWindowBreakdown }
             <span aria-hidden="true" className="size-2 shrink-0" />
             <dt className="min-w-0 flex-1 truncate text-secondary-label">{row.label}</dt>
             <dd className="tabular-nums text-secondary-label">
-              {formatContextWindowTokens(row.tokens)}
+              {formatContextWindowTokens(row.tokens, formattingLocale)}
             </dd>
             <dd className="w-10" />
           </div>
@@ -86,6 +88,7 @@ export function ContextWindowMeter(props: {
   compactDisabledReason?: string | null | undefined;
 }) {
   const gt = useGT();
+  const formattingLocale = useFormattingLocale();
   const m = useMessages();
   const { usage, onCompact, compactDisabled, compactDisabledReason } = props;
   const usedPercentage = formatPercentage(usage.usedPercentage);
@@ -115,7 +118,7 @@ export function ContextWindowMeter(props: {
             aria-label={
               usage.maxTokens !== null && usedPercentage
                 ? gt`Context window ${{ percentage: usedPercentage }} used`
-                : gt`Context window ${{ tokens: formatContextWindowTokens(usage.usedTokens) }} tokens used`
+                : gt`Context window ${{ tokens: formatContextWindowTokens(usage.usedTokens, formattingLocale) }} tokens used`
             }
           >
             <span className="relative flex size-5 items-center justify-center">
@@ -168,13 +171,13 @@ export function ContextWindowMeter(props: {
                 <span>{usedPercentage}</span>
                 <span className="mx-1">·</span>
                 <span>
-                  {formatContextWindowTokens(usage.usedTokens)}/
-                  {formatContextWindowTokens(usage.maxTokens ?? null)}
+                  {formatContextWindowTokens(usage.usedTokens, formattingLocale)}/
+                  {formatContextWindowTokens(usage.maxTokens ?? null, formattingLocale)}
                 </span>
               </div>
             ) : (
               <div className="text-secondary-label text-2xs tabular-nums">
-                {formatContextWindowTokens(usage.usedTokens)}
+                {formatContextWindowTokens(usage.usedTokens, formattingLocale)}
               </div>
             )}
           </div>
@@ -201,7 +204,7 @@ export function ContextWindowMeter(props: {
                 <T>Total processed</T>
               </span>
               <span className="font-medium tabular-nums text-secondary-label">
-                {formatContextWindowTokens(totalProcessedTokens)}
+                {formatContextWindowTokens(totalProcessedTokens, formattingLocale)}
               </span>
             </div>
           ) : null}

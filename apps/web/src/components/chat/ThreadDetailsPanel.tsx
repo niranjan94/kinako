@@ -17,6 +17,7 @@ import { BranchToolbar } from "../BranchToolbar";
 import GitActionsControl from "../GitActionsControl";
 import ProjectScriptsControl, { type ProjectScriptActionResult } from "../ProjectScriptsControl";
 import { T, useGT } from "gt-react";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import { OpenInPicker } from "./OpenInPicker";
@@ -110,6 +111,7 @@ interface ThreadDetailsPanelProps extends Pick<
 
 export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const gt = useGT();
+  const formattingLocale = useFormattingLocale();
   const visible = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
@@ -354,9 +356,9 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                       {props.contextWindow.usedPercentage !== null
                         ? `${formatContextWindowPercentage(props.contextWindow.usedPercentage)} · `
                         : ""}
-                      {formatContextWindowTokens(props.contextWindow.usedTokens)}
+                      {formatContextWindowTokens(props.contextWindow.usedTokens, formattingLocale)}
                       {props.contextWindow.maxTokens != null
-                        ? ` / ${formatContextWindowTokens(props.contextWindow.maxTokens)}`
+                        ? ` / ${formatContextWindowTokens(props.contextWindow.maxTokens, formattingLocale)}`
                         : " tokens"}
                     </span>
                   </div>

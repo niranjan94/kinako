@@ -11,6 +11,7 @@ import {
   repositoryGroupingKeyOf,
   type ServerProvider,
 } from "@t3tools/contracts";
+import { trimMessageText } from "@t3tools/shared/model";
 import {
   buildNewThreadLink,
   PROMPT_LINK_MAX_PROMPT_LENGTH,
@@ -38,7 +39,7 @@ export function promptLinkFor(
 ): string | null {
   // Fork: without a hosted app of our own, prompt links would hand the prompt to upstream's app.t3.codes.
   if (!import.meta.env.VITE_HOSTED_APP_URL?.trim()) return null;
-  const trimmed = isAttachmentOnlyBootstrapPrompt(prompt) ? "" : prompt.trim();
+  const trimmed = isAttachmentOnlyBootstrapPrompt(prompt) ? "" : trimMessageText(prompt);
   if (trimmed.length > PROMPT_LINK_MAX_PROMPT_LENGTH) return null;
   if (sanitizeLinkedPrompt(trimmed).text.length === 0) return null;
   return buildNewThreadLink({ prompt: trimmed, ...context, origin: configuredHostedAppUrl() });

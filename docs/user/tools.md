@@ -8,7 +8,7 @@ never into settings.json. You can also edit the environment's `<kinako-home>/use
 Agent sessions get the change when they next start.
 
 **Found in your agents** in Settings → Tools lists the servers Claude, Codex, Grok Build, Kiro,
-Antigravity and fx load from their own config files on that environment. **Add to Kinako** copies one
+Antigravity and fx load from their own config files on that environment. **Add** copies one
 into Kinako's list, so every agent gets it. `${NAME}` references come along; keys and other values
 written into the agent's config don't, so the form asks for them again. Kinako never changes those
 files. A server that signs in with OAuth needs signing in again in Kinako.
