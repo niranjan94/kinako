@@ -36,14 +36,17 @@ function layout(
 ) {
   let top = 100;
   const rects = items.map((item) => {
+    const boundary =
+      item.kind === "marker" &&
+      (item.marker === "pinned-header" || item.marker === "pinned-divider");
     const height =
       item.kind === "thread"
         ? (item.section === "pinned" || item.section === "active" ? cardHeight : 36) * scale
-        : item.marker === "pinned-header" || item.marker === "pinned-divider"
-          ? 0
+        : boundary
+          ? 24 * scale
           : (item.marker.endsWith("placeholder") ? 0 : 32) * scale;
     const rect = { top, height, bottom: top + height, left: 0, right: 260, width: 260 };
-    top += height + 1;
+    top += height + (boundary || height === 0 ? 0 : 1);
     return rect;
   });
   const activeIndex = items.findIndex((item) => sidebarListItemId(item) === active);
@@ -183,7 +186,10 @@ describe("sidebar collision detection", () => {
       boundaryTop = 300;
       expect(at(400)).toBe("active");
       expect(at(317)).toBe("active");
-      expect(at(316)).toBe("pinned");
+      // Autoscroll carries the divider past a stationary pointer.
+      for (const rect of rects) rect.top += 10;
+      boundaryTop += 10;
+      expect(at(317)).toBe("pinned");
     },
   );
 });
@@ -209,7 +215,6 @@ describe("sidebar drag projection", () => {
         items,
         settledOrder: ["z", "s"],
         settledExpanded: true,
-        boundaryLabelHeight: 24,
         snoozedThreadCount: 1,
       };
       const reordered = preview(input, active, over);
@@ -318,9 +323,9 @@ describe("sidebar drag projection", () => {
       marker("settled-placeholder"),
     ];
     const moved = preview({ items, settledOrder: [], settledExpanded: false }, "a1", "b1");
-    expect(moved.get("a2")?.y).toBe(-84);
-    expect(moved.get(sidebarMarkerId(billing))).toEqual({ ...stationary, y: -84 });
-    expect(moved.get("b1")?.y).toBe(-84);
+    expect(moved.get("a2")?.y).toBe(-83);
+    expect(moved.get(sidebarMarkerId(billing))).toEqual({ ...stationary, y: -83 });
+    expect(moved.get("b1")?.y).toBe(-83);
   });
 
   it("previews a row from another section inside its own group, where the drop files it", () => {

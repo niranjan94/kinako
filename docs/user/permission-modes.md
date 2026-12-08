@@ -25,7 +25,7 @@ When an agent below **Full access** opens a PR using T3 Code's built-in pull req
 ## Kinako Auto
 
 **Kinako Auto** works the same way on every provider that sends approval requests, including ones
-without their own **Auto**, such as Pi, Kiro, Muse Code, and ACP Registry agents. Cursor does not
+without their own **Auto**, such as Pi, Kiro, and ACP Registry agents. Cursor does not
 offer it, because Cursor settles approvals itself.
 
 Kinako first applies fixed rules. It never approves access to credentials, `.env` files, git
@@ -55,12 +55,13 @@ in **Settings → Providers → Decision APIs**; it only reviews approvals and n
 
 Providers enforce permissions differently, and some read-only actions proceed even in **Supervised**:
 
-- **Auto mode**: Supported by Codex, Claude, Grok Build, Antigravity (account-dependent; falls back to Supervised if unavailable), and fx. Providers without an equivalent (including OpenCode) fall back to asking.
+- **Auto mode**: Supported by Codex, Claude, Grok Build, Antigravity (account-dependent; falls back to Supervised if unavailable), Muse Code, and fx. Providers without an equivalent (including OpenCode) fall back to asking.
 - **Claude**: In **Auto**, asks about actions its review leaves open (unavailable if disabled in Claude settings or by the model). In **Full access**, Claude's own settings can still require approval or block dangerous removals. While an approval is pending, typing a reply declines it with feedback directly to that agent or subagent.
 - **Codex**: In **Full access**, skips dangerous-command prompts, though managed network restrictions can still prompt unless commands were allowed for the session.
 - **Grok Build**: Restricted modes enable the SDK sandbox where supported. See the [Windows permission limits](./providers-grok.md#capabilities-and-limits).
 - **fx**: No **Auto-accept edits**; **Full access** requires fx 0.0.14+ (otherwise falls back to Supervised).
-- **Muse Code & Kiro**: Only **Supervised**, **Kinako Auto**, and **Full access** (other modes fall back to Supervised). Kiro approvals that offer only a standing approval always come to you under **Kinako Auto**. In Supervised, Kiro also asks you to review turn file changes; see [Kiro](./providers-kiro.md#permission-modes).
+- **Muse Code**: No **Auto-accept edits** (falls back to Supervised).
+- **Kiro**: Only **Supervised**, **Kinako Auto**, and **Full access** (other modes fall back to Supervised). Kiro approvals that offer only a standing approval always come to you under **Kinako Auto**. In Supervised, Kiro also asks you to review turn file changes; see [Kiro](./providers-kiro.md#permission-modes).
 - **Antigravity**: May still send native approval prompts in **Full access**.
 - **ACP Registry agents**: T3 Code answers their approval requests according to the selected mode. They have no shared automatic review, so in **Auto** their requests come to you as in **Supervised**; see [ACP Registry permissions](./providers-acp.md#permissions-and-terminals).
 

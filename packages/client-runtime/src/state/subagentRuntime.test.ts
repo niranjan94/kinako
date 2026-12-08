@@ -13,6 +13,7 @@ import {
   deriveWorkflowGroups,
   isWorkflowScriptMessage,
   projectedSubagentsToRuntime,
+  promptTitle,
   resolveWorkflowOpening,
   workflowMemberModelSelection,
 } from "./subagentRuntime.ts";
@@ -300,5 +301,12 @@ describe("deriveWorkflowRun", () => {
     expect(run?.phases.map((phase) => phase.members.length)).toEqual([2]);
     expect(run?.unphasedMembers.map((agent) => agent.title)).toEqual(["loose"]);
     expect(run?.memberCount).toBe(3);
+  });
+});
+
+describe("promptTitle", () => {
+  it("cuts a long prompt without splitting a flag or joined emoji", () => {
+    expect(promptTitle(`${"x".repeat(75)}🇺🇸 and more`)).toBe(`${"x".repeat(75)}...`);
+    expect(promptTitle(`${"x".repeat(72)}👨‍👩‍👧 and more`)).toBe(`${"x".repeat(72)}...`);
   });
 });
