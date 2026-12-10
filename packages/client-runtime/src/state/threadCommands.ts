@@ -58,11 +58,11 @@ import {
   restoreThreadSummary,
   setThreadInteractionMode,
   setThreadRuntimeMode,
+  setThreadGroup,
   setThreadToolOverrides,
   pinThread,
   reorderPinnedThread,
   reorderActiveThread,
-  setThreadGroup,
   setThreadAutoSettle,
   settleThread,
   snoozeThread,
@@ -365,12 +365,6 @@ export function createThreadEnvironmentAtoms<R, E>(
       scheduler,
       concurrency,
     }),
-    setGroup: createEnvironmentCommand(runtime, {
-      label: "environment-data:commands:thread:set-group",
-      execute: withShellReceipt(setThreadGroup),
-      scheduler,
-      concurrency,
-    }),
     visit: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:visit",
       execute: visitThread,
@@ -437,6 +431,12 @@ export function createThreadEnvironmentAtoms<R, E>(
     setInteractionMode: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:set-interaction-mode",
       execute: setThreadInteractionMode,
+      scheduler,
+      concurrency,
+    }),
+    setGroup: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:set-group",
+      execute: setThreadGroup,
       scheduler,
       concurrency,
     }),
@@ -744,10 +744,6 @@ export function createThreadEnvironmentAtoms<R, E>(
       ...thread,
       activeOrderKey: input.orderKey,
       activeOrderAt: now,
-    })),
-    setGroup: optimistic.wrap(commands.setGroup, (thread, input) => ({
-      ...thread,
-      group: input.group,
     })),
     // Shown at once, so a composer that releases its accepted pick keeps showing it.
     setModelSelection: optimistic.wrap(commands.setModelSelection, (thread, input) => ({

@@ -210,6 +210,7 @@ describe("auth access commands", () => {
             );
           },
           registerSsh: () => Effect.die("unused"),
+          pairDirectly: () => Effect.die("unused"),
           updateBearer: () => Effect.die("unused"),
           reaches: () => Effect.die("unused"),
         });

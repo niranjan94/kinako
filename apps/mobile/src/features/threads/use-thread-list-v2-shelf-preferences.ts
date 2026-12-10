@@ -5,8 +5,6 @@ import { useMemo } from "react";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 
-const NO_COLLAPSED_GROUPS: readonly string[] = [];
-
 export function useThreadListV2ShelfPreferences() {
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
@@ -18,9 +16,6 @@ export function useThreadListV2ShelfPreferences() {
   const workingShelfEnabled = loaded && preferencesResult.value.workingShelfEnabled !== false;
   const workingShelfExpanded =
     loaded && preferencesResult.value.threadListWorkingShelfExpanded === true;
-  const collapsedGroups = loaded
-    ? (preferencesResult.value.threadListCollapsedGroups ?? NO_COLLAPSED_GROUPS)
-    : NO_COLLAPSED_GROUPS;
   const boringSidebarEnabled = loaded && preferencesResult.value.boringSidebarEnabled === true;
   const collapsedFolders = loaded
     ? preferencesResult.value.threadListCollapsedProjectFolders
@@ -66,36 +61,8 @@ export function useThreadListV2ShelfPreferences() {
     });
   };
 
-  const toggleGroup = (group: string) => {
-    if (!loaded) return;
-    savePreferences({
-      transform: (current) => {
-        const collapsed = current.threadListCollapsedGroups ?? [];
-        return {
-          threadListCollapsedGroups: collapsed.includes(group)
-            ? collapsed.filter((name) => name !== group)
-            : [...collapsed, group],
-        };
-      },
-    });
-  };
-  const renameCollapsedGroup = (from: string, to: string) => {
-    if (!loaded) return;
-    savePreferences({
-      transform: (current) => {
-        const collapsed = current.threadListCollapsedGroups ?? [];
-        return collapsed.includes(from)
-          ? { threadListCollapsedGroups: [...collapsed.filter((name) => name !== from), to] }
-          : {};
-      },
-    });
-  };
-
   return {
     loaded,
-    collapsedGroups,
-    toggleGroup,
-    renameCollapsedGroup,
     settledShelfExpanded,
     snoozedShelfExpanded,
     workingShelfEnabled,

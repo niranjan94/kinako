@@ -1,13 +1,10 @@
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { FolderIcon } from "lucide-react";
 import { type ReactNode, useLayoutEffect } from "react";
 import { cn } from "~/lib/utils";
 import {
   animateSidebarLayoutChanges,
-  isSidebarPlaceholderMarker,
-  sidebarGroupHeaderMarker,
   sidebarMarkerId,
   type SidebarListMarker,
 } from "../Sidebar.logic";
@@ -39,7 +36,7 @@ function SortableSidebarMarker(props: {
       className={cn("list-none", props.className)}
       style={{
         transform: CSS.Translate.toString(transform),
-        transition: isSidebarPlaceholderMarker(props.marker) ? "none" : transition,
+        transition: props.marker.endsWith("-placeholder") ? "none" : transition,
         visibility: transform?.scaleY === 0 ? "hidden" : undefined,
       }}
     >
@@ -144,39 +141,6 @@ export function SidebarSectionHeader(props: {
         accessory={<span className="font-normal tabular-nums">{props.count}</span>}
       >
         {props.label}
-      </CollapsibleSectionHeader>
-    </SortableSidebarMarker>
-  );
-}
-
-export function SidebarGroupHeader(props: {
-  group: string;
-  count: number;
-  expanded: boolean;
-  dragging: boolean;
-  isDropTarget: boolean;
-  onToggle: (group: string) => void;
-  onContextMenu: (group: string, position: { x: number; y: number }) => void;
-}) {
-  return (
-    <SortableSidebarMarker
-      marker={sidebarGroupHeaderMarker(props.group)}
-      data-testid="sidebar-group-header"
-      className="mx-0.5 h-8"
-    >
-      <CollapsibleSectionHeader
-        onClick={() => props.onToggle(props.group)}
-        onContextMenu={(event) => {
-          event.preventDefault();
-          props.onContextMenu(props.group, { x: event.clientX, y: event.clientY });
-        }}
-        expanded={props.expanded}
-        tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
-      >
-        <span className="flex items-center gap-1.5">
-          <FolderIcon aria-hidden className="size-3" />
-          {props.expanded ? props.group : `${props.group} (${props.count})`}
-        </span>
       </CollapsibleSectionHeader>
     </SortableSidebarMarker>
   );

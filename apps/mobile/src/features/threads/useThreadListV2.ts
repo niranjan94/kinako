@@ -24,12 +24,12 @@ import {
   buildThreadListV2Items,
   buildThreadListV2ListItems,
   getThreadListV2OrderedSection,
-  resolveThreadListV2MoveAvailability,
   resolveThreadListV2SnoozePresetsByEnvironment,
   threadListInboxReturns,
   threadListV2LayoutTime,
   type ThreadListV2Item,
 } from "./threadListV2";
+import { computeThreadMoveAvailability } from "./threadOrder";
 
 /**
  * Screens' select handlers read the content-only key set; a fresh one per list rebuild gave
@@ -188,7 +188,6 @@ export function useThreadListV2(input: {
   readonly projectFolders?: ThreadListV2ProjectFolders | null;
   readonly snoozedShelfExpanded: boolean;
   readonly settledShelfExpanded: boolean;
-  readonly collapsedGroups: ReadonlyArray<string>;
   readonly selectedThreadKey: string | null;
 }) {
   // Rows hold resolved text, so two builds of an unchanged row compare equal; a language switch rebuilds them.
@@ -260,13 +259,12 @@ export function useThreadListV2(input: {
     ) =>
       ordered.length === 0
         ? []
-        : resolveThreadListV2MoveAvailability({
-            threads,
+        : computeThreadMoveAvailability({
+            allThreads: threads,
             section,
-            ordered,
-            now: layoutTime,
             pendingOrder: input.pendingOrder,
             reorderableEnvironmentIds: reorderableEnvironmentIdsForMask(ordered, reorderMask),
+            ordered,
           });
     return new Map([
       ...sectionAvailability("pinned", orderedReorderSections.pinned, pinnedReorderMask),
@@ -277,7 +275,6 @@ export function useThreadListV2(input: {
   }, [
     threads,
     input.pendingOrder,
-    layoutTime,
     orderedReorderSections,
     pinnedReorderMask,
     activeReorderMask,
@@ -329,7 +326,6 @@ export function useThreadListV2(input: {
         isWorking: inbox.isWorking,
         snoozedShelfExpanded: input.snoozedShelfExpanded,
         settledShelfExpanded: input.settledShelfExpanded,
-        collapsedGroups: input.collapsedGroups,
         selectedThreadKey: input.selectedThreadKey,
         isListedSettled: isListed,
         unloadedSettledCount: unloadedCount(
@@ -365,7 +361,6 @@ export function useThreadListV2(input: {
       inbox.isWorking,
       input.snoozedShelfExpanded,
       input.settledShelfExpanded,
-      input.collapsedGroups,
       input.selectedThreadKey,
       isListed,
       unloadedCount,
@@ -407,7 +402,6 @@ export function useThreadListV2(input: {
       items: layout.items,
       pendingTasks,
       projectFolders: layout.projectFolders,
-      groups: layout.groups,
       workingCount: layout.workingCount,
       workingShelfExpanded: input.workingShelfExpanded,
       workingShelfHeaderIndex: layout.workingShelfHeaderIndex,

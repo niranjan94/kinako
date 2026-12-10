@@ -8,10 +8,6 @@ import {
   sortInboxThreadsByReturn,
   sortWorkingThreadsBySend,
 } from "@t3tools/client-runtime/state/thread-inbox";
-import {
-  collectThreadGroups,
-  partitionThreadsByGroup,
-} from "@t3tools/client-runtime/state/thread-groups";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react-native";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Modal, Pressable, useWindowDimensions, View } from "react-native";
@@ -66,16 +62,11 @@ type Row = {
   key: string;
   section: Section;
   thread?: EnvironmentThreadShell;
-  /** Active rows and headers carry their group; moves stay inside it. */
-  group?: string | null;
-  label?: string;
   /** The Settled section's "Show more" row. */
   more?: true;
   offset: number;
   height: number;
 };
-const groupOf = (thread: EnvironmentThreadShell) => thread.group ?? null;
-const activeHeaderKey = (group: string | null) => (group === null ? "active" : `group:${group}`);
 type Drag = {
   orderVersion: string;
   sourceSection: Section;
@@ -238,15 +229,13 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
     const parked = threads.filter(
       (thread) => thread.archivedAt === null && !visible.has(keyOf(thread)),
     );
-    const sortedActive = boringSidebarEnabled
-      ? sortWorkingThreadsBySend(active)
-      : workingShelfEnabled
-        ? sortInboxThreadsByReturn(active, threadListInboxReturns.returnedAt)
-        : active;
-    const { ungrouped, groups } = partitionThreadsByGroup(sortedActive);
     return {
       pinned,
-      active: [...ungrouped, ...groups.flatMap((entry) => entry.threads)],
+      active: boringSidebarEnabled
+        ? sortWorkingThreadsBySend(active)
+        : workingShelfEnabled
+          ? sortInboxThreadsByReturn(active, threadListInboxReturns.returnedAt, threads)
+          : active,
       snoozed: parked.filter((thread) => effectiveSnoozed(thread, { now })),
       settled: sortSettledThreads(parked.filter((thread) => !effectiveSnoozed(thread, { now }))),
     };
@@ -265,12 +254,9 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
   const settledCount = sections.settled.length + olderSettledShelf.unloadedCount(threads);
   const activeAutoSorted = workingShelfEnabled || boringSidebarEnabled;
   const planners = useMemo(() => {
-    const planner = (section: "pinned" | "active", group?: string | null) =>
+    const planner = (section: "pinned" | "active") =>
       createThreadMovePlanner({
-        ordered:
-          group === undefined
-            ? sections[section]
-            : sections[section].filter((thread) => groupOf(thread) === group),
+        ordered: sections[section],
         allThreads: threads,
         section,
         reorderableEnvironmentIds:
@@ -280,17 +266,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
               ? new Set()
               : listEnvironments.activeReorderEnvironmentIds,
       });
-    const activePlanners = new Map(
-      [null, ...collectThreadGroups(threads)].map((group) => [group, planner("active", group)]),
-    );
-    const threadByKey = new Map(threads.map((thread) => [keyOf(thread), thread]));
-    const active: ReturnType<typeof planner> = (movedId, destination) => {
-      const moved = threadByKey.get(movedId);
-      return moved === undefined
-        ? null
-        : (activePlanners.get(groupOf(moved))?.(movedId, destination) ?? null);
-    };
-    return { pinned: planner("pinned"), active };
+    return { pinned: planner("pinned"), active: planner("active") };
   }, [sections, threads, listEnvironments, activeAutoSorted]);
   const rows = useMemo(() => {
     const result: Row[] = [];
@@ -300,29 +276,8 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       result.push({ key: section, section, offset, height: headerHeight });
       offset += headerHeight;
       if ((section === "snoozed" || section === "settled") && !expanded[section]) continue;
-      let group: string | null = null;
       for (const thread of section === "settled" ? visibleSettled : sections[section]) {
-        if (section === "active" && groupOf(thread) !== group) {
-          group = groupOf(thread);
-          const count = sections.active.filter((row) => groupOf(row) === group).length;
-          result.push({
-            key: activeHeaderKey(group),
-            section,
-            group,
-            label: `${group} (${count})`,
-            offset,
-            height: headerHeight,
-          });
-          offset += headerHeight;
-        }
-        result.push({
-          key: keyOf(thread),
-          section,
-          thread,
-          ...(section === "active" ? { group: groupOf(thread) } : {}),
-          offset,
-          height: rowHeight,
-        });
+        result.push({ key: keyOf(thread), section, thread, offset, height: rowHeight });
         offset += rowHeight;
       }
       if (section === "settled" && settledCount > visibleSettled.length) {
@@ -382,12 +337,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       target &&
       y >= 0 &&
       y <= height &&
-      (target.section === "pinned" ||
-        target.section === "active" ||
-        target.section === "settled") &&
-      (target.section !== "active" ||
-        target.key === "active" ||
-        (target.group ?? null) === groupOf(current.thread))
+      (target.section === "pinned" || target.section === "active" || target.section === "settled")
     ) {
       const candidate: Destination = {
         section: target.section,
@@ -465,11 +415,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
     ? rows.find(
         (row) =>
           row.section === destination.section &&
-          row.key ===
-            (destination.targetId ??
-              (destination.section === "active" && visiblePreview
-                ? activeHeaderKey(groupOf(visiblePreview.thread))
-                : destination.section)),
+          row.key === (destination.targetId ?? destination.section),
       )
     : undefined;
   const insertionOffset = targetRow
@@ -672,13 +618,12 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                             }}
                           >
                             <Text className="text-sm font-t3-semibold text-foreground-muted">
-                              {item.label ??
-                                gt`${{ section: m(SECTION_LABELS[item.section]) }} (${{
-                                  count:
-                                    item.section === "settled"
-                                      ? settledCount
-                                      : sections[item.section].length,
-                                }})`}
+                              {gt`${{ section: m(SECTION_LABELS[item.section]) }} (${{
+                                count:
+                                  item.section === "settled"
+                                    ? settledCount
+                                    : sections[item.section].length,
+                              }})`}
                             </Text>
                           </Pressable>
                         )}

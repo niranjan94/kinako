@@ -87,7 +87,6 @@ import {
   renderThreadListV2ProjectFolderRow,
   ThreadListV2PendingRow,
   ThreadListV2Row,
-  ThreadListV2GroupHeader,
   ThreadListV2SettledShelfHeader,
   ThreadListV2ShowMoreRow,
   ThreadListV2SnoozedShelfHeader,
@@ -201,10 +200,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     moveThread,
     renameThread,
     regenerateThreadTitle,
-    setThreadGroup,
-    moveThreadToNewGroup,
-    renameGroup,
-    ungroup,
   } = threadListActions;
   const [selection, setSelection] = useState<ThreadSelectionState>(IDLE_THREAD_SELECTION);
   const pendingTasks = usePendingNewTasks();
@@ -330,9 +325,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     toggleSettledShelf,
     toggleSnoozedShelf,
     toggleWorkingShelf,
-    collapsedGroups,
-    toggleGroup,
-    renameCollapsedGroup,
     toggleProjectFolder,
   } = useThreadListV2ShelfPreferences();
   const {
@@ -361,7 +353,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     autoSettleOptOutEnvironmentIds,
     pinReorderEnvironmentIds,
     activeReorderEnvironmentIds,
-    groupingEnvironmentIds,
     titleRegenerationEnvironmentIds,
   } = listEnvironments;
   const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
@@ -399,7 +390,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     projectFolders,
     snoozedShelfExpanded,
     settledShelfExpanded,
-    collapsedGroups,
     selectedThreadKey,
   });
   const visibleThreads = threadListV2Items.flatMap((item) =>
@@ -601,6 +591,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             onNewThreadOnBranch={props.onNewThreadOnBranch}
             thread={thread}
             variant={item.item.variant}
+            outline={item.item.outline}
             hasQueuedMessages={item.hasQueuedMessages}
             snoozed={item.item.snoozed}
             pinned={item.item.pinned}
@@ -659,11 +650,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             snoozeSupported={snoozeEnvironmentIds.has(thread.environmentId)}
             snoozePresets={snoozePresetsByEnvironmentId.get(thread.environmentId)}
             pinningSupported={pinningEnvironmentIds.has(thread.environmentId)}
-            groupingSupported={
-              !boringSidebarEnabled && groupingEnvironmentIds.has(thread.environmentId)
-            }
-            onSetThreadGroup={setThreadGroup}
-            onMoveThreadToNewGroup={moveThreadToNewGroup}
             autoSettleOptOutSupported={autoSettleOptOutEnvironmentIds.has(thread.environmentId)}
             reorderSupported={item.reorderSupported}
             canMoveUp={item.canMoveUp}
@@ -713,19 +699,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             disabled={item.disabled}
             expanded={item.expanded}
             onToggle={toggleSnoozedShelf}
-            pane="sidebar"
-          />
-        );
-      case "v2-group-header":
-        return (
-          <ThreadListV2GroupHeader
-            group={item.group}
-            count={item.count}
-            disabled={item.disabled}
-            expanded={item.expanded}
-            onToggle={toggleGroup}
-            onRename={(group) => renameGroup(group, (name) => renameCollapsedGroup(group, name))}
-            onUngroup={ungroup}
             pane="sidebar"
           />
         );

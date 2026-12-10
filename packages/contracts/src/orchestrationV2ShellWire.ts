@@ -117,6 +117,7 @@ export const THREAD_SHELL_WIRE_POLICY = {
   activeOrderKey: "keep",
   activeOrderAt: "keep",
   tags: "keep",
+  group: "keep",
   toolOverrides: "keep",
   lastVisitedAt: "null",
   opens: "null",
@@ -127,7 +128,6 @@ export const THREAD_SHELL_WIRE_POLICY = {
   latestRunRecapSummary: "keep",
   activeNativeThread: "keep",
   snoozeWakeNotifiedAt: "keep",
-  group: "keep",
 } as const satisfies ShellWirePolicy<ThreadShellEncoded, ThreadShellDerivedKey>;
 
 export const PROJECT_SHELL_WIRE_POLICY = {

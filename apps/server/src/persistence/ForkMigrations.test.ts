@@ -1,6 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
+import { OrchestrationV2AppThreadJson } from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import {
@@ -11,6 +13,9 @@ import {
 import { migrationManifest, runMigrations } from "./Migrations.ts";
 import AdditionalDirectories from "./Migrations/fork/001_ProjectionProjectsAdditionalDirectories.ts";
 import DatabaseConnections from "./Migrations/fork/002_DatabaseConnections.ts";
+import ThreadGroupObjects, {
+  legacyThreadGroupId,
+} from "./Migrations/fork/007_ThreadGroupObjects.ts";
 
 const ledgers = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -35,6 +40,7 @@ const firstRanAfterUpstream: Readonly<Record<number, number>> = {
   4: 79,
   5: 98,
   6: 127,
+  7: 133,
 };
 
 const schema = Effect.gen(function* () {
@@ -135,5 +141,104 @@ describe("fork migration ledger", () => {
       }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" })));
       assert.deepStrictEqual(upgraded, fresh);
     }),
+  );
+});
+
+describe("ThreadGroupObjects", () => {
+  const createdAt = "2026-09-01T00:00:00.000Z";
+  const thread = (id: string, group: unknown) => ({
+    id,
+    projectId: "project-1",
+    title: id,
+    providerInstanceId: "codex",
+    modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+    runtimeMode: "full-access",
+    interactionMode: "default",
+    createdBy: "user",
+    creationSource: "web",
+    branch: null,
+    worktreePath: null,
+    activeProviderThreadId: null,
+    lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: id },
+    forkedFrom: null,
+    createdAt,
+    updatedAt: createdAt,
+    archivedAt: null,
+    deletedAt: null,
+    ...(group === undefined ? {} : { group }),
+  });
+  const decodeThread = Schema.decodeUnknownEffect(
+    Schema.fromJsonString(OrchestrationV2AppThreadJson),
+  );
+
+  it.effect("turns stored group names into upstream groups that share an id per name", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: firstRanAfterUpstream[7] });
+      yield* runForkMigrations({ toMigrationInclusive: 6 });
+      const upstreamGroup = { id: "3f0c6d1e", name: "Billing" };
+      const events = [
+        ["e1", "a", "thread.group-set", thread("a", "Billing")],
+        ["e2", "b", "thread.metadata-updated", thread("b", " Billing ")],
+        ["e3", "c", "thread.tags-updated", thread("c", upstreamGroup)],
+        ["e4", "d", "thread.metadata-updated", thread("d", null)],
+      ] as const;
+      for (const [eventId, threadId, eventType, payload] of events) {
+        yield* sql`
+          INSERT INTO orchestration_v2_events (event_id, thread_id, event_type, occurred_at, payload_json)
+          VALUES (${eventId}, ${threadId}, ${eventType}, ${createdAt}, ${JSON.stringify(payload)})
+        `;
+      }
+      for (const [threadId, group] of [
+        ["a", "Billing"],
+        ["e", "\tInfra"],
+      ] as const) {
+        yield* sql`
+          INSERT INTO orchestration_v2_projection_threads (
+            thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+            created_at, updated_at, payload_json
+          ) VALUES (
+            ${threadId}, 'project-1', ${threadId}, 'codex', 'full-access', 'default',
+            ${createdAt}, ${createdAt}, ${JSON.stringify(thread(threadId, group))}
+          )
+        `;
+      }
+
+      yield* runForkMigrations();
+      const read = Effect.all({
+        events: sql<{ readonly event_type: string; readonly payload_json: string }>`
+          SELECT event_type, payload_json FROM orchestration_v2_events ORDER BY event_id
+        `,
+        threads: sql<{ readonly payload_json: string }>`
+          SELECT payload_json FROM orchestration_v2_projection_threads ORDER BY thread_id
+        `,
+      });
+      const migrated = yield* read;
+      const billing = { id: legacyThreadGroupId("Billing"), name: "Billing" };
+      assert.match(billing.id, /^kinako-[0-9a-f]{32}$/);
+      assert.deepStrictEqual(
+        migrated.events.map((row) => row.event_type),
+        [
+          "thread.tags-updated",
+          "thread.metadata-updated",
+          "thread.tags-updated",
+          "thread.metadata-updated",
+        ],
+      );
+      const groups = yield* Effect.forEach([...migrated.events, ...migrated.threads], (row) =>
+        decodeThread(row.payload_json).pipe(Effect.map((decoded) => decoded.group)),
+      );
+      assert.deepStrictEqual(groups, [
+        billing,
+        billing,
+        upstreamGroup,
+        null,
+        billing,
+        { id: legacyThreadGroupId("Infra"), name: "Infra" },
+      ]);
+
+      yield* ThreadGroupObjects;
+      assert.deepStrictEqual(yield* read, migrated);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 });

@@ -137,6 +137,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
     const result = await rewindToMessage({
       message,
       environmentId,
+      threadId,
       draftTarget: composerDraftTarget,
       composerHasPendingAttachments: composerRef.current?.hasPendingAttachments() === true,
       createAssetUrl: createAttachmentAssetUrl,

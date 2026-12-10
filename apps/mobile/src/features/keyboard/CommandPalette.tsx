@@ -106,6 +106,7 @@ const ACTION_ICONS: Record<string, AppSymbolName> = {
   usage: "chart.bar.xaxis",
   archive: "archivebox",
   files: "doc.text",
+  agents: "person.2",
   terminal: "terminal",
   database: "internaldrive",
   review: PullRequestGlyph.pullRequest,
@@ -480,6 +481,7 @@ export function CommandPalette(props: {
     if (activeThreadRef) {
       const threadActions = [
         ["files", gt`Go to file`, ["open", "files", "browse", "search"]],
+        ["agents", gt`Agents`, ["subagents", "agents", "workers"]],
         ["terminal", gt`Open terminal`, ["shell", "console"]],
         ["database", gt`Open databases`, ["sql", "query", "postgres", "sqlite"]],
         ["review", gt`Review changes`, ["diff", "git", "pull request"]],

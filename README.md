@@ -47,6 +47,8 @@ See [FORK.md](./FORK.md) for fork maintenance and migration details.
 > - Muse Code: install [Muse Code](https://dev.meta.ai/docs/muse-code) and run `muse login`, then enable it in **Settings → Providers** ([setup guide](./docs/user/providers-muse.md))
 > - Other ACP agents: add one from the ACP Registry in **Settings → Providers** ([guide](./docs/user/providers-acp.md))
 
+If you haven't added the Extras bucket, run `scoop bucket add extras` before installing with Scoop.
+
 ### Command line
 
 With Node.js 20.11 or newer, run the npm launcher:

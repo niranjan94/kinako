@@ -301,6 +301,7 @@ export function layerWithRegistry<Error>(
     // Runs the real summary service over this text generation. Without it,
     // summarize requests are accepted and never complete.
     readonly textGeneration?: TextGeneration.TextGeneration["Service"];
+    readonly threadGroupsEnabled?: boolean;
     /** Lets a test hold a projection read open to order concurrent dispatches. */
     readonly wrapProjectionStore?: (
       store: ProjectionStore.ProjectionStoreV2Shape,
@@ -364,6 +365,9 @@ export function layerWithRegistry<Error>(
           ...(options.continueThreadsAfterServerUpdate === undefined
             ? {}
             : { continueThreadsAfterServerUpdate: options.continueThreadsAfterServerUpdate }),
+          ...(options.threadGroupsEnabled === undefined
+            ? {}
+            : { threadGroupsEnabled: options.threadGroupsEnabled }),
         },
         policy.summary,
       ),

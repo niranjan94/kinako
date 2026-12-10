@@ -103,6 +103,8 @@ function loadNotificationBuffer(context: AudioContext, url: string): Promise<Aud
 
 /** Called from a gesture so browsers allow later background playback. */
 export function unlockNotificationAudio(theme: NotificationSoundTheme = "default") {
+  // Firefox's dom.webaudio.enabled=false removes AudioContext.
+  if (typeof AudioContext === "undefined") return;
   audioContext ??= new AudioContext();
   const resumed = audioContext.resume().catch(() => undefined);
   if (preloadedThemes.has(theme)) return resumed;

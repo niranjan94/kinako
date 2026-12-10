@@ -18,7 +18,6 @@ interface ListEnvironment {
   readonly providers: ReadonlyArray<ThreadListProvider>;
   readonly machineKind: EnvironmentMachineKind;
   readonly threadAutoSettleOptOut: boolean;
-  readonly threadGrouping: boolean;
   readonly snoozePresets: ServerConfig["settings"]["snoozePresets"];
 }
 
@@ -96,7 +95,6 @@ function selectEnvironment(
         );
   const machineKind = resolveEnvironmentMachineKind(config);
   const threadAutoSettleOptOut = config.environment.capabilities.threadAutoSettleOptOut === true;
-  const threadGrouping = config.environment.capabilities.threadGrouping === true;
   const snoozePresets =
     prior !== undefined && sameSnoozePresets(prior.snoozePresets, config.settings.snoozePresets)
       ? prior.snoozePresets
@@ -107,7 +105,6 @@ function selectEnvironment(
     providers,
     machineKind,
     threadAutoSettleOptOut,
-    threadGrouping,
     snoozePresets,
   };
 }
@@ -122,7 +119,6 @@ interface ThreadListEnvironments {
   readonly pinReorderEnvironmentIds: Set<EnvironmentId>;
   readonly activeReorderEnvironmentIds: Set<EnvironmentId>;
   readonly titleRegenerationEnvironmentIds: Set<EnvironmentId>;
-  readonly groupingEnvironmentIds: Set<EnvironmentId>;
   readonly snoozePresetsByEnvironmentId: Map<EnvironmentId, ListEnvironment["snoozePresets"]>;
 }
 
@@ -136,14 +132,13 @@ function collectEnvironments(
   const nextLoadedEnvironmentIds = new Set<EnvironmentId>();
   const nextAutoSettleOptOutEnvironmentIds = new Set<EnvironmentId>();
   const nextReorderableEnvironmentIds = new Set<EnvironmentId>();
-  const nextGroupingEnvironmentIds = new Set<EnvironmentId>();
   const nextSnoozePresetsByEnvironmentId = new Map<
     EnvironmentId,
     ListEnvironment["snoozePresets"]
   >();
   for (const [
     id,
-    { providers, machineKind, threadAutoSettleOptOut, threadGrouping, isConnected, snoozePresets },
+    { providers, machineKind, threadAutoSettleOptOut, isConnected, snoozePresets },
   ] of environments) {
     nextProvidersByEnvironmentId.set(id, providers);
     nextSnoozePresetsByEnvironmentId.set(id, snoozePresets);
@@ -151,7 +146,6 @@ function collectEnvironments(
     nextLoadedEnvironmentIds.add(id);
     if (threadAutoSettleOptOut) nextAutoSettleOptOutEnvironmentIds.add(id);
     if (isConnected) nextReorderableEnvironmentIds.add(id);
-    if (threadGrouping) nextGroupingEnvironmentIds.add(id);
   }
   const providersByEnvironmentId =
     previous !== undefined &&
@@ -176,10 +170,6 @@ function collectEnvironments(
     sameSet(previous.pinReorderEnvironmentIds, nextReorderableEnvironmentIds)
       ? previous.pinReorderEnvironmentIds
       : nextReorderableEnvironmentIds;
-  const groupingEnvironmentIds =
-    previous !== undefined && sameSet(previous.groupingEnvironmentIds, nextGroupingEnvironmentIds)
-      ? previous.groupingEnvironmentIds
-      : nextGroupingEnvironmentIds;
   const snoozePresetsByEnvironmentId =
     previous !== undefined &&
     sameMap(previous.snoozePresetsByEnvironmentId, nextSnoozePresetsByEnvironmentId)
@@ -192,7 +182,6 @@ function collectEnvironments(
     loadedEnvironmentIds === previous.settlementEnvironmentIds &&
     autoSettleOptOutEnvironmentIds === previous.autoSettleOptOutEnvironmentIds &&
     reorderableEnvironmentIds === previous.pinReorderEnvironmentIds &&
-    groupingEnvironmentIds === previous.groupingEnvironmentIds &&
     snoozePresetsByEnvironmentId === previous.snoozePresetsByEnvironmentId
   ) {
     return previous;
@@ -207,7 +196,6 @@ function collectEnvironments(
     pinReorderEnvironmentIds: reorderableEnvironmentIds,
     activeReorderEnvironmentIds: reorderableEnvironmentIds,
     titleRegenerationEnvironmentIds: loadedEnvironmentIds,
-    groupingEnvironmentIds,
     snoozePresetsByEnvironmentId,
   };
 }
@@ -232,8 +220,7 @@ export function createThreadListEnvironmentsAtom(
         prior.machineKind === selected.machineKind &&
         prior.isConnected === selected.isConnected &&
         prior.snoozePresets === selected.snoozePresets &&
-        prior.threadAutoSettleOptOut === selected.threadAutoSettleOptOut &&
-        prior.threadGrouping === selected.threadGrouping;
+        prior.threadAutoSettleOptOut === selected.threadAutoSettleOptOut;
       next.set(id, selected);
       if (!unchanged) changed = true;
     }

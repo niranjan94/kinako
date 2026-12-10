@@ -24,7 +24,7 @@ Merge often. Conflict count grows with the gap, not with upstream's activity: a 
 - The checkout may be shared with other sessions. Check `git status` and `git branch --show-current` right before merging and again before committing, and stop if either changed under you.
 - Use `pnpm`; run project tools with `pnpm exec` or from `node_modules/.bin`.
 - Write long test, typecheck and install output to a file in the scratchpad (`$S` below) and grep that file.
-- Inside a Kinako session the shell inherits the live service's environment (`T3_SERVICE_LAUNCHER_CONTEXT`, `T3CODE_HOME=~/.kinako`, `T3CODE_PORT`, `T3CODE_HOST`, `T3CODE_NO_BROWSER`). Run every test command under `env -u` for all five, so tests neither fail on a launcher mismatch nor resolve the live home.
+- Inside a Kinako session the shell inherits the live service's environment (`T3_SERVICE_LAUNCHER_CONTEXT`, `T3CODE_HOME=~/.kinako`, `T3CODE_PORT`, `T3CODE_HOST`, `T3CODE_NO_BROWSER`). Run every test command under `env -u` for all five, plus `DO_NOT_TRACK` (telemetry tests read the real environment), so tests neither fail on a launcher mismatch nor resolve the live home.
 - In zsh, `for f in $list` does not split words. Loop over a file with `while read -r f; do …; done < list.txt`.
 
 ## 1. Preflight
@@ -89,7 +89,7 @@ The browser stream sends the full host setup command before closing the socket. 
 
 On Linux, `apps/server/src/bin.ts` writes `FORK_CLI_NAME` to `/proc/self/comm`, so `ps`, `top` and `killall` tell Kinako's server apart from upstream's `t3`.
 
-The fork's thread grouping capability (`groupingEnvironmentIds`) lives in client-runtime's `threadListEnvironments.ts`, with the same identity-preserving sets as upstream's. `apps/mobile/src/state/thread-list-environments.ts` stays upstream's re-export; a local copy there drops upstream's reconnect stability. When upstream moves a mobile or web module into client-runtime, move the fork's additions with it.
+Thread groups are upstream's (`ThreadGroup` `{ id, name }`, Labs → Thread groups); the fork has no grouping of its own, so take upstream's grouping code as it is. Fork migration 7 converts the string groups older Kinako builds stored. `apps/mobile/src/state/thread-list-environments.ts` stays upstream's re-export; a local copy there drops upstream's reconnect stability. When upstream moves a mobile or web module into client-runtime, move the fork's additions with it.
 
 Kinako Auto is the `host-auto` runtime mode. Providers list it in `supportedRuntimeModes` beside their own modes, and `hostAutoBaseRuntimeMode` runs it on the provider's own `auto` when one exists. When upstream adds a mode to a provider's list, keep `host-auto` in it, and keep `docs/user/permission-modes.md` accurate about which providers lack their own Auto.
 
@@ -206,7 +206,7 @@ A merge changes behaviour under files it never touched: a new upstream lint rule
 
 ```bash
 export PATH="$PWD/node_modules/.bin:$PATH"
-clean=(env -u T3_SERVICE_LAUNCHER_CONTEXT -u T3CODE_HOME -u T3CODE_PORT -u T3CODE_HOST -u T3CODE_NO_BROWSER PATH="$PATH")
+clean=(env -u T3_SERVICE_LAUNCHER_CONTEXT -u T3CODE_HOME -u T3CODE_PORT -u T3CODE_HOST -u T3CODE_NO_BROWSER -u DO_NOT_TRACK PATH="$PATH")
 vp fmt --check > "$S/fmt.log" 2>&1; echo "fmt=$?"
 vp lint > "$S/lint.log" 2>&1; echo "lint=$?"
 vp run knip:check > "$S/knip.log" 2>&1; echo "knip=$?"
@@ -222,7 +222,7 @@ Run them on the Node version in the root `package.json` `engines` (older Node fa
 - Lint errors (`grep -E "Found [0-9]+ error|  × " "$S/lint.log"`) on comments are the four-line cap: shorten the comment, keeping the constraint. Warnings are not failures.
 - `apps/server/src/persistence/ForkMigrations.test.ts` "keeps fork schema when later upstream migrations run over it" replays each fork migration where existing databases first ran it, runs the rest of upstream's, and compares the schema with a fresh database. If it fails, an upstream migration removed fork schema: never edit the upstream migration. Add the next fork migration that restores what the diff shows missing, idempotently (check `PRAGMA table_info` or use `IF NOT EXISTS`, since fresh databases already have it), carry over any data the rebuild dropped if it can be recovered, and add the new fork migration to `firstRanAfterUpstream` with the latest upstream id.
 - A fork test that fails beside unchanged code usually means upstream changed the behaviour or data shape under it. Read the upstream commit that changed the code under test, then update the fixture if the fork's behaviour still holds in practice, or fix the fork code if it does not.
-- For each other failing test, rerun its file alone. If it still fails, run it on pre-merge `main` in a temporary sibling worktree (`git worktree add --detach ../kinako-premerge HEAD^1`, `pnpm install`, run, `git worktree remove --force`) before blaming the merge. These fail on some machines regardless of the merge: `apps/server/src/process/externalLauncher.test.ts` (depends on installed VS Code builds), `apps/server/src/cloud/pinnedRuntime.test.ts` "keeps a runtime a process runs through a symlink", `apps/server/src/provider/acp/AcpSessionRuntime.processTree.test.ts` "preserves exact argv…", and `apps/desktop/scripts/browser-secret-native.test.mjs` (needs `libsecret-1-dev` and `pkg-config`, which CI installs).
+- For each other failing test, rerun its file alone. If it still fails, run it on pre-merge `main` in a temporary sibling worktree (`git worktree add --detach ../kinako-premerge HEAD^1`, `pnpm install`, run, `git worktree remove --force`) before blaming the merge. These fail on some machines regardless of the merge: `apps/server/src/process/externalLauncher.test.ts` (depends on installed VS Code builds), `apps/server/src/cloud/pinnedRuntime.test.ts` "keeps a runtime a process runs through a symlink", `apps/server/src/provider/acp/AcpSessionRuntime.processTree.test.ts` "preserves exact argv…", `apps/server/src/provider/Drivers/AntigravityRuntimeHealth.test.ts` "reports error for an incompatible PATH agy…" (reads a real `agy` on PATH), and `apps/desktop/scripts/browser-secret-native.test.mjs` (needs `libsecret-1-dev` and `pkg-config`, which CI installs).
 
 Done when format, lint and knip pass and every remaining test failure is shown to fail on pre-merge `main` too. Any edit after this point reruns the affected command before committing.
 

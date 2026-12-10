@@ -122,6 +122,7 @@ export function HardwareKeyboardCommandProvider({
     if (pathname !== "/" || navigation.canGoBack()) commands.add("back");
     if (activeThreadRef !== null) {
       commands.add("files");
+      commands.add("agents");
       commands.add("terminal");
       commands.add("database");
       commands.add("review");
@@ -184,6 +185,9 @@ export function HardwareKeyboardCommandProvider({
       }
       if (command === "database" && !/\/database(?:\/|$)/.test(pathname))
         navigation.navigate("ThreadDatabase", thread);
+      if (command === "agents") {
+        navigation.navigate("ThreadAgents", thread);
+      }
       if (command === "terminal" && !/\/terminal(?:\/|$)/.test(pathname)) {
         navigation.navigate("ThreadTerminal", thread);
       }

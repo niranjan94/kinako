@@ -18,15 +18,12 @@ const baseState: ThreadActionMenuState = {
   canSnoozeNow: true,
   isRegeneratingTitle: false,
   isRunning: false,
-  group: null,
-  groups: [],
   hasCompletedRun: true,
   supports: {
     settlement: true,
     autoSettleOptOut: true,
     snooze: true,
     pinning: true,
-    grouping: true,
     titleRegeneration: true,
   },
   snoozePresets: [
@@ -56,7 +53,6 @@ describe("buildThreadActionMenuItems", () => {
             "unpin",
             "unsettle",
             "unsnooze",
-            "group",
             "rename",
             "regenerate-title",
             "auto-settle",
@@ -67,7 +63,6 @@ describe("buildThreadActionMenuItems", () => {
             "pin",
             "settle",
             "snooze",
-            "group",
             "rename",
             "regenerate-title",
             "auto-settle",
@@ -93,19 +88,6 @@ describe("buildThreadActionMenuItems", () => {
     expect(allIds(baseState)).not.toContain("open-beside");
     expect(allIds({ ...baseState, canOpenBeside: true })).toContain("open-beside");
     expect(threadActionRequiresOperate("open-beside")).toBe(false);
-  });
-
-  it("offers existing groups, a new group, and the way back out", () => {
-    const children = (state: ThreadActionMenuState) =>
-      buildThreadActionMenuItems(state).find((item) => item.id === "group")?.children ?? [];
-    expect(children(baseState).map((child) => child.id)).toEqual(["group:new"]);
-    const grouped = children({ ...baseState, group: "Billing", groups: ["Billing", "Infra"] });
-    expect(grouped.map((child) => [child.id, child.checked])).toEqual([
-      ["group:set:Billing", true],
-      ["group:set:Infra", false],
-      ["group:new", undefined],
-      ["group:remove", undefined],
-    ]);
   });
 
   it("gives project and checkout moves separate menu actions", () => {

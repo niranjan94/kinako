@@ -8,6 +8,7 @@ import ForkMigration0003 from "./Migrations/fork/003_SnoozeWakeIndex.ts";
 import ForkMigration0004 from "./Migrations/fork/004_GuardSnoozeWakeIndex.ts";
 import ForkMigration0005 from "./Migrations/fork/005_UsageQuotaHistory.ts";
 import ForkMigration0006 from "./Migrations/fork/006_HostResourcesHistory.ts";
+import ForkMigration0007 from "./Migrations/fork/007_ThreadGroupObjects.ts";
 
 // Fork-only migrations keep their own ledger so upstream migrations keep upstream's ids.
 // They run after every upstream migration, so they may depend on upstream's latest schema.
@@ -20,6 +21,7 @@ const forkMigrationEntries = [
   [4, "GuardSnoozeWakeIndex", ForkMigration0004],
   [5, "UsageQuotaHistory", ForkMigration0005],
   [6, "HostResourcesHistory", ForkMigration0006],
+  [7, "ThreadGroupObjects", ForkMigration0007],
 ] as const;
 
 export const forkMigrationManifest = forkMigrationEntries.map(([id, name]) => [id, name] as const);

@@ -1,4 +1,7 @@
 import { turnRecapPreview } from "@t3tools/client-runtime/state/turn-recap";
+import { formatModelSlugName } from "@t3tools/shared/model";
+import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
+import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ThreadRowProviderInstance } from "./thread-provider-instance";
 import {
@@ -13,9 +16,8 @@ import {
 import { RowPressable } from "../../components/ui/RowPressable";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { threadGroupNamesAtom } from "../../state/thread-groups";
 import { threadArrangementOpenAtom } from "../../state/thread-order";
-import { threadEnvironment } from "../../state/threads";
+import { staleThreadRowEnvironmentIdsAtom, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 import type { ThreadMoveDestination } from "./threadOrder";
@@ -31,7 +33,6 @@ import {
 } from "@t3tools/client-runtime/state/models";
 import { type EnvironmentId, type EnvironmentMachineKind } from "@t3tools/contracts";
 import { resolveThreadCliResumeCommand } from "@t3tools/client-runtime/providerCliResume";
-import { useAtomValue } from "@effect/atom-react";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { canSnooze, type SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
@@ -203,6 +204,8 @@ const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListV2Status, StatusLabel>> =
     iconTintClassName: "accent-warning-foreground",
   },
 };
+/** A row whose environment is checking in, so its content can be out of date. */
+const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
 const DONE_STATUS_LABEL: StatusLabel = {
   label: msg({ context: "thread status, turn finished" })`Done`,
   icon: "checkmark.circle",
@@ -519,79 +522,6 @@ export const ThreadListV2SettledShelfHeader = memo(function ThreadListV2SettledS
   props: ThreadListV2ShelfHeaderProps,
 ) {
   return <ThreadListV2ShelfHeader {...props} kind="settled" />;
-});
-
-const GROUP_HEADER_MENU_ACTIONS: MenuAction[] = [
-  { id: "rename", title: msg("Rename group"), image: "square.and.pencil" },
-  { id: "ungroup", title: msg("Ungroup threads"), image: "folder" },
-];
-
-export const ThreadListV2GroupHeader = memo(function ThreadListV2GroupHeader(props: {
-  readonly group: string;
-  readonly count: number;
-  readonly expanded: boolean;
-  readonly disabled?: boolean;
-  readonly pane?: "screen" | "sidebar";
-  readonly onToggle: (group: string) => void;
-  readonly onRename: (group: string) => void;
-  readonly onUngroup: (group: string) => void;
-}) {
-  const { group, onRename, onToggle, onUngroup } = props;
-  const gt = useGT();
-  const m = useMessages();
-  const sidebarPane = props.pane === "sidebar";
-  const textToneClassName = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
-  const menuActions = useMemo(
-    () => GROUP_HEADER_MENU_ACTIONS.map((action) => ({ ...action, title: m(action.title) })),
-    [m],
-  );
-  return (
-    <Menu
-      actions={menuActions}
-      onPressAction={({ nativeEvent }) => {
-        if (nativeEvent.event === "rename") onRename(group);
-        if (nativeEvent.event === "ungroup") onUngroup(group);
-      }}
-      shouldOpenOnLongPress
-    >
-      <Pressable
-        accessibilityHint={
-          props.expanded
-            ? gt`Collapses the group. Long press to rename or ungroup.`
-            : gt`Expands the group. Long press to rename or ungroup.`
-        }
-        accessibilityLabel={gt`${{ group }}, ${plural({ count: props.count }, { one: part`${{ count: props.count }} thread`, other: part`${{ count: props.count }} threads` })}`}
-        accessibilityRole="button"
-        accessibilityState={{
-          disabled: props.disabled === true,
-          expanded: props.expanded,
-        }}
-        className={cn("min-h-8 flex-row items-center gap-2", sidebarPane ? "px-3" : "px-5")}
-        disabled={props.disabled === true}
-        onPress={() => onToggle(group)}
-        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
-      >
-        <Text
-          className={cn("min-w-0 flex-1 text-xs font-t3-medium", textToneClassName)}
-          numberOfLines={1}
-        >
-          {group}
-        </Text>
-        <Text className={cn("shrink-0 text-xs tabular-nums", textToneClassName)}>
-          {props.count}
-        </Text>
-        <SymbolView
-          name="chevron.down"
-          size={12}
-          tintColorClassName={
-            sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
-          }
-          type="monochrome"
-          style={{ transform: [{ rotate: props.expanded ? "0deg" : "-90deg" }] }}
-        />
-      </Pressable>
-    </Menu>
-  );
 });
 
 const FOLDER_DOT_CLASS_NAME: Record<ProjectFolderDot, string> = {
@@ -1144,6 +1074,7 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
 });
 
 export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
+  readonly outline?: ThreadGroupRow | undefined;
   readonly thread: EnvironmentThreadShell;
   readonly variant: ThreadListV2Variant;
   readonly hasQueuedMessages?: boolean;
@@ -1193,9 +1124,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly pinningSupported: boolean;
   readonly autoSettleOptOutSupported: boolean;
   readonly titleRegenerationSupported: boolean;
-  readonly groupingSupported?: boolean;
-  readonly onSetThreadGroup?: (thread: EnvironmentThreadShell, group: string | null) => void;
-  readonly onMoveThreadToNewGroup?: (thread: EnvironmentThreadShell) => void;
   readonly canOperateThread: boolean;
   readonly triageOnly: boolean;
   readonly canShareWithGuest: boolean;
@@ -1239,12 +1167,9 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     onUnpinThread,
     onSetThreadAutoSettle,
     onMoveThread,
-    onSetThreadGroup,
-    onMoveThreadToNewGroup,
     onStartMultiSelect,
     onToggleMultiSelect,
   } = props;
-  const groupNames = useAtomValue(threadGroupNamesAtom);
   const snoozedRow = props.snoozed === true;
   const pinnedRow = props.pinned === true;
   const serverConfig = useEnvironmentServerConfig(thread.environmentId);
@@ -1301,9 +1226,14 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const status = resolveThreadListV2RowStatus(thread);
   const isUnread = status === "ready" && threadHasUnseenCompletion(thread);
   const showsWoke = status === "ready" && props.wokeAt !== null;
+  const liveSyncing = useAtomValue(staleThreadRowEnvironmentIdsAtom, (ids) =>
+    ids.has(thread.environmentId),
+  );
+  const syncing = !props.preview && liveSyncing;
   const statusEntry = threadRowStatusLabel(status, {
     goalActive: thread.goal?.status === "active",
-    unread: isUnread,
+    // A completion read from rows that are still checking in can be old news.
+    unread: isUnread && !syncing,
   });
   const statusLabel = statusEntry && {
     ...statusEntry,
@@ -1322,6 +1252,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     (threads) => threads.has(thread.id),
   );
   const pendingSync = !props.preview && livePendingSync;
+  // Busy rows already fade, and rows that ask for something or wait to send stay clear.
+  const syncDimmed = syncing && status === "ready" && !pendingSync;
   const isRegeneratingTitle = thread.titleRegeneration != null;
   const pendingLabel = gt({ context: "thread waiting to sync with its environment" })`Pending`;
   const timeLabel = pendingSync ? pendingLabel : props.timeLabel;
@@ -1356,10 +1288,14 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     },
     m,
   );
-  const rowAccessibilityLabel =
+  const threadAccessibilityLabel =
     hostPressure === null
       ? baseAccessibilityLabel
       : `${baseAccessibilityLabel}, ${hostPressure.title}`;
+  // The group heading is drawn inside its first row, so that row announces it.
+  const rowAccessibilityLabel = props.outline?.heading
+    ? `${props.outline.heading}, ${threadAccessibilityLabel}`
+    : threadAccessibilityLabel;
 
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const markThreadUnread = useAtomCommand(threadEnvironment.markUnread, { reportFailure: false });
@@ -1523,30 +1459,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         : [],
     [gt, props.pinningSupported, thread.pinnedAt],
   );
-  const groupMenuItems = useMemo<MenuAction[]>(
-    () =>
-      props.groupingSupported === true
-        ? [
-            {
-              id: "group",
-              title: gt`Move to group`,
-              image: "folder",
-              subactions: [
-                ...groupNames.map((group): MenuAction => ({
-                  id: `group:set:${group}`,
-                  title: group,
-                  state: group === thread.group ? "on" : "off",
-                })),
-                { id: "group:new", title: gt`New group…` },
-                ...(thread.group == null
-                  ? []
-                  : [{ id: "group:remove", title: gt`Remove from group` }]),
-              ],
-            } satisfies MenuAction,
-          ]
-        : [],
-    [gt, groupNames, props.groupingSupported, thread.group],
-  );
   const autoSettleMenuItems = useMemo<MenuAction[]>(
     () =>
       props.autoSettleOptOutSupported
@@ -1696,7 +1608,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
           direct: [...direct, localized(LEGACY_MENU_ACTIONS[0]!)],
           reorder: reorderMenuItems,
           pin: pinMenuItems,
-          secondary: [...groupMenuItems, ...titleMenuItems, localized(LEGACY_MENU_ACTIONS[1]!)],
+          secondary: [...titleMenuItems, localized(LEGACY_MENU_ACTIONS[1]!)],
         },
         m,
       );
@@ -1740,7 +1652,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         reorder: reorderMenuItems,
         pin: pinMenuItems,
         secondary: [
-          ...groupMenuItems,
           ...titleMenuItems,
           ...autoSettleMenuItems,
           localized(LEGACY_MENU_ACTIONS[0]!),
@@ -1758,7 +1669,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     thread.runtime,
     canUnsettle,
     cliResumeCommand,
-    groupMenuItems,
     pinMenuItems,
     props.settlementSupported,
     reorderMenuItems,
@@ -1787,11 +1697,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       if (nativeEvent.event === "arrange") appAtomRegistry.set(threadArrangementOpenAtom, true);
       if (nativeEvent.event === "move-up") handleMoveUp();
       if (nativeEvent.event === "move-down") handleMoveDown();
-      if (nativeEvent.event === "group:new") onMoveThreadToNewGroup?.(thread);
-      if (nativeEvent.event === "group:remove") onSetThreadGroup?.(thread, null);
-      if (nativeEvent.event.startsWith("group:set:")) {
-        onSetThreadGroup?.(thread, nativeEvent.event.slice("group:set:".length));
-      }
       if (nativeEvent.event === "archive") handleArchive();
       if (nativeEvent.event === "rename") handleRename();
       if (nativeEvent.event === "regenerate-title") handleRegenerateTitle();
@@ -1862,8 +1767,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       gt,
       m,
       onNewThreadOnBranch,
-      onMoveThreadToNewGroup,
-      onSetThreadGroup,
       onStartMultiSelect,
       thread,
       cliResumeCommand,
@@ -1989,8 +1892,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       ? {
           instance: providerInstance,
           iconUrl: providerIconUrl,
-          nameLabel: providerNameLabel,
-          earlier: providerStack.slice(0, -1),
+          nameLabel: props.outline?.differences.model
+            ? formatModelSlugName(thread.modelSelection.model)
+            : providerNameLabel,
+          earlier: props.outline ? [] : providerStack.slice(0, -1),
         }
       : null,
     subagents: thread.runningSubagentCount ?? 0,
@@ -2041,7 +1946,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const cardContent = (
     <ThreadRowLines
       content={rowItemContent}
-      layout={rowLayout}
+      layout={props.outline?.differences.layout ?? rowLayout}
       error={
         showsError
           ? {
@@ -2114,8 +2019,38 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     />
   );
 
-  const fadedCardContent = fadeCard ? (
+  const fadedCardContent = props.outline ? (
+    <View>
+      {props.outline.heading ? (
+        <Text
+          className={cn(
+            "mb-2 font-t3-medium text-sm",
+            selected
+              ? selectedThreadRowColors.foregroundClassName
+              : rowAppearance.foregroundClassName,
+          )}
+          numberOfLines={1}
+        >
+          {props.outline.heading}
+        </Text>
+      ) : null}
+      <View className="ml-1 border-l border-border-subtle pl-3">
+        {fadeCard ? (
+          <View style={{ opacity: 0.55 }}>{cardContent}</View>
+        ) : syncDimmed ? (
+          <View style={SYNC_DIMMED_STYLE}>{cardContent}</View>
+        ) : (
+          cardContent
+        )}
+        {snoozedRow && snoozeWakeLabelText ? (
+          <Text className={cn("text-xs", rowItemContent.tone.text)}>{snoozeWakeLabelText}</Text>
+        ) : null}
+      </View>
+    </View>
+  ) : fadeCard ? (
     <View style={{ opacity: 0.55 }}>{cardContent}</View>
+  ) : syncDimmed ? (
+    <View style={SYNC_DIMMED_STYLE}>{cardContent}</View>
   ) : (
     cardContent
   );
@@ -2197,7 +2132,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       : rowAppearance.style;
 
   const rowContent = (close: () => void) =>
-    variant === "card" ? (
+    variant === "card" || props.outline ? (
       <RowPressable
         key={`${thread.environmentId}:${thread.id}`}
         interactionClassName={rowAppearance.interactionClassName}
@@ -2272,6 +2207,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         style={slimStyle}
       >
         <View
+          style={syncDimmed ? SYNC_DIMMED_STYLE : undefined}
           className={cn(
             "flex-row items-center gap-2",
             inFolder
