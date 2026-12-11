@@ -165,7 +165,7 @@ Call these directly in the workflow body with `yield*`. Every named primitive st
 | `runtimeMode`     | New thread | `"full-access" \| "auto" \| "auto-accept-edits" \| "approval-required"` (waits on thread approvals). Project default if omitted.                    |
 | `interactionMode` | New thread | `"default" \| "plan"`.                                                                                                                              |
 | `title`           | New thread | Thread title. Defaults to `<workflow>: <step>`.                                                                                                     |
-| `environment`     | New thread | Linked environment id (`t3 environment list`). Folder paths not yet registered there are registered automatically.                                  |
+| `environment`     | New thread | Linked environment id (`kinako environment list`). Folder paths not yet registered there are registered automatically.                              |
 | `issue`           | Local only | `Issue` or `{ project, url }`. Links the thread to that issue (not applied in linked environments).                                                 |
 | `timeout`         | All        | Time limit for each attempt (e.g. `"2 hours"`); an automatic retry or a resume starts a new one. Past it, the turn is stopped and the step fails.   |
 | `quiet`           | All        | Idle grace period (e.g. `"45 minutes"`) for agents that wait across turns before submitting `returns`.                                              |
@@ -185,7 +185,7 @@ Effect.fn(function* () {
 });
 ```
 
-- **Linked environments:** Enable Settings → Labs → Linked environments. The run stays on this server; only the thread runs remotely, bounded by the link's paired access. For a machine per run, create and link it in a `step` (`t3 auth pairing create --json` on the remote, `t3 environment link <url> --pairing-code <code> --access <access>` here), return its id, and delete it in `onEnd`.
+- **Linked environments:** The run stays on this server; only the thread runs remotely, bounded by the link's paired access. For a machine per run, create and link it in a `step` (`kinako auth pairing create --json` on the remote, `kinako environment link <url> --pairing-code <code> --access <access>` here), return its id, and delete it in `onEnd`.
 
 ## Other workflows
 

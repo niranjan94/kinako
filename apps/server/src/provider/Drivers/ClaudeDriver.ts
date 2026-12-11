@@ -599,6 +599,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
         ),
       orchestrationAdapter,
       textGeneration,
+      investigatesCheckout: true,
       ...(accountConfigPath === undefined ? {} : { consumeResetCredit }),
       auth,
     } satisfies ProviderInstance;
