@@ -67,9 +67,10 @@ export const make = Effect.gen(function* () {
   const readConfig = Effect.fn("DecisionApis.readConfig")(function* (id: ProviderInstanceId) {
     const settings = yield* settingsService.getSettings.pipe(
       Effect.mapError(
-        () =>
+        (cause) =>
           new SystemOne.SystemOneRequestError({
             detail: "Couldn't read this environment's settings.",
+            cause,
           }),
       ),
     );

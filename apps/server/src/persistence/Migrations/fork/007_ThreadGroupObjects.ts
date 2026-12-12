@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Group ids are a synchronous hash of the old group name inside a SQL row mapper.
 import * as NodeCrypto from "node:crypto";
 
 import * as Effect from "effect/Effect";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- A standalone merge helper run directly with node, outside any Effect runtime.
 // Carries upstream translations over to strings the fork rebranded during a merge.
 //
 //   node .agents/skills/merge-upstream/scripts/port-rebranded-translations.ts

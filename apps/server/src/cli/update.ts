@@ -24,13 +24,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { Argument, Command, Flag, GlobalFlag, Prompt } from "effect/cli";
-import {
-  FetchHttpClient,
-  HttpClient,
-  HttpClientError,
-  HttpClientRequest,
-  HttpClientResponse,
-} from "effect/http";
+import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
@@ -160,9 +154,10 @@ export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(funct
     );
     const releases = yield* decodeReleaseIndex(body).pipe(
       Effect.mapError(
-        () =>
+        (cause) =>
           new CliUpdateError({
             reason: `The ${FORK_CLI_NAME} release index had an unexpected shape.`,
+            cause,
           }),
       ),
     );
@@ -243,9 +238,10 @@ export const repointLauncher = Effect.fn("cli.update.repoint_launcher")(function
   const remember = (launcher: string) =>
     recordPinnedRuntimeLauncher({ baseDir: input.baseDir, launcher }).pipe(
       Effect.mapError(
-        () =>
+        (cause) =>
           new CliUpdateError({
             reason: `Could not record the ${FORK_CLI_NAME} launcher at ${launcher}.`,
+            cause,
           }),
       ),
     );
@@ -267,9 +263,10 @@ export const repointLauncher = Effect.fn("cli.update.repoint_launcher")(function
       yield* remember(shimPath);
       yield* fs.writeFileString(shimPath, `@echo off\r\n"${input.targetEntryPath}" %*`).pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new CliUpdateError({
               reason: `Could not rewrite the ${FORK_CLI_NAME} launcher at ${shimPath}.`,
+              cause,
             }),
         ),
       );
@@ -409,12 +406,7 @@ export const updateCommand = Command.make("update", {
         githubToken: Option.getOrUndefined(flags.githubToken),
       }).pipe(
         Effect.provide(
-          Layer.mergeAll(
-            CliService.layer(config),
-            ProcessRunner.layer,
-            FetchHttpClient.layer,
-            ManagedPolicy.layer,
-          ),
+          Layer.mergeAll(CliService.layer(config), ProcessRunner.layer, ManagedPolicy.layer),
         ),
       );
     }),

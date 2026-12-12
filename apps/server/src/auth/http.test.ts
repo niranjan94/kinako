@@ -8,7 +8,7 @@ import {
   EnvironmentHttpApi,
 } from "@t3tools/contracts";
 import type { DpopPublicJwk } from "@t3tools/shared/dpop";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Effect's crypto services have no generateKeyPairSync or sign.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's crypto services have no generateKeyPairSync or sign.
 import * as NodeCrypto from "node:crypto";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";

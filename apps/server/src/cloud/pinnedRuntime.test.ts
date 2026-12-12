@@ -1,5 +1,5 @@
 import { FORK_CLI_NAME } from "@t3tools/shared/forkBrand";
-// @effect-diagnostics nodeBuiltinImport:off - node:path.win32 stands in for a Windows host in one test.
+// oxlint-disable effecttsgo/node-builtin-import -- node:path.win32 stands in for a Windows host in one test.
 import * as NodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";

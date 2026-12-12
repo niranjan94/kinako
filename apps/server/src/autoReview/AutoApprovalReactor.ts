@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - the home directory has no Effect service.
 import {
   CommandId,
   hostAutoBaseRuntimeMode,

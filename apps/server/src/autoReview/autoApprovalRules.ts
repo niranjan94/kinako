@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - pure path math over already-resolved paths.
+// oxlint-disable effecttsgo/node-builtin-import -- pure path math over already-resolved paths.
 import type {
   OrchestrationV2RuntimeRequest,
   ProviderAdapterRuntimeMode,

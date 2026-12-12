@@ -73,7 +73,7 @@ Done when `git diff --name-only --diff-filter=U` is empty and no file the merge 
 
 Workflow docs and the bundled `skills/t3-workflows/SKILL.md` use `~/.kinako/workflows/` and `kinako workflow`. The CLI prints webhook paths served by the existing hook route. A public route supplies the HTTPS origin, and the workflow engine checks the hook token before starting a run.
 
-The mobile recording instructions in `.agents/skills/launch-video/SKILL.md` use the `kinako-dev` scheme, and the warning about live state names `~/.kinako`.
+The mobile recording instructions in `.agents/skills/launch-video/SKILL.md` use the `kinako-dev` scheme, and the warnings about live state there and in `.agents/skills/record-feature-clip/SKILL.md` name `~/.kinako`.
 
 Android media saves use the `Kinako` gallery folder in `T3NativeControlsModule.kt`. The confirmation in `apps/mobile/src/state/mediaActions.ts` gets that folder name from `FORK_DISPLAY_NAME`.
 

@@ -165,7 +165,7 @@ function historyTruncatedEvent(input: {
  * The thread an imported native session becomes, the same for every import of it. A later
  * generation replaces a thread the user deleted, since deleted threads cannot be restored.
  */
-export function importedThreadId(
+function importedThreadId(
   source: {
     readonly providerInstanceId: AgentSessionImportSource["providerInstanceId"];
     readonly providerSessionId: string;
@@ -181,7 +181,7 @@ const MAX_IMPORT_GENERATIONS = 100;
 type AgentSessionWorktree = { readonly path: string; readonly branch: string | null };
 
 /** Events that create an imported thread with its visible history, bound to its native session. */
-export function importedThreadEvents(input: {
+function importedThreadEvents(input: {
   readonly threadId: ThreadId;
   readonly projectId: ProjectId;
   readonly providerThreadId: OrchestrationV2ProviderThread["id"];

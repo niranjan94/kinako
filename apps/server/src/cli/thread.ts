@@ -103,6 +103,7 @@ class ThreadToolMissingError extends Schema.TaggedError<ThreadToolMissingError>(
 
 export class ThreadUsageError extends Schema.TaggedError<ThreadUsageError>()("ThreadUsageError", {
   detail: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
 }) {
   override readonly [Runtime.errorReported] = false;
   override get message(): string {
@@ -962,7 +963,9 @@ const decodeThreadIdValue = Schema.decodeUnknownEffect(ThreadId);
 const decodeTitle = Schema.decodeUnknownEffect(TrimmedNonEmptyString);
 const decodeThreadId = (value: string) =>
   decodeThreadIdValue(value.trim()).pipe(
-    Effect.mapError(() => new ThreadUsageError({ detail: `'${value}' is not a thread id.` })),
+    Effect.mapError(
+      (cause) => new ThreadUsageError({ detail: `'${value}' is not a thread id.`, cause }),
+    ),
   );
 
 const threadListCommand = Command.make("list", {
@@ -1057,7 +1060,7 @@ const threadStartCommand = Command.make("start", {
       const modelSelection = yield* launchModelSelection(flags);
       const launch = launchTitle(flags.title, message);
       const title = yield* decodeTitle(launch.title).pipe(
-        Effect.mapError(() => new ThreadUsageError({ detail: "The title is empty." })),
+        Effect.mapError((cause) => new ThreadUsageError({ detail: "The title is empty.", cause })),
       );
       yield* withThreadTools(
         flags,

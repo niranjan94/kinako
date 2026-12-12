@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Vite packages dependency assets before an Effect runtime exists.
+// oxlint-disable effecttsgo/node-builtin-import -- Vite packages dependency assets before an Effect runtime exists.
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";

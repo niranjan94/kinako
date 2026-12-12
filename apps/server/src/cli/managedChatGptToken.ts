@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - Lean self-invoked local IPC client; no auth/store graph.
 import * as NodeNet from "node:net";
 import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import * as Effect from "effect/Effect";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- A standalone merge helper run directly with node, outside any Effect runtime.
 // Triage for an in-progress upstream merge. Rebuilds every conflicted file from
 // its index stages (base, ours, theirs), resolves the hunks a rule can settle
 // without judgement, and assigns the rest a model tier for delegation.

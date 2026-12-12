@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off - This is a build-time filesystem script.
+// oxlint-disable effecttsgo/node-builtin-import -- This is a build-time filesystem script.
 
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

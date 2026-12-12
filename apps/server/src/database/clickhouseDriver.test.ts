@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - A local HTTP server stands in for ClickHouse.
+// oxlint-disable effecttsgo/node-builtin-import -- A local HTTP server stands in for ClickHouse.
 import * as NodeHttp from "node:http";
 import type * as NodeNet from "node:net";
 import { expect, it } from "@effect/vitest";

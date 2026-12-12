@@ -17,11 +17,12 @@ See [Install T3 Code](./install.md#command-line) for installation (`curl -fsSL h
 
 ## Background service and updates
 
-| Command                               | Description                                                                                                                                         |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kinako service`                      | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
-| `kinako update [version]`             | Update `kinako` and the service (`--channel nightly`, `--allow-downgrade`, `--yes`).                                                                |
-| `kinako install` / `kinako uninstall` | Install or remove the `kinako` launcher and background service (keeps `~/.kinako/userdata`).                                                        |
+| Command                   | Description                                                                                                                                         |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kinako service`          | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
+| `kinako update [version]` | Update `kinako` and the service (`--channel nightly`, `--allow-downgrade`, `--yes`).                                                                |
+| `kinako install`          | Install this version as the `kinako` command. To install the background service, run `kinako service install`.                                      |
+| `kinako uninstall`        | Remove the launcher, background service, and downloaded versions (keeps `~/.kinako/userdata` and `service.env`).                                    |
 
 ## Threads, projects, and workflows
 

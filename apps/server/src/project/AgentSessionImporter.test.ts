@@ -60,7 +60,7 @@ const persistence = Layer.mergeAll(
   ProviderSessionRuntime.layer.pipe(Layer.provide(SqlitePersistence.layerMemory)),
   IdAllocator.layer,
   ProjectionMaintenance.layer.pipe(Layer.provide(SqlitePersistence.layerMemory)),
-);
+).pipe(Layer.provideMerge(NodeCrypto.layerSecureRandom));
 
 function candidate(
   modelSelection: typeof CODEX_MODEL_SELECTION,
@@ -532,6 +532,7 @@ it.effect("imports one listed session and imports it again after its thread is d
         IdAllocator.layer,
       ),
     ),
+    Layer.provideMerge(NodeCrypto.layerSecureRandom),
   );
 
   return Effect.gen(function* () {
@@ -631,6 +632,7 @@ it.effect("lists a scanned folder's sessions with their live thread in any proje
         IdAllocator.layer,
       ),
     ),
+    Layer.provideMerge(NodeCrypto.layerSecureRandom),
   );
 
   return Effect.gen(function* () {

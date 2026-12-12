@@ -94,7 +94,7 @@ const layerServices = (gitCalls: Ref.Ref<ReadonlyArray<ReadonlyArray<string>>>) 
   );
 const layerDatabase = SqlitePersistence.layerMemory.pipe(
   Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "project-relocation-test-" })),
-  Layer.provideMerge(NodeServices.layer),
+  Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layerSecureRandom)),
 );
 
 const projectId = ProjectId.make("project:relocation");

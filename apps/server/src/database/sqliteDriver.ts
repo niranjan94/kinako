@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- This engine adapter needs Node IPC, which Effect ChildProcess does not expose.
+// oxlint-disable effecttsgo/node-builtin-import -- This engine adapter needs Node IPC, which Effect ChildProcess does not expose.
 import * as NodeChildProcess from "node:child_process";
 import { selfInvocationArgs, type SelfInvocation } from "@t3tools/shared/nodeRuntime";
 import {
