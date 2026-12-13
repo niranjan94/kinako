@@ -69,6 +69,7 @@ import {
 import { offHeadPullRequestCheckoutToast } from "./pullRequestCheckoutToast";
 import { usePreparePullRequestThreadAction } from "~/state/sourceControlActions";
 import { cn } from "~/lib/utils";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { readLocalApi } from "~/localApi";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 import { useProjects, useServerConfigs } from "~/state/entities";
@@ -179,6 +180,7 @@ import { PullRequestChecksPopover } from "./PullRequestChecksPopover";
 import {
   PullRequestActorLabel,
   PullRequestMetaLine,
+  PullRequestReviewDecisionGlyph,
   PullRequestReviewOutcomeIcon,
   pullRequestChecksState,
   pullRequestChecksStatePresentation,
@@ -480,6 +482,8 @@ export function PullRequestDetailPanel({
   const [threadPickerOpen, setThreadPickerOpen] = useState(false);
   const [openReviewRequest, setOpenReviewRequest] = useState(0);
   const backgroundThread = use(BackgroundThreadContext);
+  // The panel's own window: a thread pop-out's panel must not take the main window's keys.
+  const view = useOwnerWindow();
   const revealAnchor = parsePullRequestAnchor(revealUrl);
   const [selectedTab, setTab] = useState<PullRequestDetailTab>(
     () => linkedTab(revealAnchor) ?? initialTab,
@@ -697,7 +701,7 @@ export function PullRequestDetailPanel({
       !shortcutsEnabled ||
       backgroundThread ||
       event.defaultPrevented ||
-      isCommandPaletteOpen() ||
+      isCommandPaletteOpen(view) ||
       (event.target instanceof Element && event.target.closest("[data-keybinding-capture]"))
     )
       return;
@@ -726,9 +730,9 @@ export function PullRequestDetailPanel({
   useEffect(() => {
     if (!shortcutsEnabled || backgroundThread) return;
     const onKeyDown = (event: KeyboardEvent) => copyFromShortcut(event);
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [backgroundThread, shortcutsEnabled]);
+    view.addEventListener("keydown", onKeyDown, true);
+    return () => view.removeEventListener("keydown", onKeyDown, true);
+  }, [backgroundThread, shortcutsEnabled, view]);
   const autoMergeKey = `${pullRequestKey}:${detail?.autoMergeMethod ?? ""}`;
   const [seenAutoMergeKey, setSeenAutoMergeKey] = useState<string | null>(null);
   if (seenAutoMergeKey !== autoMergeKey) {
@@ -1708,6 +1712,7 @@ export function PullRequestDetailPanel({
           outcomes: reviewOutcomes,
         })
       : null;
+  const approvalAdvisory = detail?.viewerPermissions.approvalAdvisory === true;
 
   const checkoutControl =
     context === "page" ? (
@@ -1852,14 +1857,15 @@ export function PullRequestDetailPanel({
                   reference={reference}
                   pullRequestKey={pullRequestKey}
                   headSha={shownHeadSha}
-                  term={changeRequestTermKind(terminology)}
                   viewerReview={viewerReview}
                   reviewsReadAt={activityQuery.dataUpdatedAt}
                   emphasized={
+                    !approvalAdvisory &&
                     !stackOwnsMerge &&
                     primaryAction !== "merge" &&
                     primaryAction !== "enable-auto-merge"
                   }
+                  approvalAdvisory={approvalAdvisory}
                   onFinishReview={() => setOpenReviewRequest((count) => count + 1)}
                   onApproved={refreshDetail}
                 />
@@ -2285,7 +2291,9 @@ export function PullRequestDetailPanel({
                         ? "…"
                         : detail.commits.length.toLocaleString()}
                   </span>
-                  {approvalCount > 0 ? (
+                  {detail.reviewDecision ? (
+                    <PullRequestReviewDecisionGlyph decision={detail.reviewDecision} labeled />
+                  ) : approvalCount > 0 ? (
                     <span
                       className={cn(
                         "inline-flex items-center gap-1",

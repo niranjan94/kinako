@@ -188,6 +188,27 @@ describe("parseAppLink", () => {
     ).toEqual({ kind: "settings", screen: { name: "AddEnvironment", pairingUrl } });
   });
 
+  it("ignores parameters in a URL fragment", () => {
+    expect(parseAppLink(`${FORK_THREAD_LINK_ORIGIN}/new#prompt=foo`)).toEqual({ kind: "new-chat" });
+    expect(
+      parseAppLink(
+        `${FORK_NITRO_URL_SCHEME}://connections/new#pairingUrl=https://evil.example/pair`,
+      ),
+    ).toEqual({
+      kind: "settings",
+      screen: { name: "AddEnvironment" },
+    });
+    expect(
+      parseAppLink(`${FORK_NITRO_URL_SCHEME}://pull-requests/env/proj/acme%2Fapp/42#host=evil.com`),
+    ).toEqual({
+      kind: "pull-request",
+      environmentId: "env",
+      projectId: "proj",
+      repository: "acme/app",
+      number: 42,
+    });
+  });
+
   it("ignores unknown hosts, launcher URLs, and invalid paths", () => {
     expect(parseAppLink("https://example.com/threads/env/thread")).toBeNull();
     expect(

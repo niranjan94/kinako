@@ -9,7 +9,6 @@ import {
   ProviderInstanceId,
 } from "./providerInstance.ts";
 import {
-  ClientSettingsPatch,
   ClientSettingsSchema,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
@@ -23,7 +22,6 @@ import {
 } from "./settings.ts";
 
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
-const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
 const encodeClientSettings = Schema.encodeSync(ClientSettingsSchema);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const encodeProviderInstanceEnvironment = Schema.encodeSync(ProviderInstanceEnvironment);
@@ -41,7 +39,6 @@ const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
 it("keeps Syncthing off until the client opts in", () => {
   expect(decodeClientSettings({}).syncthingEnabled).toBe(false);
-  expect(decodeClientSettingsPatch({ syncthingEnabled: true }).syncthingEnabled).toBe(true);
   expect(decodeClientSettings({ syncthingEnabled: true }).syncthingEnabled).toBe(true);
 });
 
@@ -186,19 +183,15 @@ describe("ClientSettings notifications", () => {
     expect(decodeClientSettings({}).notificationMode).toBe("off");
     expect(decodeClientSettings({}).notificationSoundTheme).toBe("default");
     expect(decodeClientSettings({}).inAppNotificationsEnabled).toBe(false);
-    expect(decodeClientSettingsPatch({})).not.toHaveProperty("inAppNotificationsEnabled");
-    expect(decodeClientSettingsPatch({})).not.toHaveProperty("notificationMode");
-    expect(decodeClientSettingsPatch({})).not.toHaveProperty("notificationSoundTheme");
   });
 
   it.each(["default", "smooth", "aoe2", "retro", "minecraft", "sims", "re", "argento"])(
     "persists the %s sound theme independently of notification mode",
     (notificationSoundTheme) => {
-      const patch = decodeClientSettingsPatch({ notificationSoundTheme });
-      const settings = decodeClientSettings(patch);
+      const settings = decodeClientSettings({ notificationSoundTheme });
       expect(settings.notificationMode).toBe("off");
       expect(encodeClientSettings(settings).notificationSoundTheme).toBe(notificationSoundTheme);
-      expect(() => decodeClientSettingsPatch({ notificationSoundTheme: "unknown" })).toThrow();
+      expect(() => decodeClientSettings({ notificationSoundTheme: "unknown" })).toThrow();
     },
   );
 });
@@ -219,7 +212,7 @@ describe("ClientSettings context window meter", () => {
   it("defaults on", () => {
     expect(decodeClientSettings({}).contextWindowMeterEnabled).toBe(true);
     expect(
-      decodeClientSettingsPatch({ contextWindowMeterEnabled: false }).contextWindowMeterEnabled,
+      decodeClientSettings({ contextWindowMeterEnabled: false }).contextWindowMeterEnabled,
     ).toBe(false);
   });
 });
