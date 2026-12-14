@@ -18,11 +18,7 @@ import {
   isProviderDriverKind,
   resolveProjectProviderInstanceEnabled,
 } from "@t3tools/contracts";
-import {
-  buildExplicitProviderOptionSelectionsFromDescriptors,
-  getProviderOptionDescriptors,
-  withModelEffortDefault,
-} from "@t3tools/shared/model";
+import { normalizeSelectionOptions, withModelEffortDefault } from "@t3tools/shared/model";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
@@ -53,8 +49,8 @@ export type ModelOption = {
   readonly isDefault: boolean;
   readonly isLegacy: boolean;
   readonly isUnavailable?: boolean;
+  readonly isRetired?: boolean;
   readonly isHidden?: boolean;
-  readonly canHide?: boolean;
   readonly capabilities: ModelCapabilities | null;
   readonly selection: ModelSelection;
   readonly providerUpdateRequired?: ProviderUpdateRequired;
@@ -149,31 +145,6 @@ function isDriverDisallowed(config: T3ServerConfig | null | undefined, driver: s
     isProviderDriverKind(driver) &&
     !isManagedDriverAllowed(policy, driver)
   );
-}
-
-function normalizeSelectionOptions(
-  selection: ModelSelection,
-  capabilities: ModelCapabilities | null,
-): ModelSelection {
-  if (!capabilities) {
-    return selection;
-  }
-  if (!selection.options?.length) {
-    return { instanceId: selection.instanceId, model: selection.model };
-  }
-  const options = buildExplicitProviderOptionSelectionsFromDescriptors(
-    getProviderOptionDescriptors({
-      caps: capabilities,
-      selections: selection.options,
-    }),
-    selection.options,
-  );
-  return options
-    ? { ...selection, options }
-    : {
-        instanceId: selection.instanceId,
-        model: selection.model,
-      };
 }
 
 const configsForCwd = new WeakMap<T3ServerConfig, Map<string | null, T3ServerConfig>>();
@@ -299,10 +270,14 @@ export function resolveSelectableModelSelection(
     isProviderEnabledForProject(config, provider, projectId) &&
     provider.installed &&
     provider.auth.status !== "unauthenticated"
-    ? withModelEffortDefault(
-        selection,
-        config.settings?.providerModelPreferences,
-        provider.models.find((model) => model.slug === selection.model)?.capabilities ?? null,
+    ? normalizeSelectionOptions(
+        withModelEffortDefault(
+          selection,
+          config.settings?.providerModelPreferences,
+          findSelectedModel(provider, selection.model)?.capabilities ?? null,
+        ),
+        driver,
+        findSelectedModel(provider, selection.model)?.capabilities,
       )
     : null;
 }
@@ -356,18 +331,17 @@ export function resolveThreadModelSelection(
 
 // Rows built after a pick on another instance carry no options for the thread's own model.
 export function withStoredThreadModelOptions(
-  selection: ModelSelection,
+  option: ModelOption,
   stored: ModelSelection,
 ): ModelSelection {
-  if (
-    (selection.options?.length ?? 0) > 0 ||
-    !stored.options?.length ||
-    selection.instanceId !== stored.instanceId ||
-    selection.model !== stored.model
-  ) {
-    return selection;
-  }
-  return { ...selection, options: stored.options };
+  const { selection } = option;
+  const pick =
+    !selection.options?.length &&
+    selection.instanceId === stored.instanceId &&
+    selection.model === stored.model
+      ? stored
+      : selection;
+  return normalizeSelectionOptions(pick, option.providerDriver, option.capabilities);
 }
 
 // A config is replaced, never changed, when the server pushes one. Thread screens, drafts and
@@ -497,8 +471,6 @@ function computeModelOptions(
         }
       : undefined;
     const preferences = config?.settings?.providerModelPreferences?.[provider.instanceId];
-    const hubManaged =
-      config?.settings?.providerInstances?.[provider.instanceId]?.claudeHub !== undefined;
     const hiddenModels = new Set(preferences?.hiddenModels ?? []);
     const order = new Map((preferences?.modelOrder ?? []).map((slug, index) => [slug, index]));
     const models = provider.models.filter(
@@ -524,21 +496,14 @@ function computeModelOptions(
           : { supportedRuntimeModes: provider.supportedRuntimeModes }),
         ...(provider.iconUrl ? { providerIconUrl: provider.iconUrl } : {}),
         isHidden: !model.isCustom && hiddenModels.has(model.slug),
-        canHide: !model.isCustom && !hubManaged,
         isDefault: model.isDefault === true,
         isLegacy: model.isLegacy === true,
         ...(updateRequired ? { providerUpdateRequired: updateRequired } : {}),
         ...(provider.subProviders?.length ? { providerSubProviders: provider.subProviders } : {}),
         capabilities: model.capabilities,
-        selection: normalizeSelectionOptions(
-          withModelEffortDefault(
-            {
-              instanceId: provider.instanceId,
-              model: model.slug,
-            },
-            config?.settings?.providerModelPreferences,
-            model.capabilities,
-          ),
+        selection: withModelEffortDefault(
+          { instanceId: provider.instanceId, model: model.slug },
+          config?.settings?.providerModelPreferences,
           model.capabilities,
         ),
       });
@@ -559,17 +524,17 @@ function computeModelOptions(
     if (existing) {
       options.set(key, {
         ...existing,
-        selection:
+        selection: normalizeSelectionOptions(
           existing.providerDriver === "antigravity"
             ? fallbackModelSelection
-            : normalizeSelectionOptions(
-                withModelEffortDefault(
-                  fallbackModelSelection,
-                  config?.settings?.providerModelPreferences,
-                  existing.capabilities,
-                ),
+            : withModelEffortDefault(
+                fallbackModelSelection,
+                config?.settings?.providerModelPreferences,
                 existing.capabilities,
               ),
+          existing.providerDriver,
+          existing.capabilities,
+        ),
       });
     } else if (
       // A hidden model adds no row. Hidden models are saved by slug, also for a saved alias.
@@ -601,6 +566,7 @@ function computeModelOptions(
         providerBadge: providerBadgeFor(fallbackModelSelection.instanceId),
         isDefault: false,
         isLegacy: model?.isLegacy === true,
+        isRetired: !model && provider?.installed === true && provider.models.length > 0,
         ...(isModelSelectionUnavailable(config, fallbackModelSelection, projectId) ||
         (provider !== undefined && !isProviderEnabledForProject(config, provider, projectId)) ||
         provider?.updateRequiredModels?.some((gated) => gated.slug === slug)

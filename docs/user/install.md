@@ -49,6 +49,8 @@ Download the installer for your platform from [Kinako Releases](https://github.c
 
 Manage the desktop app’s bundled command in **Settings → About**. Use **Add to PATH** if needed, then open a new terminal.
 
+- **Open a folder in the running desktop app**: Run `kinako app` (or `kinako app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
+
 ### Windows Subsystem for Linux
 
 Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL. Install your provider CLIs inside that distro. Kinako manages the server runtime there.

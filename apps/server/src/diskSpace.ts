@@ -8,7 +8,7 @@ export class DiskSpaceCheckError extends Schema.TaggedError<DiskSpaceCheckError>
   { path: Schema.String, cause: Schema.Defect() },
 ) {
   override get message() {
-    return "Could not check free disk space.";
+    return `Could not check free disk space at ${this.path}. Check access and try again.`;
   }
 }
 
