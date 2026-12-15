@@ -18,7 +18,6 @@ import {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
-import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -42,7 +41,7 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { CloudManagedEndpointRuntime } from "../cloud/ManagedEndpointRuntime.ts";
 import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapter.ts";
 import * as CommandOutputHub from "../orchestration-v2/CommandOutputHub.ts";
 import * as EffectOutbox from "../orchestration-v2/EffectOutbox.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
@@ -51,7 +50,7 @@ import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ResourceCleanupService from "../orchestration-v2/ResourceCleanupService.ts";
-import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as PublicRoute from "../publicRoute/PublicRoute.ts";
@@ -63,10 +62,10 @@ const instanceId = ProviderInstanceId.make("codex");
 const adapter = {
   instanceId,
   driver: ProviderDriverKind.make("codex"),
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
   openSession: () => Effect.die("No provider process needed for guest shares"),
-} as ProviderAdapter.ProviderAdapterV2["Service"];
+} satisfies ProviderAdapter.ProviderAdapter["Service"];
 const layerDatabase = SqlitePersistence.layerMemory;
 const layerOrchestration = Layer.mergeAll(
   layerDatabase,
@@ -79,35 +78,51 @@ const layerOrchestration = Layer.mergeAll(
   ),
 );
 
-// The Connect hostname the fake tunnel reports. Tests set it to null to simulate an unlink.
-const hostname = Ref.makeUnsafe<string | null>("env.t3.test");
-const layerConnect = Layer.mock(CloudManagedEndpointRuntime)({
-  inspectConnector: Effect.map(Ref.get(hostname), (value) => ({
-    pid: 1,
-    readyConnections: 1,
-    hostname: value,
-    origin: null,
-    protocol: "http2",
-  })),
-});
-// The hostname of the user's own Cloudflare public route, null while none is configured.
-const publicHostname = Ref.makeUnsafe<string | null>(null);
-const publicState = Ref.makeUnsafe<PublicRouteState>("live");
-const layerPublicRoute = Layer.mock(PublicRoute.PublicRoute)({
-  publicBaseUrl: Effect.map(Ref.get(publicHostname), (value) =>
-    value === null ? null : `https://${value}/`,
-  ),
-  getStatus: Effect.map(Ref.get(publicState), (state) => ({
-    state,
-    hostname: null,
-    tunnelId: null,
-    originPort: 1,
-    detail: null,
-  })),
-});
-const layerProviders = Layer.mock(ProviderRegistry.ProviderRegistry)({
-  getProviders: Effect.succeed([]),
-});
+const layerConnect = (getHostname: Effect.Effect<string | null>) =>
+  Layer.succeed(
+    CloudManagedEndpointRuntime,
+    CloudManagedEndpointRuntime.of({
+      applyConfig: () => Effect.succeed({ status: "disabled" }),
+      inspectConnector: Effect.map(getHostname, (value) => ({
+        pid: 1,
+        readyConnections: 1,
+        hostname: value,
+        origin: null,
+        protocol: "http2",
+      })),
+      readinessChanged: Stream.empty,
+      recoveryRequests: Stream.empty,
+      requestRecovery: () => Effect.void,
+      restartConnector: () => Effect.succeed(false),
+      tunnelConnected: Stream.empty,
+      tunnelRejected: Stream.empty,
+      withLinkStateLock: (effect) => effect,
+    }),
+  );
+// The user's own Cloudflare public route; its hostname is null while none is configured.
+const layerPublicRoute = (
+  getHostname: Effect.Effect<string | null>,
+  getState: Effect.Effect<PublicRouteState>,
+) =>
+  Layer.succeed(
+    PublicRoute.PublicRoute,
+    PublicRoute.PublicRoute.of({
+      enable: () => Effect.die("Guest share tests do not configure public routes"),
+      disable: () => Effect.die("Guest share tests do not configure public routes"),
+      getStatus: Effect.map(getState, (state) => ({
+        state,
+        hostname: null,
+        tunnelId: null,
+        originPort: 1,
+        detail: null,
+      })),
+      status: Stream.empty,
+      publicBaseUrl: Effect.map(getHostname, (value) =>
+        value === null ? null : `https://${value}/`,
+      ),
+    }),
+  );
+const layerProviders = ProviderRegistry.layerEmpty;
 const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "t3-guest-share-" });
 // The real cleanup also closes terminals, previews and devices; these tests only need the files gone.
 const layerCleanup = Layer.effect(
@@ -135,51 +150,40 @@ const layerCleanup = Layer.effect(
   Layer.provide(layerConfig),
   Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
-class RecordedAnalytics extends Context.Service<
-  RecordedAnalytics,
-  Ref.Ref<ReadonlyArray<Readonly<Record<string, unknown>>>>
->()("t3/guest/GuestShareService.test/RecordedAnalytics") {}
-const layerAnalytics = Layer.effectContext(
-  Effect.gen(function* () {
-    const recorded = yield* Ref.make<ReadonlyArray<Readonly<Record<string, unknown>>>>([]);
-    return Context.make(RecordedAnalytics, recorded).pipe(
-      Context.add(
-        AnalyticsService.AnalyticsService,
-        AnalyticsService.AnalyticsService.of({
-          record: (event, properties) =>
-            Ref.update(recorded, (events) => [...events, { event, ...properties }]).pipe(
-              Effect.as(true),
-            ),
-          flush: Effect.void,
-          recordOwners: () => Effect.void,
-        }),
-      ),
-    );
+const layerAnalytics = Layer.succeed(
+  AnalyticsService.AnalyticsService,
+  AnalyticsService.AnalyticsService.of({
+    record: () => Effect.succeed(true),
+    flush: Effect.void,
+    recordOwners: () => Effect.void,
   }),
 );
-const layerTest = GuestShareService.layer.pipe(
-  Layer.provideMerge(
-    CommandOutputHub.layer.pipe(
-      Layer.provideMerge(layerOrchestration.pipe(Layer.provide(layerCleanup))),
+const makeLayerTest = (
+  getHostname: Effect.Effect<string | null> = Effect.succeed("env.t3.test"),
+  getPublicHostname: Effect.Effect<string | null> = Effect.succeed(null),
+  getPublicState: Effect.Effect<PublicRouteState> = Effect.succeed("live"),
+) =>
+  GuestShareService.layer.pipe(
+    Layer.provideMerge(
+      CommandOutputHub.layer.pipe(
+        Layer.provideMerge(layerOrchestration.pipe(Layer.provide(layerCleanup))),
+      ),
     ),
-  ),
-  Layer.provide(layerProviders),
-  Layer.provideMerge(ServerSettings.layerTest({ guestSharingEnabled: true })),
-  Layer.provide(layerConnect),
-  Layer.provide(layerPublicRoute),
-  Layer.provideMerge(layerAnalytics),
-  Layer.provide(ServerSecretStore.layer),
-  Layer.provide(DocumentText.layer),
-  Layer.provideMerge(layerConfig),
-  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-);
+    Layer.provide(layerProviders),
+    Layer.provideMerge(ServerSettings.layerTest({ guestSharingEnabled: true })),
+    Layer.provide(layerConnect(getHostname)),
+    Layer.provide(layerPublicRoute(getPublicHostname, getPublicState)),
+    Layer.provide(layerAnalytics),
+    Layer.provide(ServerSecretStore.layer),
+    Layer.provide(DocumentText.layer),
+    Layer.provideMerge(layerConfig),
+    Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+  );
+const layerTest = makeLayerTest();
 
 const threadId = ThreadId.make("thread:guest-share-service");
 
 const shareThreadFor = Effect.fn(function* (threadId: ThreadId) {
-  yield* Ref.set(hostname, "env.t3.test");
-  yield* Ref.set(publicHostname, null);
-  yield* Ref.set(publicState, "live");
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   yield* orchestrator.dispatch({
     type: "thread.create",
@@ -318,49 +322,61 @@ it.effect("redeems only a short invite whose signature and share id are both cur
 
 it.effect("closes an open guest stream when T3 Connect stops serving the link's host", () =>
   Effect.gen(function* () {
-    const { guestShares, credential } = yield* shareThread;
-    const { token: session } = yield* guestShares.redeem({ credential, name: "Sam" });
-    const collecting = yield* Stream.runCollect(yield* guestShares.stream(session)).pipe(
-      Effect.forkChild,
-    );
-    yield* Ref.set(hostname, null);
-    yield* TestClock.adjust("30 seconds");
-    // No `ended`: the browser reconnects, and the host check refuses it while Connect is gone.
-    const received = Array.from(yield* Fiber.join(collecting));
-    assert.deepEqual(
-      received.map((event) => (event.type === "thread" ? event.item.kind : event.type)),
-      ["view", "snapshot"],
-    );
-    assert.isTrue(Exit.isFailure(yield* Effect.exit(guestShares.stream(session))));
-    yield* Ref.set(hostname, "env.t3.test");
-    assert.isTrue(Exit.isSuccess(yield* Effect.exit(guestShares.stream(session))));
-  }).pipe(Effect.provide(layerTest)),
+    const hostname = yield* Ref.make<string | null>("env.t3.test");
+    yield* Effect.gen(function* () {
+      const { guestShares, credential } = yield* shareThread;
+      const { token: session } = yield* guestShares.redeem({ credential, name: "Sam" });
+      const collecting = yield* Stream.runCollect(yield* guestShares.stream(session)).pipe(
+        Effect.forkChild,
+      );
+      yield* Ref.set(hostname, null);
+      yield* TestClock.adjust("30 seconds");
+      // No `ended`: the browser reconnects, and the host check refuses it while Connect is gone.
+      const received = Array.from(yield* Fiber.join(collecting));
+      assert.deepEqual(
+        received.map((event) => (event.type === "thread" ? event.item.kind : event.type)),
+        ["view", "snapshot"],
+      );
+      assert.isTrue(Exit.isFailure(yield* Effect.exit(guestShares.stream(session))));
+      yield* Ref.set(hostname, "env.t3.test");
+      assert.isTrue(Exit.isSuccess(yield* Effect.exit(guestShares.stream(session))));
+    }).pipe(Effect.provide(makeLayerTest(Ref.get(hostname))));
+  }),
 );
 
 it.effect("shares through the public route while T3 Connect is off", () =>
   Effect.gen(function* () {
-    const { guestShares } = yield* shareThread;
-    yield* Ref.set(publicHostname, "kn-public.example.com");
-    const preferred = yield* guestShares.create({ threadId });
-    assert.isTrue(preferred.url.startsWith("https://env.t3.test/guest#"));
-    yield* Ref.set(hostname, null);
-    const { url } = yield* guestShares.create({ threadId });
-    assert.isTrue(url.startsWith("https://kn-public.example.com/guest#"));
-    const { token: session, shareId } = yield* guestShares.redeem({
-      credential: url.slice(url.indexOf("#") + 1),
-      name: "Sam",
-    });
-    yield* guestShares.submit(session, { shareId, text: "Hello" }, []);
-    // A reconnecting route keeps its guests but mints no link nobody could open yet.
-    yield* Ref.set(publicState, "connecting");
-    yield* guestShares.submit(session, { shareId, text: "Still here" }, []);
-    assert.isTrue(Exit.isFailure(yield* Effect.exit(guestShares.create({ threadId }))));
-    yield* Ref.set(publicHostname, null);
-    const submitted = yield* Effect.exit(
-      guestShares.submit(session, { shareId, text: "Again" }, []),
+    const hostname = yield* Ref.make<string | null>("env.t3.test");
+    const publicHostname = yield* Ref.make<string | null>(null);
+    const publicState = yield* Ref.make<PublicRouteState>("live");
+    yield* Effect.gen(function* () {
+      const { guestShares } = yield* shareThread;
+      yield* Ref.set(publicHostname, "kn-public.example.com");
+      const preferred = yield* guestShares.create({ threadId });
+      assert.isTrue(preferred.url.startsWith("https://env.t3.test/guest#"));
+      yield* Ref.set(hostname, null);
+      const { url } = yield* guestShares.create({ threadId });
+      assert.isTrue(url.startsWith("https://kn-public.example.com/guest#"));
+      const { token: session, shareId } = yield* guestShares.redeem({
+        credential: url.slice(url.indexOf("#") + 1),
+        name: "Sam",
+      });
+      yield* guestShares.submit(session, { shareId, text: "Hello" }, []);
+      // A reconnecting route keeps its guests but mints no link nobody could open yet.
+      yield* Ref.set(publicState, "connecting");
+      yield* guestShares.submit(session, { shareId, text: "Still here" }, []);
+      assert.isTrue(Exit.isFailure(yield* Effect.exit(guestShares.create({ threadId }))));
+      yield* Ref.set(publicHostname, null);
+      const submitted = yield* Effect.exit(
+        guestShares.submit(session, { shareId, text: "Again" }, []),
+      );
+      assert.isTrue(Exit.isFailure(submitted));
+    }).pipe(
+      Effect.provide(
+        makeLayerTest(Ref.get(hostname), Ref.get(publicHostname), Ref.get(publicState)),
+      ),
     );
-    assert.isTrue(Exit.isFailure(submitted));
-  }).pipe(Effect.provide(layerTest)),
+  }),
 );
 
 it.effect("refuses new links and every guest request while the beta is off", () =>
@@ -953,7 +969,7 @@ it.effect("sends a guest's files as the guest's message and keeps them the guest
 
 it.effect("serves the shared thread's files to its guest, never another thread's", () =>
   Effect.gen(function* () {
-    const { orchestrator, guestShares, session, shareId } = yield* joinedGuest;
+    const { orchestrator, guestShares, session } = yield* joinedGuest;
     // Another thread's guest attaches a file.
     const other = yield* shareThreadFor(ThreadId.make("thread:other-share"));
     const otherGuest = yield* guestShares.redeem({ credential: other.credential, name: "Eve" });
@@ -1013,7 +1029,6 @@ it.effect("serves the shared thread's files to its guest, never another thread's
       )).reason,
       "stale_page",
     );
-    assert.isDefined(shareId);
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
 

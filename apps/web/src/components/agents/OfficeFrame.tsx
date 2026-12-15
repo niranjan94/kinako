@@ -1,10 +1,9 @@
 /* oxlint-disable react/iframe-missing-sandbox -- This trusted package needs same-origin host messages and Canvas asset access. */
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import * as Schema from "effect/Schema";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
-import { m } from "../../i18n/messages";
 import { Button } from "../ui/button";
 import { loadOfficeAssets } from "./officeAssets";
 import { OfficeBridge, type OfficeAgent, type OfficeMessage } from "./officeBridge";
@@ -43,6 +42,8 @@ function OfficeFrameSession({
   onOpen,
   onRetry,
 }: OfficeFrameProps & { onRetry: () => void }) {
+  const m = useMessages();
+  const resolve = useEffectEvent((message: string) => m(message));
   const gt = useGT();
   const frame = useRef<HTMLIFrameElement>(null);
   const bridge = useRef<OfficeBridge | null>(null);
@@ -128,11 +129,13 @@ function OfficeFrameSession({
     const fail = (reason: unknown) => {
       if (controller.signal.aborted) return;
       clearTimeout(timeout);
-      setError(reason instanceof Error ? reason.message : m(msg("Could not load the office.")));
+      setError(
+        reason instanceof Error ? reason.message : resolve(msg("Could not load the office.")),
+      );
       setState("error");
     };
     const timeout = setTimeout(
-      () => fail(new Error(m(msg("The office did not respond. Try reloading it.")))),
+      () => fail(new Error(resolve(msg("The office did not respond. Try reloading it.")))),
       30_000,
     );
     const receive = (event: MessageEvent<unknown>) => {

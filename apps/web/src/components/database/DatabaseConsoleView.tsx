@@ -22,11 +22,11 @@ import {
   SaveIcon,
   SquareIcon,
 } from "lucide-react";
-import { plural, part, msg, useGT, useMessages } from "gt-react";
+import { mSource, plural, part, msg, useGT, useMessages } from "gt-react";
 import { useContext, useRef, useState } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { formatShortcutLabel } from "../../keybindings";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { randomUUID } from "../../lib/utils";
 import { ensureLocalApi } from "../../localApi";
 import { databaseState } from "../../state/database";
@@ -64,7 +64,7 @@ const shortcut = (shiftKey: boolean) =>
 const RUN_SHORTCUT = shortcut(false);
 const RUN_ALL_SHORTCUT = shortcut(true);
 
-const sqlLocation = (sql: string, offset: number, resolve: MessageResolver = m) => {
+const sqlLocation = (sql: string, offset: number, resolve: MessageResolver = mSource) => {
   const before = sql.slice(0, offset).split("\n");
   return resolve(
     msg`Line ${{ line: before.length }}, column ${{ column: (before.at(-1)?.length ?? 0) + 1 }}`,

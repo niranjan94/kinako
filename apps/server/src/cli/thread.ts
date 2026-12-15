@@ -20,6 +20,7 @@ import {
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { FORK_CLI_NAME, FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import * as Console from "effect/Console";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -251,6 +252,13 @@ const makeThreadTools = (session: McpToolSession, origin: string) => {
 };
 export type ThreadTools = ReturnType<typeof makeThreadTools>;
 
+export const ThreadToolSessionConnector = Context.Reference<typeof mcpToolSession>(
+  "@t3tools/server/cli/thread/ThreadToolSessionConnector",
+  {
+    defaultValue: () => mcpToolSession,
+  },
+);
+
 /**
  * Signs in as a short-lived MCP client of the running server, the same way an
  * outside agent does, and revokes that session when the command ends.
@@ -285,7 +293,8 @@ export const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function*
       (session) =>
         environmentAuth.revokeSession(session.sessionId).pipe(Effect.ignore({ log: true })),
     );
-    const session = yield* mcpToolSession({
+    const connectSession = yield* ThreadToolSessionConnector;
+    const session = yield* connectSession({
       endpoint: new URL("/mcp", origin).href,
       authorization: `Bearer ${issued.token}`,
       clientName: "t3-thread-cli",
@@ -539,6 +548,7 @@ export const readLatestMessages = Effect.fn("cli.thread.readLatestMessages")(fun
     { threadId, limit: 1, runLimit: 1 },
     OrchestratorMcpThreadReadResult,
   );
+  if (count === 0) return { thread, messages: [] };
   let messages: Array<OrchestratorMcpThreadTimelineItem> = [];
   // The newest window has no upper bound, so items added since the first
   // read are still shown.

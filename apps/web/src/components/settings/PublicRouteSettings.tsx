@@ -13,11 +13,11 @@ import {
   CLOUDFLARE_TOKEN_TEMPLATE_URL,
 } from "@t3tools/shared/cloudflarePublicRoute";
 import * as Redacted from "effect/Redacted";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { mSource, msg, T, useGT, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { authEnvironment } from "~/state/auth";
 import {
   desktopCloudflareBridge,
@@ -99,7 +99,7 @@ function useRouteVerified(environmentId: EnvironmentId, status: PublicRouteStatu
 function describeStatus(
   status: PublicRouteStatus,
   verified: boolean | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (status.state !== "live" || status.hostname === null) {
     return status.detail && status.state === "failed"

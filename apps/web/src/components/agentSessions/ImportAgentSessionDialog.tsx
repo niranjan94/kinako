@@ -13,10 +13,9 @@ import {
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 
-import { m } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { waitForThreadShell } from "~/state/entities";
 import { serverEnvironment } from "~/state/server";
@@ -87,6 +86,7 @@ function failureMessage(error: unknown, fallback: string): string {
 }
 
 function ImportAgentSessionDialog({ projectRef }: { readonly projectRef: ScopedProjectRef }) {
+  const m = useMessages();
   const gt = useGT();
   const navigate = useNavigate();
   const listSessions = useAtomCommand(serverEnvironment.listAgentSessions, {

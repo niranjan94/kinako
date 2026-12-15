@@ -7,11 +7,10 @@ import {
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { BotIcon, MessageCircleQuestionIcon } from "lucide-react";
-import { msg, useGT } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
-import { m } from "~/i18n/messages";
 import { useEnvironmentScope } from "~/state/session";
 
 import { requireApprovalForDraft } from "../pullRequest/itemHandoff";
@@ -41,6 +40,7 @@ export function IssueHandoffMenu({
   projectId: ProjectId;
   issue: HandoffIssue;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const newThread = useNewThreadHandler();

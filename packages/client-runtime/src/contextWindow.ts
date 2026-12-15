@@ -1,4 +1,4 @@
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import type { ContextWindowSnapshot } from "./state/contextWindow.ts";
@@ -27,7 +27,7 @@ export interface ContextWindowBreakdown {
  */
 export function deriveContextWindowBreakdown(
   snapshot: ContextWindowSnapshot,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ContextWindowBreakdown | null {
   if (snapshot.categories !== null && snapshot.categories.length > 0) {
     const segments = snapshot.categories.flatMap((category) =>

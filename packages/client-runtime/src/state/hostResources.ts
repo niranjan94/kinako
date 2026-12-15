@@ -4,7 +4,7 @@ import type {
   HostResourcesLiveIntervalMs,
   HostResourcesSnapshot,
 } from "@t3tools/contracts";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export const DEFAULT_HOST_RESOURCES_LIVE_INTERVAL_MS: HostResourcesLiveIntervalMs = 2_000;
@@ -53,7 +53,7 @@ function byteMeter(
 /** CPU, memory, and (when the server reports it) disk usage of an environment's machine. */
 export function hostResourceMeters(
   snapshot: HostResourcesSnapshot,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): readonly HostResourceMeter[] {
   const meters: HostResourceMeter[] = [
     {

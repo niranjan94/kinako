@@ -1,6 +1,6 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { mSource, msg } from "gt-react";
+import type { MessageResolver } from "../../i18n/messages";
 import {
   officeAgentState,
   officeThreadKey,
@@ -15,7 +15,7 @@ export function buildOfficeRoster(
     connected: (thread: EnvironmentThreadShell) => boolean;
     projectName: (thread: EnvironmentThreadShell) => string;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): OfficeAgent[] {
   const visible = threads.filter(
     (thread) =>

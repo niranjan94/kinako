@@ -2042,31 +2042,15 @@ export const make = Effect.gen(function* () {
     }));
   });
 
-  const collectCandidates = Effect.fn("AgentSessionScanner.collectCandidates")(function* () {
+  const resolveHomes = Effect.fn("AgentSessionScanner.resolveHomes")(function* () {
     const settings = yield* serverSettings.getSettings.pipe(
       Effect.mapError((cause) => new AgentSessionScanError({ operation: "read-settings", cause })),
     );
 
-    const runtimeRows = yield* runtimes
-      .list()
-      .pipe(
-        Effect.mapError(
-          (cause) => new AgentSessionScanError({ operation: "read-projects", cause }),
-        ),
-      );
-    const importedByFile = Map.groupBy(
-      runtimeRows.flatMap((runtime) => {
-        const payload = decodeImportedTranscriptPayload(runtime.runtimePayload);
-        if (Option.isNone(payload) || payload.value.cwd === undefined) return [];
-        const cwd = payload.value.cwd;
-        return (payload.value.importedTranscripts ?? []).map((source) => ({ cwd, source }));
-      }),
-      ({ source }) => `${source.providerInstanceId}\0${source.filePath}`,
-    );
-    const raw: Array<RawCandidate> = [];
-    let truncated = false;
-    let metadataTruncated = false;
-
+    const bySource = new Map<
+      AgentSessionSource,
+      Array<{ homePath: string; providerInstanceId: ProviderInstanceId }>
+    >();
     for (const source of ["claudeAgent", "codex", "pi"] as const) {
       const instances: Array<{
         readonly instanceId: ProviderInstanceId;
@@ -2146,6 +2130,34 @@ export const make = Effect.gen(function* () {
         homes.push({ homePath, providerInstanceId: instanceId });
       }
 
+      bySource.set(source, homes);
+    }
+    return bySource;
+  });
+
+  const collectCandidates = Effect.fn("AgentSessionScanner.collectCandidates")(function* () {
+    const homesBySource = yield* resolveHomes();
+    const runtimeRows = yield* runtimes
+      .list()
+      .pipe(
+        Effect.mapError(
+          (cause) => new AgentSessionScanError({ operation: "read-projects", cause }),
+        ),
+      );
+    const importedByFile = Map.groupBy(
+      runtimeRows.flatMap((runtime) => {
+        const payload = decodeImportedTranscriptPayload(runtime.runtimePayload);
+        if (Option.isNone(payload) || payload.value.cwd === undefined) return [];
+        const cwd = payload.value.cwd;
+        return (payload.value.importedTranscripts ?? []).map((source) => ({ cwd, source }));
+      }),
+      ({ source }) => `${source.providerInstanceId}\0${source.filePath}`,
+    );
+    const raw: Array<RawCandidate> = [];
+    let truncated = false;
+    let metadataTruncated = false;
+
+    for (const [source, homes] of homesBySource) {
       const transcriptCandidates: Array<TranscriptCandidate> = [];
       const discover =
         source === "claudeAgent"
@@ -2220,6 +2232,22 @@ export const make = Effect.gen(function* () {
   });
 
   let cachedCandidates: Effect.Success<ReturnType<typeof collectCandidates>> | null = null;
+
+  /** Drops cached candidates whose provider instance was disabled or moved since discovery. */
+  const fromCurrentHomes = Effect.fn("AgentSessionScanner.fromCurrentHomes")(function* (
+    candidates: ReadonlyArray<RawCandidate>,
+  ) {
+    const homes = yield* resolveHomes();
+    return candidates.filter((candidate) =>
+      homes
+        .get(candidate.source)
+        ?.some(
+          (home) =>
+            home.providerInstanceId === candidate.providerInstanceId &&
+            home.homePath === candidate.homePath,
+        ),
+    );
+  });
 
   const scan = Effect.fn("AgentSessionScanner.scan")(function* (input?: AgentSessionScanInput) {
     cachedCandidates = yield* collectCandidates();
@@ -2428,10 +2456,14 @@ export const make = Effect.gen(function* () {
     completedSources: ReadonlyArray<AgentSessionImportSource>,
   ) {
     // Imports recorded since a budget-truncated collection can free budget for transcripts it cut off.
-    if (cachedCandidates === null || cachedCandidates.metadataTruncated) {
+    const cached = cachedCandidates;
+    let candidates: ReadonlyArray<RawCandidate>;
+    if (cached === null || cached.metadataTruncated) {
       cachedCandidates = yield* collectCandidates();
+      candidates = cachedCandidates.candidates;
+    } else {
+      candidates = yield* fromCurrentHomes(cached.candidates);
     }
-    const { candidates } = cachedCandidates;
     const project = yield* projectTranscripts(workspaceRoot, candidates);
     if (project === null) return Stream.empty;
     const { belongsToRoot, rootWorktree } = project;
@@ -2736,12 +2768,15 @@ export const make = Effect.gen(function* () {
   const listSessions: AgentSessionScanner["Service"]["listSessions"] = Effect.fn(
     "AgentSessionScanner.listSessions",
   )(function* (workspaceRoot, options = {}) {
-    const discovery =
-      options.reuseDiscovery === true && cachedCandidates !== null
-        ? cachedCandidates
-        : yield* collectCandidates();
-    cachedCandidates = discovery;
-    const project = yield* projectTranscripts(workspaceRoot, discovery.candidates);
+    const cached = cachedCandidates;
+    let candidates: ReadonlyArray<RawCandidate>;
+    if (options.reuseDiscovery === true && cached !== null) {
+      candidates = yield* fromCurrentHomes(cached.candidates);
+    } else {
+      cachedCandidates = yield* collectCandidates();
+      candidates = cachedCandidates.candidates;
+    }
+    const project = yield* projectTranscripts(workspaceRoot, candidates);
     if (project === null) return { sessions: [], nextCursor: null };
     const { maxAgeMs } = options;
     const eligibleTranscripts =

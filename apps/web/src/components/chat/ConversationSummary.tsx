@@ -9,10 +9,10 @@ import type {
   TurnItemId,
 } from "@t3tools/contracts";
 import { ChevronDownIcon, ListCollapseIcon, RotateCcwIcon } from "lucide-react";
-import { plural, part, msg, T, useGT, useMessages, Var } from "gt-react";
+import { mSource, plural, part, msg, T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { useRunHistory } from "../../state/queries";
 import ChatMarkdown from "../ChatMarkdown";
 import {
@@ -66,7 +66,7 @@ function fromHereUnavailableReason(input: {
   readonly messageId: MessageId;
   readonly resolve?: MessageResolver;
 }): string | null {
-  const resolve = input.resolve ?? m;
+  const resolve = input.resolve ?? mSource;
   if (!input.controls.supportsConversationRollback) {
     return resolve(msg("This provider cannot rewind its conversation."));
   }

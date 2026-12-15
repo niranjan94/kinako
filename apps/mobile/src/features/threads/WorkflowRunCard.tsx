@@ -19,14 +19,13 @@ import {
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
-import { plural, part, msg, useGT } from "gt-react-native";
+import { plural, part, msg, useGT, useMessages } from "gt-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View, type ColorValue } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import * as Dialog from "../../components/ui/Dialog";
-import { m } from "../../i18n/messages";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { serverEnvironment } from "../../state/server";
@@ -173,6 +172,7 @@ export function WorkflowRunCard(props: {
   readonly coordinator: OrchestrationV2Subagent;
   readonly iconColor: ColorValue;
 }) {
+  const m = useMessages();
   const { coordinator } = props;
   const gt = useGT();
   const run = useMemo(() => deriveWorkflowRun(coordinator), [coordinator]);

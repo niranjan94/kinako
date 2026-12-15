@@ -1,5 +1,5 @@
 import type { ThreadStructure, ThreadStructureRuntime } from "@t3tools/client-runtime/state/shell";
-import { msg, plural, part } from "gt-react";
+import { mSource, msg, plural, part } from "gt-react";
 import { resolveThreadWorkingStartedAt } from "@t3tools/client-runtime/state/models";
 import {
   type AssetResource,
@@ -54,7 +54,7 @@ import {
   type SessionPhase,
   type TurnDiffSummary,
 } from "./types";
-import { m, type MessageResolver } from "./i18n/messages";
+import type { MessageResolver } from "./i18n/messages";
 import * as DateTime from "effect/DateTime";
 import * as Equal from "effect/Equal";
 import { shallow } from "zustand/vanilla/shallow";
@@ -360,7 +360,7 @@ function projectedWorkEntryTone(item: OrchestrationV2TurnItem): WorkLogEntry["to
 
 function providerErrorPresentation(
   item: Extract<OrchestrationV2TurnItem, { readonly type: "error" }>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { readonly label: string; readonly detail: string } {
   if (item.retry === undefined) {
     return {
@@ -703,6 +703,9 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
               }),
             }
           : {}),
+        ...(item.type === "assistant_message" && item.mediaSizes
+          ? { mediaSizes: item.mediaSizes }
+          : {}),
         runId: item.runId,
         streaming: item.type === "assistant_message" && item.streaming,
         ...(item.type === "user_message"
@@ -803,7 +806,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       id: item.id,
       kind: "work",
       createdAt,
-      entry: projectedWorkEntry(row, input.resolve ?? m),
+      entry: projectedWorkEntry(row, input.resolve ?? mSource),
       ...attemptMetadata,
     });
 

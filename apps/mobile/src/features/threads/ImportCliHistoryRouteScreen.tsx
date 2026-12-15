@@ -37,7 +37,7 @@ import {
 import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import * as Haptics from "expo-haptics";
 import { plural, part, msg, T, useGT, useMessages, Var } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useEffectEvent } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -51,7 +51,6 @@ import { ListToggleRow } from "../../components/ui/ListToggleRow";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { Toolbar } from "../../components/ui/Toolbar";
-import { m } from "../../i18n/messages";
 import { uuidv4 } from "../../lib/uuid";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -136,7 +135,8 @@ export function ImportCliHistoryRouteScreen({
 function HistoryImport(props: { readonly environmentId: EnvironmentId }) {
   const { environmentId } = props;
   const gt = useGT();
-  const resolve = useMessages();
+  const m = useMessages();
+  const resolveInEffect = useEffectEvent((message: string) => m(message));
   const serverConfig = useEnvironmentServerConfig(environmentId);
   const supported = supportsAgentSessionHistoryImport(serverConfig);
   const environmentLabel =
@@ -191,10 +191,10 @@ function HistoryImport(props: { readonly environmentId: EnvironmentId }) {
             : {
                 status: "error",
                 message: isAtomCommandInterrupted(result)
-                  ? m(msg("Scanning was interrupted."))
+                  ? resolveInEffect(msg("Scanning was interrupted."))
                   : failureMessage(
                       squashAtomCommandFailure(result),
-                      m(msg("The folders could not be scanned.")),
+                      resolveInEffect(msg("The folders could not be scanned.")),
                     ),
               },
       });
@@ -368,7 +368,7 @@ function HistoryImport(props: { readonly environmentId: EnvironmentId }) {
       <SegmentedControl
         options={AGENT_SESSION_AGE_WINDOWS.map((option) => ({
           value: option.key,
-          label: resolve(option.label),
+          label: m(option.label),
         }))}
         selected={ageWindow.key}
         onSelect={(key) => {

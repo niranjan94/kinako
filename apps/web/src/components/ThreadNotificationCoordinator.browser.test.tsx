@@ -3,6 +3,7 @@ import type { ClientSettings } from "@t3tools/contracts/settings";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { Atom, AtomRegistry } from "effect/reactivity";
+import { getMessages } from "gt-react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { stubGlobal } from "../../test/render";
@@ -166,6 +167,7 @@ describe("snooze reminders", () => {
       app.start();
       app.setShell(liveShell(WAKE_AT));
       app.setShell(liveShell(WAKE_AT));
+      await getMessages();
       expect(state.add).toHaveBeenCalledTimes(1);
       expect(state.add.mock.calls[0]?.[0].title).toBe("Snooze ended");
       expect(state.sound).toHaveBeenCalledTimes(
@@ -187,6 +189,7 @@ describe("snooze reminders", () => {
       app.setShell(liveShell(null));
       app.start();
       app.setShell(liveShell(WAKE_AT));
+      await getMessages();
       expect(state.add).not.toHaveBeenCalled();
       expect(state.notification).toHaveBeenCalledTimes(
         mode === "notifications" || mode === "notifications-and-sound" ? 1 : 0,
@@ -200,6 +203,7 @@ describe("snooze reminders", () => {
     app.setShell(liveShell(null));
     app.start();
     app.setShell(liveShell(WAKE_AT));
+    await getMessages();
     expect(state.add).not.toHaveBeenCalled();
     expect(state.sound).not.toHaveBeenCalled();
     expect(state.notification).not.toHaveBeenCalled();
@@ -210,6 +214,7 @@ describe("snooze reminders", () => {
     app.start();
     app.setShell({ status: "disconnected", snapshot: Option.none() });
     app.setShell(liveShell(WAKE_AT));
+    await getMessages();
     expect(state.add).not.toHaveBeenCalled();
   });
 });

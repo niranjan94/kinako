@@ -13,9 +13,10 @@ import {
   type TextGeneratorModel,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
+import { getMessages, useMessages } from "gt-react";
 
+import type { MessageResolver } from "./i18n/messages";
 import { deriveProviderInstanceEntries, type ProviderInstanceEntry } from "./providerInstances";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 import { formatEnvironmentQueryError } from "./state/query";
@@ -45,10 +46,7 @@ const decisionApiModelsAtom = Atom.family((key: string) => {
     get(refreshCountAtom(`${environmentId}:${id}`));
     return serverEnvironment.listDecisionApiModels
       .run(get.registry, { environmentId, input: { id } })
-      .pipe(
-        Effect.map((result) => result.models),
-        Effect.catchCause((cause) => Effect.fail(formatEnvironmentQueryError(cause))),
-      );
+      .pipe(Effect.map((result) => result.models));
   }).pipe(Atom.setIdleTTL(5 * 60_000), Atom.withLabel(`decision-api-models:${key}`));
 });
 
@@ -84,14 +82,15 @@ export async function checkDecisionApiConfig(
   );
   return result._tag === "Success"
     ? { models: result.value.models, testedModel: result.value.testedModel }
-    : { error: formatEnvironmentQueryError(result.cause) };
+    : { error: formatEnvironmentQueryError(result.cause, await getMessages()) };
 }
 
 function decisionApiSnapshot(
   id: ProviderInstanceId,
   config: DecisionApiConfig,
-  result: AsyncResult.AsyncResult<ReadonlyArray<TextGeneratorModel>, string>,
+  result: AsyncResult.AsyncResult<ReadonlyArray<TextGeneratorModel>, unknown>,
   selectedModels: ReadonlyArray<string>,
+  resolve: MessageResolver,
 ): ServerProvider {
   const discovered = AsyncResult.isSuccess(result)
     ? result.value.map((model): ServerProviderModel => ({
@@ -109,7 +108,8 @@ function decisionApiSnapshot(
       isCustom: false,
       capabilities: null,
     }));
-  const failure = Option.getOrUndefined(AsyncResult.error(result));
+  const failure =
+    result._tag === "Failure" ? formatEnvironmentQueryError(result.cause, resolve) : undefined;
   return {
     instanceId: id,
     driver: ProviderDriverKind.make(config.kind),
@@ -140,6 +140,7 @@ export function useDecisionApiTargets(input: {
   readonly providers: ReadonlyArray<ServerProvider>;
   readonly entries: ReadonlyArray<ProviderInstanceEntry>;
 } {
+  const resolve = useMessages();
   const { environmentId } = input;
   const apis =
     environmentId === null
@@ -169,6 +170,7 @@ export function useDecisionApiTargets(input: {
       input.selections.flatMap((selection) =>
         selection?.instanceId === id && selection.model ? [selection.model] : [],
       ),
+      resolve,
     ),
   );
   return { providers, entries: deriveProviderInstanceEntries(providers) };

@@ -16,9 +16,8 @@ import type {
 } from "@t3tools/contracts";
 import { CheckIcon, ChevronDownIcon, MinusIcon, SquarePlusIcon } from "lucide-react";
 import { useState } from "react";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 
-import { m } from "../../i18n/messages";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
@@ -64,6 +63,7 @@ export function FollowUpCard(props: {
 }
 
 function useFollowUpAction(environmentId: EnvironmentId) {
+  const m = useMessages();
   const canOperate = useAtomValue(serverEnvironment.startFollowUp.permissionAtom(environmentId));
   const start = useAtomCommand(serverEnvironment.startFollowUp, { label: "start follow-up" });
   const setDismissed = useAtomCommand(serverEnvironment.setFollowUpDismissed, {

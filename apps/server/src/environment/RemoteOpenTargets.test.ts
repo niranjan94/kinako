@@ -20,6 +20,8 @@ afterEach(() => {
 const encoder = new TextEncoder();
 const LAN_ADDRESS = "192.168.10.20";
 const LINK_LOCAL_ADDRESS = "fe80::1";
+// Zscaler Client Connector's tunnel address on macOS.
+const VPN_TUNNEL_ADDRESS = "fc00::6440:1";
 
 const TAILSCALE_STATUS_JSON = JSON.stringify({
   Self: { DNSName: "bb-1.tail1234.ts.net.", TailscaleIPs: ["100.64.1.2"] },
@@ -80,13 +82,15 @@ const layerNet = (input: {
     hasListenerOnHost: (_port, host) =>
       host === LINK_LOCAL_ADDRESS
         ? Effect.die(new Error("Dialed a link-local address without its zone"))
-        : Effect.succeed(
-            (host === "127.0.0.1" && input.ipv4) ||
-              (host === "::1" && input.ipv6) ||
-              ((host === LAN_ADDRESS || host === "bb-1.local") && input.lan === true) ||
-              ((host === "100.64.1.2" || host === "bb-1.tail1234.ts.net") &&
-                input.tailnet === true),
-          ),
+        : host === VPN_TUNNEL_ADDRESS
+          ? Effect.die(new Error("Dialed SSH on a VPN tunnel address"))
+          : Effect.succeed(
+              (host === "127.0.0.1" && input.ipv4) ||
+                (host === "::1" && input.ipv6) ||
+                ((host === LAN_ADDRESS || host === "bb-1.local") && input.lan === true) ||
+                ((host === "100.64.1.2" || host === "bb-1.tail1234.ts.net") &&
+                  input.tailnet === true),
+            ),
     reserveLoopbackPort: () => Effect.succeed(40_000),
     findAvailablePort: (preferred) => Effect.succeed(preferred),
   });
@@ -98,6 +102,7 @@ const resolveTargets = (input: {
   readonly platform?: NodeJS.Platform;
   readonly localHostName?: string;
   readonly username?: string | null;
+  readonly tunnelAddresses?: ReadonlyArray<string>;
 }) => {
   const resolve = Effect.flatMap(RemoteOpenTargets.RemoteOpenTargets, (service) =>
     service.resolveTargets(),
@@ -106,7 +111,19 @@ const resolveTargets = (input: {
     Effect.provideService(HostProcess.Platform, input.platform ?? "linux"),
     Effect.provideService(
       HostProcess.Addresses,
-      Effect.succeed(new Set(["127.0.0.1", "::1", LAN_ADDRESS, LINK_LOCAL_ADDRESS])),
+      Effect.succeed(
+        new Set([
+          "127.0.0.1",
+          "::1",
+          LAN_ADDRESS,
+          LINK_LOCAL_ADDRESS,
+          ...(input.tunnelAddresses ?? []),
+        ]),
+      ),
+    ),
+    Effect.provideService(
+      HostProcess.TunnelAddresses,
+      Effect.succeed(new Set(input.tunnelAddresses ?? [])),
     ),
     Effect.provide(
       RemoteOpenTargets.layer.pipe(
@@ -216,6 +233,20 @@ describe("RemoteOpenTargets", () => {
         username: null,
       });
       expect(targets).toEqual([{ kind: "mdns", host: "tardis-2.local" }]);
+    }),
+  );
+
+  it.effect("does not dial SSH on a VPN tunnel address", () =>
+    Effect.gen(function* () {
+      const noTailscale = { exitCode: 1, stdout: "" };
+      const targets = yield* resolveTargets({
+        sshd: { ipv4: false, ipv6: false, lan: true },
+        tailscale: { status: noTailscale, prefs: noTailscale },
+        hostname: "bb-1",
+        username: "t3-user",
+        tunnelAddresses: [VPN_TUNNEL_ADDRESS],
+      });
+      expect(targets).toEqual([{ kind: "mdns", host: "bb-1.local", username: "t3-user" }]);
     }),
   );
 });

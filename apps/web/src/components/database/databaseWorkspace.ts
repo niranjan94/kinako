@@ -13,8 +13,7 @@ import {
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import type { AtomRegistry } from "effect/reactivity/AtomRegistry";
-import { msg } from "gt-react";
-import { m } from "../../i18n/messages";
+import { getMessages, msg } from "gt-react";
 import { randomUUID } from "../../lib/utils";
 import { ensureLocalApi } from "../../localApi";
 import { databaseState } from "../../state/database";
@@ -196,7 +195,9 @@ export async function closeDatabaseTab(scope: DatabaseWorkspaceScope, tab: Datab
     tab.sql.trim() &&
     tab.sql !== tab.savedSql &&
     !(await ensureLocalApi().dialogs.confirm(
-      m(msg`Close ${{ title: tab.title }}?\nIts SQL is not saved to a file and will be discarded.`),
+      (await getMessages())(
+        msg`Close ${{ title: tab.title }}?\nIts SQL is not saved to a file and will be discarded.`,
+      ),
       { variant: "destructive" },
     ))
   )

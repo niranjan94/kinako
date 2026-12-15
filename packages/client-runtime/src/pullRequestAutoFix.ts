@@ -2,7 +2,7 @@ import {
   PULL_REQUEST_AUTO_FIX_MAX_ATTEMPTS,
   type ThreadPullRequestWatch,
 } from "@t3tools/contracts";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export interface PullRequestAutoFixStatus {
@@ -14,7 +14,7 @@ export interface PullRequestAutoFixStatus {
 /** What a watched pull request's auto-fix is doing, or null when it is off. */
 export function pullRequestAutoFixStatus(
   watch: ThreadPullRequestWatch | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): PullRequestAutoFixStatus | null {
   const autoFix = watch?.autoFix;
   if (autoFix === undefined) return null;
@@ -56,7 +56,7 @@ export function pullRequestAutoFixStatus(
 /** The toggle for a pull request's auto-fix: its label and the `autoFix` it sends. */
 export function pullRequestAutoFixToggle(
   watch: ThreadPullRequestWatch | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): {
   readonly label: string;
   readonly autoFix: boolean;

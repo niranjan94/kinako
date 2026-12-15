@@ -16,8 +16,8 @@ import {
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { AgentSessionListItem, ThreadId } from "@t3tools/contracts";
 import * as Haptics from "expo-haptics";
-import { msg, useGT } from "gt-react-native";
-import { useEffect, useState } from "react";
+import { msg, useGT, useMessages } from "gt-react-native";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -29,7 +29,6 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { Toolbar } from "../../components/ui/Toolbar";
 import { ProviderIcon } from "../../components/ProviderIcon";
-import { m } from "../../i18n/messages";
 import { cn } from "../../lib/cn";
 import { relativeTime } from "../../lib/time";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
@@ -119,6 +118,8 @@ export function ImportCliSessionRouteScreen({
 }
 
 function ProjectSessions(props: { readonly project: EnvironmentProject }) {
+  const m = useMessages();
+  const resolveInEffect = useEffectEvent((message: string) => m(message));
   const { environmentId, id: projectId } = props.project;
   const navigation = useNavigation();
   const gt = useGT();
@@ -158,7 +159,7 @@ function ProjectSessions(props: { readonly project: EnvironmentProject }) {
                 status: "error",
                 message: failureMessage(
                   squashAtomCommandFailure(result),
-                  m(msg("The sessions could not be loaded.")),
+                  resolveInEffect(msg("The sessions could not be loaded.")),
                 ),
               },
       });

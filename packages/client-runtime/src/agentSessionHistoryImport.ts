@@ -7,7 +7,7 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { isAgentSessionRecentlyActive } from "./agentSessionImport.ts";
@@ -273,7 +273,7 @@ export interface AgentSessionHistoryImportDeps {
   readonly resolve?: M;
 }
 
-function failureReason(error: unknown, resolve: M = mFallback): string {
+function failureReason(error: unknown, resolve: M = mSource): string {
   return error instanceof Error && error.message.length > 0
     ? error.message
     : resolve(msg("Unknown error."));

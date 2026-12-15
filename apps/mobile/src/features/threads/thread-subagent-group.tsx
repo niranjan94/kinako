@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import * as DateTime from "effect/DateTime";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { Pressable } from "react-native";
 import { StackActions, useNavigation } from "@react-navigation/native";
@@ -16,7 +17,7 @@ import { subagentCardElapsed } from "./subagent-card-presentation";
 import { SubagentProviderMark, useSubagentProvider } from "./SubagentRow";
 import { SubagentStatusDot } from "./SubagentStatusDot";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
-import { useVisibleSecondClock } from "./use-visible-second-clock";
+import { useVisibleElapsedClock } from "./use-visible-second-clock";
 import { subagentThreadTarget } from "@t3tools/client-runtime/state/thread-subagents";
 import { useLinkedThreadReach } from "../../state/linkedThread";
 import { WorkLogBlock, WorkLogIconSlot, WorkLogPressable } from "./work-log-layout";
@@ -32,8 +33,11 @@ function AgentMark({ environmentId, item }: { environmentId: EnvironmentId; item
 type AgentTiming = Pick<OrchestrationV2Subagent, "status" | "startedAt" | "completedAt">;
 
 export function SubagentElapsed({ agents }: { readonly agents: ReadonlyArray<AgentTiming> }) {
+  const starts = agents.flatMap((agent) =>
+    agent.startedAt ? [DateTime.toEpochMillis(agent.startedAt)] : [],
+  );
   const live = agents.some((agent) => isActiveSubagentStatus(agent.status));
-  const nowMs = useVisibleSecondClock(live);
+  const nowMs = useVisibleElapsedClock(live && starts.length > 0 ? Math.min(...starts) : null);
   const messages = useMessages();
   const elapsed = subagentCardElapsed(agents, nowMs, messages);
   return elapsed ? (

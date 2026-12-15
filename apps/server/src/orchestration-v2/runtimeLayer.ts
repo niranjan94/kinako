@@ -158,6 +158,7 @@ const layerProviderSessionManagerProvided = ProviderSessionManager.layer.pipe(
       layerProviderEventIngestorProvided,
       ProviderInstallationGate.layer,
       ThreadCommandExecutor.layer,
+      ThreadViewers.layer,
     ),
   ),
 );
@@ -426,6 +427,7 @@ export const layerCore = Layer.mergeAll(
   layerProjectionMaintenanceProvided,
   layerLegacyV1ThreadImporterProvided,
   layerProviderContinuationWorkerProvided,
+  layerThreadSummaryProvided,
   layerThreadTitleRegenerationProvided,
 );
 

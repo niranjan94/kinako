@@ -10,11 +10,10 @@ import {
 import { NodeId, type ScopedThreadRef, type ServerProvider, ThreadId } from "@t3tools/contracts";
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { LoaderCircleIcon, SquareIcon } from "lucide-react";
-import { plural, part, msg, T, useGT } from "gt-react";
+import { plural, part, msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import ChatMarkdown from "../ChatMarkdown";
-import { m } from "../../i18n/messages";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { environmentThreadDetails } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -159,6 +158,7 @@ export function WorkflowRunPanel({
   markdownCwd: string | undefined;
   onOpenThread: (threadId: ThreadId) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const providerStatuses = useEnvironmentProviders().get(parentRef.environmentId) ?? [];
   const coordinator = useAtomValue(environmentThreadDetails.threadAtom(parentRef), (thread) =>

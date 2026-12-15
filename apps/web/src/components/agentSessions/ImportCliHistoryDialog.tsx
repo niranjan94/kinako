@@ -40,7 +40,6 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { plural, part, msg, T, useGT, useMessages } from "gt-react";
 import { useRef, useState } from "react";
 
-import { m } from "~/i18n/messages";
 import { newProjectId } from "~/lib/utils";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { agentSessionScan } from "~/state/agentSessions";
@@ -112,7 +111,7 @@ function scanInputFor(ageWindow: AgentSessionAgeWindow) {
 
 function ImportCliHistoryDialog({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
-  const resolve = useMessages();
+  const m = useMessages();
   const { environments } = useEnvironments();
   const environmentLabel =
     environments.find((environment) => environment.environmentId === environmentId)?.label ??
@@ -432,7 +431,7 @@ function ImportCliHistoryDialog({ environmentId }: { readonly environmentId: Env
             <Select
               value={ageWindow.key}
               items={Object.fromEntries(
-                AGENT_SESSION_AGE_WINDOWS.map((option) => [option.key, resolve(option.label)]),
+                AGENT_SESSION_AGE_WINDOWS.map((option) => [option.key, m(option.label)]),
               )}
               disabled={running}
               onValueChange={(value) => {
@@ -450,7 +449,7 @@ function ImportCliHistoryDialog({ environmentId }: { readonly environmentId: Env
               <SelectPopup>
                 {AGENT_SESSION_AGE_WINDOWS.map((option) => (
                   <SelectItem key={option.key} value={option.key}>
-                    {resolve(option.label)}
+                    {m(option.label)}
                   </SelectItem>
                 ))}
               </SelectPopup>
@@ -493,7 +492,7 @@ function ImportCliHistoryDialog({ environmentId }: { readonly environmentId: Env
               ) : scanResult._tag === "Failure" && scan === null ? (
                 <div className="flex flex-col items-start gap-3 py-2">
                   <p className="text-destructive text-sm">
-                    {formatEnvironmentQueryError(scanResult.cause)}
+                    {formatEnvironmentQueryError(scanResult.cause, m)}
                   </p>
                   <Button
                     size="sm"

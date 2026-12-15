@@ -1,5 +1,4 @@
-import { msg } from "gt-react";
-import { m } from "../../i18n/messages";
+import { getMessages, msg } from "gt-react";
 import { syntaxTree } from "@codemirror/language";
 import { schemaCompletionSource, type SQLNamespace } from "@codemirror/lang-sql";
 import { sqlDialect } from "./sqlDialect";
@@ -211,7 +210,7 @@ export function createSqlSchemaCompletion(
   };
 }
 
-export const sqlFunctionCompletion: CompletionSource = (context) => {
+export const sqlFunctionCompletion: CompletionSource = async (context) => {
   const token = syntaxTree(context.state).resolveInner(context.pos, -1);
   if (
     /Comment|String/.test(token.name) ||
@@ -221,6 +220,7 @@ export const sqlFunctionCompletion: CompletionSource = (context) => {
   const word = context.matchBefore(/\w+$/);
   if (word && context.state.sliceDoc(word.from - 1, word.from) === ".") return null;
   if (!word && !context.explicit) return null;
+  const m = await getMessages();
   return {
     from: word?.from ?? context.pos,
     options: [

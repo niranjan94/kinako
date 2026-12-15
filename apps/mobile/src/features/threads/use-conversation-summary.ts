@@ -15,12 +15,11 @@ import {
   type TurnItemId,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
-import { msg } from "gt-react-native";
+import { msg, useMessages } from "gt-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Platform } from "react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
-import { m } from "../../i18n/messages";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { flushComposerDrafts, mergeComposerDraftContent } from "../../state/use-composer-drafts";
 import { useThreadProjection } from "../../state/use-thread-detail";
@@ -64,6 +63,7 @@ export function useConversationSummary(input: {
   readonly enabled: boolean;
   readonly threadBusy: boolean;
 }): ConversationSummaryFeedControls | null {
+  const m = useMessages();
   const thread = useThreadProjection({
     environmentId: input.environmentId,
     threadId: input.threadId,
@@ -133,7 +133,7 @@ export function useConversationSummary(input: {
           );
         }
       });
-  }, [input.draftKey, pending, projection]);
+  }, [input.draftKey, m, pending, projection]);
 
   const start = useCallback(
     (
@@ -168,7 +168,7 @@ export function useConversationSummary(input: {
         );
       });
     },
-    [input.environmentId, input.threadId, summarizeThread],
+    [input.environmentId, input.threadId, m, summarizeThread],
   );
 
   const summarize = useCallback(
@@ -209,7 +209,7 @@ export function useConversationSummary(input: {
         onConfirm: (value) => start(messageId, direction, value),
       });
     },
-    [start],
+    [m, start],
   );
 
   const restore = useCallback(
@@ -229,7 +229,7 @@ export function useConversationSummary(input: {
         );
       });
     },
-    [input.environmentId, input.threadId, restoreSummary],
+    [input.environmentId, input.threadId, m, restoreSummary],
   );
 
   const fromHereUnavailableReason = useCallback(

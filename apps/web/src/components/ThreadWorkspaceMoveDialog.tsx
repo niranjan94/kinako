@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { ScopedThreadRef, VcsMoveThreadInput } from "@t3tools/contracts";
 
-import { m } from "../i18n/messages";
 import { useQuietThreadShell } from "../state/entities";
 import { useAtomCommand } from "../state/use-atom-command";
 import { vcsEnvironment } from "../state/vcs";
@@ -44,6 +43,7 @@ export function ThreadWorkspaceMoveDialog() {
 }
 
 function MoveDialog({ threadRef, onClose }: { threadRef: ScopedThreadRef; onClose: () => void }) {
+  const m = useMessages();
   const gt = useGT();
   const thread = useQuietThreadShell(threadRef);
   const [branch, setBranch] = useState("");

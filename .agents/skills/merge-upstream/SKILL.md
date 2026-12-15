@@ -77,7 +77,7 @@ The mobile recording instructions in `.agents/skills/launch-video/SKILL.md` use 
 
 Android media saves use the `Kinako` gallery folder in `T3NativeControlsModule.kt`. The confirmation in `apps/mobile/src/state/mediaActions.ts` gets that folder name from `FORK_DISPLAY_NAME`.
 
-The self-updater in `serviceLauncherClient.ts` uses `FORK_CLI_NAME` for POSIX launchers and Windows `.cmd` shims. Apply the same Windows shim name to installer bin, PATH, and recorded launcher discovery.
+The self-updater in `serviceLauncherClient.ts` uses `FORK_CLI_NAME` for POSIX launchers and Windows `.cmd` shims. Apply the same Windows shim name to installer bin, PATH, and recorded launcher discovery. The unit-rewriting patterns in `serviceLauncher.ts` (`SERVICE_UNIT_PROGRAMS`, `SERVICE_UNIT_LAUNCHER_COPY`) match the executable as `FORK_CLI_NAME` too; the scan misses a literal `t3` inside a regex there.
 
 The local MCP URL in `SavedEnvironmentRows.tsx` prefers the Connect tunnel, then the live public route, then the local address. Keep the public-route fallback when upstream changes how the row selects an address.
 

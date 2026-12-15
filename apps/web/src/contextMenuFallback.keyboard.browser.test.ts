@@ -1,4 +1,4 @@
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import {
   dismissContextMenu,
   isContextMenuOpen,
@@ -53,7 +53,7 @@ it("cancels a pending file menu when another menu opens or Escape is pressed", a
   const open = api.contextMenu.show(items);
   first.resolve("older actions");
   expect((await pending).signal.aborted).toBe(true);
-  expect(label()).toBe("Rename");
+  await vi.waitFor(() => expect(label()).toBe("Rename"));
   press("Escape");
   await expect(open).resolves.toBeNull();
 
