@@ -254,8 +254,9 @@ async function renderWelcomeMark(stem: string, branch: string) {
     .toBuffer();
 }
 
-async function welcomeLayer(path: string, opacity = 1) {
-  return sharp(NodePath.join(root, path)).ensureAlpha(opacity).png().toBuffer();
+async function withOpacity(layer: Buffer, opacity: number) {
+  const withAlpha = await sharp(layer).ensureAlpha().png().toBuffer();
+  return sharp(withAlpha).linear([1, 1, 1, opacity], [0, 0, 0, 0]).png().toBuffer();
 }
 
 function welcomeStage(background: string) {
@@ -269,45 +270,64 @@ const markSlot = (centerY: number) => ({
   top: centerY * welcomeScale - welcomeMarkHeight / 2,
 });
 
-async function frameZeroSpark(path: string, rise: number) {
+async function frameZeroSpark(spark: Buffer, rise: number) {
   const scale = 0.7;
   const width = Math.round(128 * welcomeScale * scale);
   const height = Math.round(44 * welcomeScale * scale);
   const x = 205;
   const y = 826 - Math.sqrt(598 ** 2 - (x - 320) ** 2) + rise;
   return {
-    input: await sharp(NodePath.join(root, path))
-      .resize(width, height)
-      .linear([1, 1, 1, 0.6], [0, 0, 0, 0])
-      .png()
-      .toBuffer(),
+    input: await withOpacity(await sharp(spark).resize(width, height).png().toBuffer(), 0.6),
     left: Math.round(x * welcomeScale - width / 2),
     top: Math.round(y * welcomeScale - height / 2),
   };
 }
 
+// Upstream's welcome art is tuned to a blue mark. Shifting its hue lands the glow on the mark's
+// caramel; the upstream layers stay untouched so merges never conflict on them.
+const welcomeHue = { hue: 145, saturation: 0.7 };
+
+async function tintWelcomeLayers(source: string) {
+  const names = ["horizon.jpg", "orbits.png", "light.png", "trail.png", "spark.png"];
+  return new Map(
+    await Promise.all(
+      names.map(async (name) => {
+        const image = sharp(NodePath.join(root, source, name)).modulate(welcomeHue);
+        const encoded = name.endsWith(".jpg") ? image.jpeg({ quality: 92 }) : image.png();
+        return [name, await encoded.toBuffer()] as const;
+      }),
+    ),
+  );
+}
+
 async function exportWelcomeArt(outputs: Outputs) {
-  const motion = "apps/mobile/assets/welcome-motion";
+  const upstream = "apps/mobile/assets/welcome-motion";
+  const kinako = "apps/mobile/assets/welcome-motion-kinako";
   const themes = [
-    { dir: motion, splash: "welcome-dark", background: "#000000", stem: "#F8E6BF" },
-    { dir: `${motion}/light`, splash: "welcome-light", background: "#ffffff", stem: "#201611" },
+    { from: upstream, to: kinako, splash: "welcome-dark", background: "#000000", stem: "#F8E6BF" },
+    {
+      from: `${upstream}/light`,
+      to: `${kinako}/light`,
+      splash: "welcome-light",
+      background: "#ffffff",
+      stem: "#201611",
+    },
   ] as const;
   // Frame 0 of the intro: the horizon sits 32 units below its slot at 28% opacity, and the spark
   // starts at 70% size and 60% opacity. The lights and orbits are still invisible.
   const rise = 32;
   for (const theme of themes) {
+    const layers = await tintWelcomeLayers(theme.from);
+    for (const [name, contents] of layers) outputs.set(`${theme.to}/${name}`, contents);
+    const horizon = await sharp(layers.get("horizon.jpg")!).png().toBuffer();
     const mark = await renderWelcomeMark(theme.stem, "#D99759");
-    outputs.set(`${theme.dir}/mark.png`, mark);
+    outputs.set(`${theme.to}/mark.png`, mark);
     outputs.set(
       `apps/mobile/assets/splash/${theme.splash}.png`,
       await welcomeStage(theme.background)
         .composite([
-          {
-            input: await welcomeLayer(`${theme.dir}/horizon.jpg`, 0.28),
-            left: 0,
-            top: rise * welcomeScale,
-          },
-          await frameZeroSpark(`${theme.dir}/spark.png`, rise),
+          { input: await withOpacity(horizon, 0.28), left: 0, top: rise * welcomeScale },
+          await frameZeroSpark(layers.get("spark.png")!, rise),
           { input: mark, ...markSlot(136 + rise) },
         ])
         .png()
@@ -318,8 +338,8 @@ async function exportWelcomeArt(outputs: Outputs) {
         "apps/mobile/assets/welcome.jpg",
         await welcomeStage(theme.background)
           .composite([
-            { input: await welcomeLayer(`${theme.dir}/horizon.jpg`), left: 0, top: 0 },
-            { input: await welcomeLayer(`${theme.dir}/orbits.png`), left: 0, top: 0 },
+            { input: horizon, left: 0, top: 0 },
+            { input: layers.get("orbits.png")!, left: 0, top: 0 },
             { input: mark, ...markSlot(136) },
           ])
           .jpeg({ quality: 90 })
