@@ -1,5 +1,6 @@
 import type {
   EnvironmentId,
+  ModelSelection,
   ScopedThreadRef,
   ThreadId,
   OrchestrationV2ThreadProjection,
@@ -290,6 +291,7 @@ export function approvalTextParts(
 }
 
 export const PUSH_HOOKS_APPROVAL_LABEL = msg("Push hooks approval");
+export const PROJECT_APPROVAL_LABEL = msg("Always allow in this project");
 export const PUSH_HOOKS_APPROVAL_QUESTION = msg("Run this repository's push hooks?");
 
 export interface ApprovalDetailRow {
@@ -349,6 +351,19 @@ export interface ThreadPendingUserInput {
   readonly responseCapability: OrchestrationV2RuntimeRequest["responseCapability"]["type"];
   readonly responseMode?: "message";
   readonly dismissible: boolean;
+}
+
+export function questionAnswerModel(
+  request: ThreadPendingUserInput,
+  saved: ModelSelection | undefined,
+  pick: ModelSelection | undefined,
+) {
+  return request.responseCapability === "message" &&
+    saved &&
+    pick &&
+    pick.instanceId !== saved.instanceId
+    ? { modelSelection: pick }
+    : {};
 }
 
 export interface PendingThreadRequests {

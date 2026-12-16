@@ -25,6 +25,7 @@ import * as ServerConfig from "../config.ts";
 import * as DeviceService from "../device/DeviceService.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as EnvironmentThemeService from "../environmentTheme.ts";
+import * as HomeWidgets from "../homeWidgets.ts";
 import * as GitManager from "../git/GitManager.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as IssueService from "../issue/IssueService.ts";
@@ -203,6 +204,7 @@ const layerIdentityAndStores = Layer.mergeAll(
   AnalyticsService.layer,
   DocumentText.layer,
   EnvironmentThemeService.layer,
+  HomeWidgets.layer,
   HostResources.layer,
   ProjectStore.layer,
   ProjectionStoreV2.layer,
@@ -305,16 +307,7 @@ const layerPeersAndHandoff = Layer.mergeAll(
 ).pipe(Layer.provideMerge(layerPeerForwarding));
 
 // A real route starts its own tunnel runtime; registration never reads this.
-const layerPublicRoute = Layer.succeed(
-  PublicRoute.PublicRoute,
-  PublicRoute.PublicRoute.of({
-    enable: () => Effect.die("unused"),
-    disable: () => Effect.die("unused"),
-    getStatus: Effect.die("unused"),
-    status: Stream.empty,
-    publicBaseUrl: Effect.succeed(null),
-  }),
-);
+const layerPublicRoute = PublicRoute.layerTest();
 
 const layerAdvertisedTools = McpHttpServer.layerTools.pipe(
   Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),

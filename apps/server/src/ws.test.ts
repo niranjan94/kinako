@@ -78,6 +78,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Cause from "effect/Cause";
 import * as Fiber from "effect/Fiber";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
@@ -132,6 +133,7 @@ import * as EventSink from "./orchestration-v2/EventSink.ts";
 import { projectIdentitiesDigest } from "./orchestration-v2/ShellStream.ts";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
+import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import * as ProjectEnrichment from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
 import { makeMcpTestBaseLayer } from "../testkit/McpToolkitSupport.ts";
@@ -449,7 +451,16 @@ const makeLayerConfigSources = () => {
         }),
         pressure: Stream.never,
         readPressure: Effect.succeed(CALM_HOST_PRESSURE),
-        readLive: () => Effect.die("unused"),
+        readLive: () =>
+          Effect.succeed({
+            sampledAt: 0,
+            cpuUtilization: null,
+            cpuCount: 1,
+            availableMemoryBytes: 0,
+            totalMemoryBytes: 0,
+            diskFreeBytes: null,
+            diskTotalBytes: null,
+          }),
         history: () => Effect.die("unused"),
       }),
     ),
@@ -1685,13 +1696,15 @@ it.live.each([
         markDisconnected: () => Effect.void,
         awaitInvalidation: () => Effect.never,
       }),
-      Layer.succeed(
-        AnalyticsService.AnalyticsService,
-        AnalyticsService.AnalyticsService.of({
-          record: () => Effect.succeed(false),
-          flush: Effect.void,
-          recordOwners: () => Effect.void,
-        }),
+      AnalyticsService.layer.pipe(
+        Layer.provide(
+          ManagedPolicy.layerTest({
+            schemaVersion: 1,
+            organization: "Test",
+            limits: { telemetry: false },
+          }),
+        ),
+        Layer.provide(FetchHttpClient.layer),
       ),
     ).pipe(Layer.provide(Layer.fresh(layerConfigSources)));
     const route = Ws.makeWsRoute(() => RpcServer.make(RpcGroup.make(), WS_RPC_SERVER_OPTIONS));

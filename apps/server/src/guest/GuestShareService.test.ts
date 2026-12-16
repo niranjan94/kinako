@@ -25,6 +25,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Fiber from "effect/Fiber";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -51,6 +52,7 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ResourceCleanupService from "../orchestration-v2/ResourceCleanupService.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as PublicRoute from "../publicRoute/PublicRoute.ts";
@@ -103,25 +105,7 @@ const layerConnect = (getHostname: Effect.Effect<string | null>) =>
 const layerPublicRoute = (
   getHostname: Effect.Effect<string | null>,
   getState: Effect.Effect<PublicRouteState>,
-) =>
-  Layer.succeed(
-    PublicRoute.PublicRoute,
-    PublicRoute.PublicRoute.of({
-      enable: () => Effect.die("Guest share tests do not configure public routes"),
-      disable: () => Effect.die("Guest share tests do not configure public routes"),
-      getStatus: Effect.map(getState, (state) => ({
-        state,
-        hostname: null,
-        tunnelId: null,
-        originPort: 1,
-        detail: null,
-      })),
-      status: Stream.empty,
-      publicBaseUrl: Effect.map(getHostname, (value) =>
-        value === null ? null : `https://${value}/`,
-      ),
-    }),
-  );
+) => PublicRoute.layerTest({ hostname: getHostname, state: getState });
 const layerProviders = ProviderRegistry.layerEmpty;
 const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "t3-guest-share-" });
 // The real cleanup also closes terminals, previews and devices; these tests only need the files gone.
@@ -150,13 +134,15 @@ const layerCleanup = Layer.effect(
   Layer.provide(layerConfig),
   Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
-const layerAnalytics = Layer.succeed(
-  AnalyticsService.AnalyticsService,
-  AnalyticsService.AnalyticsService.of({
-    record: () => Effect.succeed(true),
-    flush: Effect.void,
-    recordOwners: () => Effect.void,
-  }),
+const layerAnalytics = AnalyticsService.layer.pipe(
+  Layer.provide(
+    ManagedPolicy.layerTest({
+      schemaVersion: 1,
+      organization: "Test",
+      limits: { telemetry: false },
+    }),
+  ),
+  Layer.provide(FetchHttpClient.layer),
 );
 const makeLayerTest = (
   getHostname: Effect.Effect<string | null> = Effect.succeed("env.t3.test"),

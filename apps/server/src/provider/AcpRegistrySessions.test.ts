@@ -290,8 +290,9 @@ it.effect(
           AgentSessionImporter.AgentSessionImporter,
           AgentSessionImporter.AgentSessionImporter.of({
             importRecentAgentThreads: () => Effect.die("unused"),
-            listSessions: () => Effect.die("unused"),
-            importSession: () => Effect.die("unused"),
+            listSessions: () => Effect.succeed({ sessions: [] }),
+            importSession: () =>
+              Effect.succeed({ threadId: ThreadId.make("thread:unused"), imported: false }),
             importNativeHistory: ({ threadId, workspaceRoot }) =>
               Effect.sync(() => repaired.push({ threadId, workspaceRoot })).pipe(Effect.as(1)),
           }),

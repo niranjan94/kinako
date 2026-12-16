@@ -387,6 +387,7 @@ function probe() {
         response.once("end", () => {
           resolve(response.statusCode >= 200 && response.statusCode < 300 ? "ready" : "not-ready");
         });
+        response.once("close", () => resolve("not-ready"));
       },
     );
     request.once("timeout", () => {
@@ -687,6 +688,9 @@ fi`;
 
 // The desktop app on the host also takes .launch.lock while it takes the home back from a managed server (DesktopHomeOwner.ts).
 const REMOTE_LAUNCH_SCRIPT = `set -eu
+# sh -s executes complete commands as they arrive. Parse the entire launch before
+# taking the lock, then exit without waiting for SSH to deliver EOF.
+{
 @@T3_NODE_ENV_SCRIPT@@
 STATE_KEY="$1"
 LAUNCHER_ID="\${2:-}"
@@ -1147,6 +1151,8 @@ if [ "$REMOTE_HOST" = "::1" ]; then
   REMOTE_HOST_FIELD='"remoteHost":"::1",'
 fi
 printf '{"remotePort":%s,%s"serverKind":"%s","networkAccess":%s}\\n' "$REMOTE_PORT" "$REMOTE_HOST_FIELD" "\${REMOTE_MANAGED:-managed}" "$NETWORK_ACCESS"
+exit 0
+}
 `;
 
 // SSH access already controls the remote account (it could run `auth session
@@ -1294,7 +1300,7 @@ export function buildRemoteNodeEnvScript(input?: RemoteT3RunnerOptions): string 
   );
 }
 
-function buildRemoteLaunchScript(input?: RemoteT3RunnerOptions): string {
+export function buildRemoteLaunchScript(input?: RemoteT3RunnerOptions): string {
   return applyScriptPlaceholders(REMOTE_LAUNCH_SCRIPT, {
     T3_UPDATE_MARKER_FILE: DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
     T3_UPDATE_TTL_MS: String(DESKTOP_UPDATE_IN_PROGRESS_TTL_MS),

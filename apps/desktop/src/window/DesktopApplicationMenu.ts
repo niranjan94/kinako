@@ -87,8 +87,29 @@ const trackLabel = (channel: DesktopUpdateChannel) =>
 const checkForUpdatesFromMenu = Effect.gen(function* () {
   const updates = yield* DesktopUpdates.DesktopUpdates;
   const electronDialog = yield* ElectronDialog.ElectronDialog;
-  const result = yield* updates.check("menu");
-  const updateState = result.state;
+  let updateState = (yield* updates.check("menu")).state;
+  while (updateState.status === "downloaded") {
+    const version = updateState.downloadedVersion ?? updateState.availableVersion;
+    const { response } = yield* electronDialog.showMessageBox({
+      type: "info",
+      title: m(msg("Update ready")),
+      message:
+        version === null
+          ? m(msg`A new version of ${{ app: FORK_DISPLAY_NAME }} is ready to install.`)
+          : m(msg`${{ app: FORK_DISPLAY_NAME }} ${{ version }} is ready to install.`),
+      detail: m(
+        msg`${{ app: FORK_DISPLAY_NAME }} will restart to install it. Any running tasks will be interrupted.`,
+      ),
+      buttons: [m(msg({ context: "button, restarts the app" })`Restart`), m(msg("Later"))],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (response !== 0) return;
+    if (version === null) return yield* updates.install.pipe(Effect.asVoid);
+    const result = yield* updates.installPrepared(version);
+    if (result.accepted || result.state.downloadedVersion === version) return;
+    updateState = result.state;
+  }
 
   if (updateState.status === "up-to-date") {
     yield* electronDialog.showMessageBox({
@@ -103,7 +124,9 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
     const { response } = yield* electronDialog.showMessageBox({
       type: "info",
       title: m(msg("Manual update required")),
-      message: m(msg`T3 Code ${{ version: updateState.availableVersion }} is available.`),
+      message: m(
+        msg`${{ app: FORK_DISPLAY_NAME }} ${{ version: updateState.availableVersion }} is available.`,
+      ),
       detail: m(
         msg(
           "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
@@ -147,23 +170,6 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
             ),
       buttons: [m(msg("OK"))],
     });
-  } else if (updateState.status === "downloaded") {
-    const version = updateState.downloadedVersion ?? updateState.availableVersion;
-    const { response } = yield* electronDialog.showMessageBox({
-      type: "info",
-      title: m(msg("Update ready")),
-      message:
-        version === null
-          ? m(msg`A new version of ${{ app: FORK_DISPLAY_NAME }} is ready to install.`)
-          : m(msg`${{ app: FORK_DISPLAY_NAME }} ${{ version }} is ready to install.`),
-      detail: m(
-        msg`${{ app: FORK_DISPLAY_NAME }} will restart to install it. Any running tasks will be interrupted.`,
-      ),
-      buttons: [m(msg({ context: "button, restarts the app" })`Restart`), m(msg("Later"))],
-      defaultId: 0,
-      cancelId: 1,
-    });
-    if (response === 0) yield* updates.install;
   } else if (updateState.status === "error") {
     yield* electronDialog.showMessageBox({
       type: "warning",

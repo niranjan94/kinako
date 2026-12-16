@@ -9,6 +9,7 @@ Open the command palette (`Cmd/Ctrl+K`) and run **Use T3 Code in another app (MC
 - Cloud assistants (like ChatGPT or Claude) require a [public route](./remote-access.md#public-routes-with-your-cloudflare-account) turned on for the environment.
 - When the app opens its sign-in page, choose **Get code** in the wizard and paste the code there. A code works once, for 5 minutes, and approves only the level you chose.
 - To also reach other machines through the same connection, [link them](./remote-access.md#link-another-environment).
+- On a headless host, run `t3 mcp url` to print the running server's MCP endpoint. Use `t3 mcp url --json` to also see whether the URL uses T3 Connect.
 - To copy the raw MCP endpoint (`https://<environment-address>/mcp`) of the machine you are on, use **MCP URL** in **Settings → Sharing & access**: it is the T3 Connect address when the tunnel is on, otherwise a `localhost` or `https://` address. For a saved remote environment, open its menu in **Settings → Environments → Copy MCP URL**. OAuth requires `https://` or `localhost` (plain `http://` LAN/Tailscale addresses cannot complete OAuth).
 
 ### CLI clients and ChatGPT

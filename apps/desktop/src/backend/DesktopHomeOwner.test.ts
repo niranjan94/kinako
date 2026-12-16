@@ -53,7 +53,7 @@ const withTempHome = <A, E>(
 
 describe("DesktopHomeOwner.homeOwnedMessage", () => {
   it("renders Kinako recovery commands when the owner is unavailable", () => {
-    const message = DesktopHomeOwner.homeOwnedMessage(Option.none());
+    const message = DesktopHomeOwner.homeOwnedMessage(Option.none(), "/home/me/.kinako");
     assert.include(message, "Another Kinako server");
     assert.include(message, "`kinako service uninstall`");
     assert.include(message, "`npx kinako-cli@nightly`");
@@ -203,4 +203,23 @@ describe("DesktopHomeOwner.awaitHomeAvailable", () => {
       }).pipe(Effect.scoped),
     ),
   );
+});
+
+describe("DesktopHomeOwner.homeOwnedMessage", () => {
+  it("gives a background service owner a stop command that names the T3 home", () => {
+    const message = DesktopHomeOwner.homeOwnedMessage(
+      Option.some({ pid: 24684, port: 3773, serviceManaged: true, serverVersion: "0.1.16" }),
+      "C:\\Users\\me\\.t3",
+    );
+    assert.match(message, /kinako service uninstall --base-dir \S+/);
+    assert.include(message, 'kinako service uninstall --base-dir "C:\\Users\\me\\.t3"');
+  });
+
+  it("names a known home when no owner is recorded, and stays generic when the home is unknown", () => {
+    assert.include(
+      DesktopHomeOwner.unknownHomeOwnerMessage("/home/me/.t3"),
+      '`--base-dir "/home/me/.t3"`',
+    );
+    assert.notInclude(DesktopHomeOwner.unknownHomeOwnerMessage(null), '--base-dir "');
+  });
 });

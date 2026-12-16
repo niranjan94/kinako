@@ -202,17 +202,19 @@ describe("auth access commands", () => {
       Effect.gen(function* () {
         const { calls, layer } = yield* makeAccessHarness({ remotePrepared: true });
         const pairings: Array<ConnectionOnboarding.PairingConnectionInput> = [];
+        // The new route's host is unreachable, so every connection attempt is blocked.
+        const blocked = Effect.fail(
+          new ConnectionBlockedError({ reason: "configuration", detail: "unreachable" }),
+        );
         const onboarding = ConnectionOnboarding.ConnectionOnboarding.of({
           registerPairing: (input) => {
             pairings.push(input);
-            return Effect.fail(
-              new ConnectionBlockedError({ reason: "configuration", detail: "unreachable" }),
-            );
+            return blocked;
           },
-          registerSsh: () => Effect.die("unused"),
-          pairDirectly: () => Effect.die("unused"),
-          updateBearer: () => Effect.die("unused"),
-          reaches: () => Effect.die("unused"),
+          registerSsh: () => blocked,
+          pairDirectly: () => blocked,
+          updateBearer: () => blocked,
+          reaches: () => Effect.succeed(false),
         });
 
         const exit = yield* addRouteOverConnection({

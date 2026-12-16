@@ -15,6 +15,7 @@ import {
   TurnItemId,
 } from "@t3tools/contracts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
 import type {
   ConversationSummaryGenerationInput,
   TurnRecapGenerationInput,
@@ -238,15 +239,10 @@ function makeTextGeneration(
   fail = false,
   failRecap = false,
 ): TextGeneration.TextGeneration["Service"] {
-  const unused = (operation: string) => () =>
-    Effect.die(new Error(`${operation} is unused in conversation summary tests`));
   return TextGeneration.TextGeneration.of({
-    generateCommitMessage: unused("generateCommitMessage"),
-    generatePrContent: unused("generatePrContent"),
-    generateBranchName: unused("generateBranchName"),
-    generateThreadTitle: unused("generateThreadTitle"),
-    generateReviewGuide: unused("generateReviewGuide"),
-    generateTranscriptionPostProcessing: unused("generateTranscriptionPostProcessing"),
+    ...TextGenerationOperations.fromRunner("ConversationSummaryTest", (request) =>
+      Effect.die(new Error(`${request.operation} is unused in conversation summary tests`)),
+    ),
     generateTurnRecap: (input) =>
       Ref.update(recapRequests, (requests) => [...requests, input]).pipe(
         Effect.andThen(

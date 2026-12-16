@@ -31,7 +31,7 @@ const secretStore = Layer.succeed(
     get: (name) => Effect.sync(() => Option.fromUndefinedOr(secrets.get(name))),
     set: (name, value) => Effect.sync(() => void secrets.set(name, value)),
     remove: (name) => Effect.sync(() => void secrets.delete(name)),
-    create: () => Effect.die("unused"),
+    create: (name, value) => Effect.sync(() => void secrets.set(name, value)),
     getOrCreateRandom: () => Effect.die("unused"),
   }),
 );

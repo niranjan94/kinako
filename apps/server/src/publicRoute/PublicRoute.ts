@@ -2,6 +2,7 @@ import {
   PublicRouteError,
   PublicRouteHostname,
   type PublicRouteEnableInput,
+  type PublicRouteState,
   type PublicRouteStatus,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
@@ -269,3 +270,34 @@ export const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(PublicRoute, make);
+
+/** A route that is never configured from the test: enabling or disabling reports the given state. */
+export const layerTest = (
+  options: {
+    readonly hostname?: Effect.Effect<string | null>;
+    readonly state?: Effect.Effect<PublicRouteState>;
+  } = {},
+) => {
+  const getStatus = Effect.map(
+    options.state ?? Effect.succeed<PublicRouteState>("off"),
+    (state): PublicRouteStatus => ({
+      state,
+      hostname: null,
+      tunnelId: null,
+      originPort: 1,
+      detail: null,
+    }),
+  );
+  return Layer.succeed(
+    PublicRoute,
+    PublicRoute.of({
+      enable: Effect.fn("PublicRoute.enable")(() => getStatus),
+      disable: Effect.fn("PublicRoute.disable")(() => getStatus),
+      getStatus,
+      status: Stream.empty,
+      publicBaseUrl: Effect.map(options.hostname ?? Effect.succeed(null), (hostname) =>
+        hostname === null ? null : `https://${hostname}/`,
+      ),
+    }),
+  );
+};

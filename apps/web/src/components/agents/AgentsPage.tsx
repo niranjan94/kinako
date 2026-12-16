@@ -1,8 +1,10 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import { plural, part, T, useGT, useMessages } from "gt-react";
 import { useNavigate } from "@tanstack/react-router";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { useProjects, useThreadShells } from "../../state/entities";
+import { useProjects } from "../../state/entities";
+import { environmentThreadShells } from "../../state/threads";
 import { useEnvironments } from "../../state/environments";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { isElectron } from "../../env";
@@ -17,7 +19,7 @@ import { buildOfficeRoster, filterOfficeRoster, type OfficeScope } from "./offic
 export function AgentsPage() {
   const gt = useGT();
   const m = useMessages();
-  const threads = useThreadShells();
+  const threads = useAtomValue(environmentThreadShells.threadShellsAtom);
   const projects = useProjects();
   const { environments } = useEnvironments();
   const navigate = useNavigate();
