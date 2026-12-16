@@ -118,7 +118,7 @@ Some files cannot import TypeScript and repeat the values. Re-check them when me
 
 Thread handoff uses Kinako's Git author and temporary index names. The `refs/t3code/handoff/` namespace is shared with upstream because it travels in the Git bundle.
 
-The shared mark lives in `packages/shared/src/forkBrand.ts`. Run `vp run icons:export` to regenerate the raster icons, Icon Composer layers, and widget asset. The DMG backgrounds and Android activity notification drawable embed the paths directly. See [Brand icons](assets/README.md).
+The shared mark lives in `packages/shared/src/forkBrand.ts`. Run `vp run icons:export` to regenerate the raster icons, Icon Composer layers, widget asset, and the mobile welcome art (the iOS launch splash, the welcome intro's mark layers, and Nitro's static welcome image), which composites the mark over upstream's mark-free horizon layers. Rerun it when upstream changes those layers. The DMG backgrounds and Android activity notification drawable embed the paths directly. See [Brand icons](assets/README.md).
 
 Upstream code that grows a new `t3code://` link, `~/.t3` path, `t3` executable reference, `com.t3tools.t3code` ID, 3773 default, `t3.json` read, or user-visible "T3 Code" string needs the same treatment. Grep for them after each merge.
 

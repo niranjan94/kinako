@@ -223,6 +223,112 @@ async function exportAndroidIcons(outputs: Outputs) {
   }
 }
 
+// Layer slots from packages/client-runtime/src/welcomeMotion.ts, which places a 140 × 108 mark
+// on a 640 × 380 stage. The art is drawn at 3×.
+const welcomeScale = 3;
+const welcomeMarkWidth = 140 * welcomeScale;
+const welcomeMarkHeight = 108 * welcomeScale;
+const welcomeMarkSize = 84 * welcomeScale;
+
+async function renderWelcomeMark(stem: string, branch: string) {
+  const mark = await render(
+    svg(
+      `  <path fill="${stem}" d="${FORK_MARK_STEM_PATH}"/>
+  <path fill="${branch}" d="${FORK_MARK_BRANCH_PATH}"/>`,
+      FORK_MARK_VIEWBOX,
+    ),
+    welcomeMarkSize,
+  )
+    .png()
+    .toBuffer();
+  return sharp({
+    create: {
+      width: welcomeMarkWidth,
+      height: welcomeMarkHeight,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .composite([{ input: mark, gravity: "centre" }])
+    .png()
+    .toBuffer();
+}
+
+async function welcomeLayer(path: string, opacity = 1) {
+  return sharp(NodePath.join(root, path)).ensureAlpha(opacity).png().toBuffer();
+}
+
+function welcomeStage(background: string) {
+  return sharp({
+    create: { width: 640 * welcomeScale, height: 380 * welcomeScale, channels: 3, background },
+  });
+}
+
+const markSlot = (centerY: number) => ({
+  left: 320 * welcomeScale - welcomeMarkWidth / 2,
+  top: centerY * welcomeScale - welcomeMarkHeight / 2,
+});
+
+async function frameZeroSpark(path: string, rise: number) {
+  const scale = 0.7;
+  const width = Math.round(128 * welcomeScale * scale);
+  const height = Math.round(44 * welcomeScale * scale);
+  const x = 205;
+  const y = 826 - Math.sqrt(598 ** 2 - (x - 320) ** 2) + rise;
+  return {
+    input: await sharp(NodePath.join(root, path))
+      .resize(width, height)
+      .linear([1, 1, 1, 0.6], [0, 0, 0, 0])
+      .png()
+      .toBuffer(),
+    left: Math.round(x * welcomeScale - width / 2),
+    top: Math.round(y * welcomeScale - height / 2),
+  };
+}
+
+async function exportWelcomeArt(outputs: Outputs) {
+  const motion = "apps/mobile/assets/welcome-motion";
+  const themes = [
+    { dir: motion, splash: "welcome-dark", background: "#000000", stem: "#F8E6BF" },
+    { dir: `${motion}/light`, splash: "welcome-light", background: "#ffffff", stem: "#201611" },
+  ] as const;
+  // Frame 0 of the intro: the horizon sits 32 units below its slot at 28% opacity, and the spark
+  // starts at 70% size and 60% opacity. The lights and orbits are still invisible.
+  const rise = 32;
+  for (const theme of themes) {
+    const mark = await renderWelcomeMark(theme.stem, "#D99759");
+    outputs.set(`${theme.dir}/mark.png`, mark);
+    outputs.set(
+      `apps/mobile/assets/splash/${theme.splash}.png`,
+      await welcomeStage(theme.background)
+        .composite([
+          {
+            input: await welcomeLayer(`${theme.dir}/horizon.jpg`, 0.28),
+            left: 0,
+            top: rise * welcomeScale,
+          },
+          await frameZeroSpark(`${theme.dir}/spark.png`, rise),
+          { input: mark, ...markSlot(136 + rise) },
+        ])
+        .png()
+        .toBuffer(),
+    );
+    if (theme.background === "#000000") {
+      outputs.set(
+        "apps/mobile/assets/welcome.jpg",
+        await welcomeStage(theme.background)
+          .composite([
+            { input: await welcomeLayer(`${theme.dir}/horizon.jpg`), left: 0, top: 0 },
+            { input: await welcomeLayer(`${theme.dir}/orbits.png`), left: 0, top: 0 },
+            { input: mark, ...markSlot(136) },
+          ])
+          .jpeg({ quality: 90 })
+          .toBuffer(),
+      );
+    }
+  }
+}
+
 async function exportBrandIcons(check: boolean, androidOnly: boolean) {
   const outputs: Outputs = new Map();
   if (!androidOnly) {
@@ -236,6 +342,7 @@ async function exportBrandIcons(check: boolean, androidOnly: boolean) {
       "apps/mobile/assets/widget/T3Mark.svg",
       svg(monoMark("black"), FORK_MARK_VIEWBOX, 80),
     );
+    await exportWelcomeArt(outputs);
   }
   await exportAndroidIcons(outputs);
 
