@@ -39,13 +39,13 @@ import {
   type SidebarProjectPickerEntry,
   type SidebarProjectSnapshot,
 } from "~/sidebarProjectGrouping";
-import { useProjects, useVisibleThreadShells } from "~/state/entities";
+import { useProjects } from "~/state/entities";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { ProjectEnvironmentBadge } from "../ProjectEnvironmentBadge";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { isProjectPinShortcut, ProjectPinButton } from "../ProjectPinButton";
 import { useSortedProjectGroups } from "../CommandPaletteLookups";
-import { sortLogicalProjectsForSidebar } from "../Sidebar.logic";
+import { sortLogicalProjectsByRanks, useProjectSortRanks } from "~/hooks/useSidebarProjectGroups";
 import { useVirtualizedCombobox, VirtualizedComboboxList } from "../VirtualizedComboboxList";
 import {
   Combobox,
@@ -84,7 +84,7 @@ export function DraftHeroHeadline({
 }: DraftHeroHeadlineProps) {
   const gt = useGT();
   const projects = useProjects();
-  const threads = useVisibleThreadShells();
+  const recentRanks = useProjectSortRanks("updated_at", "visible");
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -134,7 +134,7 @@ export function DraftHeroHeadline({
   );
   const shouldShowProjectMenu = canChooseProject;
   const recentEntries = buildSidebarProjectPickerEntries({
-    groups: sortLogicalProjectsForSidebar(pickableGroups, threads, "updated_at").filter(
+    groups: sortLogicalProjectsByRanks(pickableGroups, recentRanks).filter(
       (group) => group.projectKey !== activeProjectKey,
     ),
     preferredProjectRef: activeProjectRef,

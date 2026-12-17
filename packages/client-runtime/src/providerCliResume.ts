@@ -19,7 +19,7 @@ function quotePosix(value: string): string {
 }
 
 function quotePowerShell(value: string): string {
-  return `'${value.replaceAll("'", "''")}'`;
+  return `'${value.replace(/['‘-‛]/g, "$&$&")}'`;
 }
 
 /** Quote a provider binary for the host shell, keeping a leading `~/` expandable. */

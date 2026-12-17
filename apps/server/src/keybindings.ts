@@ -355,7 +355,7 @@ const make = Effect.gen(function* () {
         decodedRule._tag === "Success" &&
         decodeResolvedKeybindingFromConfigExit(decodedRule.value)._tag === "Success"
       ) {
-        return { value: decodedRule.value, rule: decodedRule.value };
+        return { value: entry, rule: decodedRule.value };
       }
       return { value: entry, rule: null };
     });
@@ -636,10 +636,11 @@ const make = Effect.gen(function* () {
         const appendedReplacements = pendingLateDefaults.filter(
           (late) => late.replaceAlongsideWith && defaultsToAppend.includes(late.rule),
         );
+        // With no issues every entry decoded, so the written-back raw entries line up by index.
         const updatedConfig = customConfig.map(
-          (entry) =>
+          (entry, index) =>
             appendedReplacements.find((late) => isSameKeybindingRule(entry, late.alongside))
-              ?.replaceAlongsideWith ?? entry,
+              ?.replaceAlongsideWith ?? runtimeConfig.entries[index],
         );
         yield* writeConfigAtomically([...defaultsToAppend, ...updatedConfig]);
       }

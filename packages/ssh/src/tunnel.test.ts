@@ -10,6 +10,7 @@ import { assert, describe, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { AuthStandardClientScopes } from "@t3tools/contracts";
+import { DATABASE_MIGRATION_PROGRESS_MESSAGE } from "@t3tools/shared/databaseMigrationLog";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 import * as Clock from "effect/Clock";
@@ -1159,6 +1160,12 @@ case "$1" in
     case "$2" in
       pick-port) cat "$3" 2>/dev/null || printf '%s' "$4" ;;
       wait-ready)
+        if [ -f "$HOME/migration-timeouts" ]; then
+          printf '%s (4 of 14, long step)\n' "${DATABASE_MIGRATION_PROGRESS_MESSAGE}" >>"$HOME/.kinako/ssh-launch/server/server.log"
+          remaining=$(($(cat "$HOME/migration-timeouts") - 1))
+          if [ "$remaining" -gt 0 ]; then echo "$remaining" >"$HOME/migration-timeouts"; else rm -f "$HOME/migration-timeouts"; fi
+          exit 2
+        fi
         ticks=$(($4 / 100))
         while [ ! -f "$HOME/ready/$3" ]; do
           ticks=$((ticks - 1))
@@ -1194,9 +1201,12 @@ esac
     Effect.gen(function* () {
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const child = yield* spawner.spawn(
+        // The spawner kills a detached child's process group when it exits nonzero,
+        // which would take down a server a failed launch deliberately leaves running.
         ChildProcess.make("sh", args, {
           env: { PATH: hostPath, HOME: home },
           extendEnv: false,
+          detached: false,
         }),
       );
       const text = (stream: typeof child.stdout) =>
@@ -1266,8 +1276,9 @@ esac
       ),
     );
 
+    const tryLaunch = (stateKey: string) => run(home, [`${root}/launch.sh`, stateKey]);
     const launch = (stateKey: string) =>
-      run(home, [`${root}/launch.sh`, stateKey]).pipe(
+      tryLaunch(stateKey).pipe(
         Effect.map((result) => {
           assert.equal(result.exitCode, 0, result.stderr);
           return JSON.parse(result.stdout.trim().split("\n").at(-1) ?? "") as {
@@ -1300,6 +1311,7 @@ esac
       fs,
       home,
       executable,
+      tryLaunch,
       launch,
       stop,
       servers,
@@ -1336,6 +1348,25 @@ esac
         assert.isTrue((yield* host.servers)[0]?.alive);
         yield* host.stop(routeA);
         assert.isFalse((yield* host.servers)[0]?.alive);
+      }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+  );
+
+  it.live.skipIf(windowsHost)(
+    "leaves a migrating server running and reconnects to it once it answers",
+    () =>
+      Effect.gen(function* () {
+        const host = yield* makeHost();
+        yield* host.fs.writeFileString(`${host.home}/migration-timeouts`, "2");
+        const result = yield* host.tryLaunch(routeA);
+        assert.equal(result.exitCode, 1);
+        assert.include(result.stderr, "still upgrading");
+        const [server] = yield* host.servers;
+        assert.isTrue(server?.alive);
+
+        const reconnect = yield* host.launch(routeA);
+        assert.equal(reconnect.serverKind, "managed");
+        assert.equal(reconnect.remotePort, server?.port);
+        assert.equal((yield* host.servers).length, 1);
       }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 

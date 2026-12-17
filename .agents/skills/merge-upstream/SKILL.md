@@ -97,6 +97,10 @@ The mobile thread terminal menu is built by `buildThreadTerminalMenu` in `apps/m
 
 Worktree cleanup in `storageCleanup.ts` threads the fork's `WorktreeIncludeSource` through `localChangesReason` (after `rules`, before upstream's own parameters). Worktree checks always pass one, so `irreplaceableIgnoredFilesReason` is the path tests exercise: it streams `ls-files` like upstream's `firstIgnoredEntry`, dropping `node_modules` entries per line, and only then compares copies. Re-apply upstream's listing changes there too.
 
+Fork text generation operations (`generateTurnRecap`, `generateConversationSummary`) are part of `ProviderTextGeneration`. Anything upstream adds that forwards the interface by hand, such as `makeLazyProviderTextGeneration` in `provider-core/src/server/lazyAdapter.ts`, needs them forwarded too, and the effect outbox's `EFFECT_LANE_BY_TYPE` puts `run-recap.generate` and `thread-summary.generate` in the `titles` lane.
+
+`packages/ssh/src/tunnel.test.ts` spawns its fake host's shell with `detached: false`: the Effect spawner kills a detached child's process group when it exits nonzero, which would kill a server a failed launch deliberately leaves running.
+
 `ThreadTerminalDrawer` has a fork `view` prop (a panel shown in place of the terminals), so upstream locals named `view` in that component need another name.
 
 | Conflict                                                                                                                                                                             | Resolution                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -144,13 +148,13 @@ Worktree cleanup in `storageCleanup.ts` threads the fork's `WorktreeIncludeSourc
 pnpm install > "$S/install.log" 2>&1
 ```
 
-Typecheck every package. A clean merge still breaks fork code that calls something upstream renamed or moved, and upstream's Effect diagnostics (`effect-tsgo tsrs`) apply to fork-only files that the merge never touched, so expect errors well away from the conflicts. `vp run typecheck` runs each package's `typecheck` task (web and desktop define theirs in `vite.config.ts`) and caches per package:
+Typecheck the workspace. A clean merge still breaks fork code that calls something upstream renamed or moved, and upstream's Effect diagnostics (`effect-tsgo tsrs`) apply to fork-only files that the merge never touched, so expect errors well away from the conflicts. Packages no longer have their own `typecheck` task; `vp run check` reports type errors together with format, lint and the Effect rules across the whole workspace (run `vp run i18n:generate` first, or the regenerated catalogs show up as format errors):
 
 ```bash
-vp run typecheck > "$S/tc-all.log" 2>&1; echo "tc=$?"
+vp run check > "$S/check.log" 2>&1; echo "check=$?"
 ```
 
-Done when every package typechecks with zero errors.
+Done when `vp run check` reports zero errors.
 
 ## 5. Sweep for regressions and reverts
 
@@ -219,7 +223,7 @@ vp run knip:check > "$S/knip.log" 2>&1; echo "knip=$?"
 "${clean[@]}" vp run --filter t3 test > "$S/test-server.log" 2>&1; echo "server=$?"
 ```
 
-Run them on the Node version in the root `package.json` `engines` (older Node fails on missing APIs such as `Uint8Array.fromBase64`), with `HOME` pointed at an empty directory so tests do not read your real `~/.claude` settings, and `PLAYWRIGHT_BROWSERS_PATH` kept on the real cache. If upstream bumped Playwright or Electron, install the browser (`pnpm exec playwright install chromium` in `apps/web`) and Electron's binary first; a missing one fails whole files. These mirror CI's Lint, Test, Test web and Test server jobs (`.github/workflows/ci.yml`); if CI's commands change, follow them. Run them in the background where you can; the server suite is the long one. Typecheck is step 4's job. `clean` is an array because zsh does not word-split a string variable; an exit code of 127 means the suite never ran.
+Run them on the Node version in the root `package.json` `engines` (older Node fails on missing APIs such as `Uint8Array.fromBase64`), with `HOME` pointed at an empty directory so tests do not read your real `~/.claude` settings, and `PLAYWRIGHT_BROWSERS_PATH` kept on the real cache. If upstream bumped Playwright or Electron, install the browser (`pnpm exec playwright install chromium` in `apps/web`) and Electron's binary first; a missing one fails whole files. These mirror CI's Lint, Test, Test web and Test server jobs (`.github/workflows/ci.yml`); if CI's commands change, follow them. Run them in the background where you can; the server suite is the long one. Type errors are step 4's job. `clean` is an array because zsh does not word-split a string variable; an exit code of 127 means the suite never ran.
 
 `vp run` stops launching packages after the first failure, so a single known failure hides every package that had not started yet. Check the `vp run: N/M successful` line: every one of the M tasks must have printed a `Test Files` summary. If a known machine failure (below) stopped the run, rerun with that package excluded (for example `--filter '!./apps/desktop'`) until all the others report.
 

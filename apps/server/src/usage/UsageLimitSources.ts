@@ -17,7 +17,7 @@ import {
 } from "@t3tools/contracts";
 import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
-import { hubRoutes } from "@t3tools/shared/usageLimits";
+import { hubRoutes, windowLimitsModel } from "@t3tools/shared/usageLimits";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -43,7 +43,6 @@ import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretReso
 import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
 import * as Settings from "../serverSettings.ts";
-import { windowLimitsModel } from "../provider/claudeUsageLimits.ts";
 import { cliproxyBaseUrl, makeCliproxyApi } from "./cliproxyApi.ts";
 
 const decodeHttpQuotaJson = Schema.decodeUnknownEffect(Schema.fromJsonString(HttpQuotaResponse));
@@ -191,6 +190,9 @@ function missingManagementKey(config: UsageLimitSourceConfig): string {
     ? "No management key configured."
     : "Could not read the management key from its secret provider.";
 }
+
+// Each hub read makes management calls for every account, so minute-long health checks read it less often.
+const HUB_AUTOMATIC_READ_INTERVAL_MS = 5 * 60_000;
 
 /** @public */
 export const make = Effect.gen(function* () {
@@ -439,20 +441,30 @@ export const make = Effect.gen(function* () {
 
   // Serialize refreshes so slow old-settings reads cannot resurrect removed sources after newer refreshes.
   const refreshLock = yield* Semaphore.make(1);
-  const refreshSource = Effect.fn("UsageLimitSources.refresh")(
-    function* (sourceId?: UsageLimitSourceId) {
+  const refreshSources = Effect.fn("UsageLimitSources.refresh")(
+    function* (automatic: boolean, sourceId?: UsageLimitSourceId) {
       const settings = yield* settingsService.getSettings.pipe(
         Effect.orElseSucceed((): ServerSettings | null => null),
       );
       const entries = Object.entries(settings?.usageLimitSources ?? {}).filter(
         ([id, config]) => config.enabled && (sourceId === undefined || id === sourceId),
       );
+      const cached = yield* Ref.get(stateRef);
+      const now = DateTime.toEpochMillis(yield* DateTime.now);
       const snapshots = yield* Effect.forEach(
         entries,
-        ([id, config]) => readSource(id as UsageLimitSourceId, config),
+        ([id, config]) => {
+          const last =
+            automatic && config.kind === "cliproxy"
+              ? cached.find((source) => source.id === id)
+              : undefined;
+          return last && now - Date.parse(last.checkedAt) < HUB_AUTOMATIC_READ_INTERVAL_MS
+            ? Effect.succeed(last)
+            : readSource(id as UsageLimitSourceId, config);
+        },
         { concurrency: "unbounded" },
       );
-      yield* recordQuotaHistory(snapshots);
+      yield* recordQuotaHistory(snapshots.filter((snapshot) => !cached.includes(snapshot)));
       const previous = yield* Ref.get(stateRef);
       const next = keepLastGoodReadings(previous, snapshots);
       if (sourceId === undefined || !previous.some((source) => source.id === sourceId)) {
@@ -467,7 +479,9 @@ export const make = Effect.gen(function* () {
     refreshLock.withPermits(1),
     Effect.ignoreCause({ log: true }),
   );
-  const refresh = refreshSource();
+  const refresh = refreshSources(false);
+  const automaticRefresh = refreshSources(true);
+  const refreshSource = (id: UsageLimitSourceId) => refreshSources(false, id);
 
   // Shares the refresh lock so a stale in-flight read cannot overwrite a redemption.
   const consumeResetCredit = Effect.fn("UsageLimitSources.consumeResetCredit")(function* (
@@ -557,7 +571,7 @@ export const make = Effect.gen(function* () {
           ? backgroundPolicy.shouldRunScopeWork({ type: "provider-status" })
           : Effect.succeed(false),
       ),
-      Effect.flatMap((shouldRun) => (shouldRun ? refresh : Effect.void)),
+      Effect.flatMap((shouldRun) => (shouldRun ? automaticRefresh : Effect.void)),
       Effect.ignoreCause({ log: true }),
     ),
   ).pipe(Effect.forkScoped);

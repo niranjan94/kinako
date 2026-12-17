@@ -9,7 +9,7 @@ import {
   EnvironmentThemeId,
   environmentThemeFileHasColors,
 } from "@t3tools/contracts";
-import { FORK_CLI_NAME, FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
+import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { fromJsonStringPretty, fromLenientJson } from "@t3tools/shared/schemaJson";
 import { BUILT_IN_THEME_IDS, UNPUBLISHABLE_THEME_IDS } from "@t3tools/shared/themePalettes";
 import * as Config from "effect/Config";
@@ -35,6 +35,7 @@ import {
 import { expandHomePath, resolveBaseDir } from "../os-jank.ts";
 import { isProcessAlive, readPersistedServerRuntimeState } from "../serverRuntimeState.ts";
 import { baseDirFlag } from "./config.ts";
+import { resolveHostCliHint } from "./invocation.ts";
 
 const SparseSettings = Schema.Record(Schema.String, Schema.Unknown);
 const decodeSettingsJson = Schema.decodeUnknownEffect(fromLenientJson(SparseSettings));
@@ -178,10 +179,10 @@ export class ThemeIdFlagUnusedError extends Schema.TaggedError<ThemeIdFlagUnused
 
 export class ThemeTargetMissingError extends Schema.TaggedError<ThemeTargetMissingError>()(
   "ThemeTargetMissingError",
-  {},
+  { clearCommand: Schema.String },
 ) {
   override get message(): string {
-    return `Provide a theme id or file, or run \`${FORK_CLI_NAME} theme clear\` to remove the theme.`;
+    return `Provide a theme id or file, or run \`${this.clearCommand}\` to remove the theme.`;
   }
 }
 
@@ -202,7 +203,7 @@ export const resolveSettingsPaths = Effect.fn(function* (explicitBaseDir: Option
     baseDirIsExplicit: Option.isSome(configuredBaseDir),
   });
   // A dev server with an implicit home keeps its state in `dev`; follow it unless a
-  // `userdata` server is running too, the same order `t3 pair` checks.
+  // `userdata` server is running too, the same order `kinako pair` checks.
   let derivedPaths = userdataPaths;
   if (
     Option.isNone(configuredBaseDir) &&
@@ -488,7 +489,9 @@ const themeSetCommand = Command.make("set", {
       const fs = yield* FileSystem.FileSystem;
       let target = yield* expandHomePath(flags.theme.trim());
       if (target.length === 0) {
-        return yield* new ThemeTargetMissingError();
+        return yield* new ThemeTargetMissingError({
+          clearCommand: yield* resolveHostCliHint("theme clear", flags.baseDir),
+        });
       }
       const paths = yield* resolveSettingsPaths(flags.baseDir);
 

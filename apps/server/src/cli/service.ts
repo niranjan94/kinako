@@ -441,6 +441,7 @@ const serviceProtectCommand = Command.make("protect", {
             return yield* Console.log(unsupported);
           }
           const userUnitDir = (yield* Path.Path).dirname(unitPath);
+          const restart = yield* resolveHostCliHint("service restart", flags.baseDir);
 
           if (flags.undo) {
             const installed = yield* ServiceProtection.installedProtection(
@@ -466,7 +467,7 @@ const serviceProtectCommand = Command.make("protect", {
               return;
             yield* ServiceProtection.removeProtection(installed);
             return yield* Console.log(
-              `Removed ${FORK_DISPLAY_NAME} service protection. The server's OOM score returns to normal after \`${FORK_CLI_NAME} service restart\`.`,
+              `Removed ${FORK_DISPLAY_NAME} service protection. The server's OOM score returns to normal after \`${restart}\`.`,
             );
           }
 
@@ -506,8 +507,8 @@ const serviceProtectCommand = Command.make("protect", {
           yield* ServiceProtection.applyProtection(plan);
           yield* Console.log(
             memoryController
-              ? `Protected ${FORK_DISPLAY_NAME}. Memory protection applies now; the server takes its OOM score after \`${FORK_CLI_NAME} service restart\`. Undo with \`${FORK_CLI_NAME} service protect --undo\`.`
-              : `Protected ${FORK_DISPLAY_NAME}'s OOM score; the server takes it after \`${FORK_CLI_NAME} service restart\`. Memory protection applies once the kernel's memory controller is enabled. Undo with \`${FORK_CLI_NAME} service protect --undo\`.`,
+              ? `Protected ${FORK_DISPLAY_NAME}. Memory protection applies now; the server takes its OOM score after \`${restart}\`. Undo with \`${FORK_CLI_NAME} service protect --undo\`.`
+              : `Protected ${FORK_DISPLAY_NAME}'s OOM score; the server takes it after \`${restart}\`. Memory protection applies once the kernel's memory controller is enabled. Undo with \`${FORK_CLI_NAME} service protect --undo\`.`,
           );
         }).pipe(Effect.provide(ProcessRunner.layer)),
       );
