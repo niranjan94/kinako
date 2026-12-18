@@ -105,7 +105,7 @@ import { FORK_CLI_NAME, FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { type GitManagerFailureReason, GitManagerServiceError } from "@t3tools/contracts";
 import { graphemePrefix } from "../utils/graphemePrefix.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
-import { isNonRepositoryGitStderr } from "../vcs/GitVcsDriverCore.ts";
+import { isAliasOfUpstreamHead, isNonRepositoryGitStderr } from "../vcs/GitVcsDriverCore.ts";
 import * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
@@ -2535,7 +2535,13 @@ export const make = Effect.gen(function* () {
     if (headContext.headBranch === details.branch || tracksForkHead) {
       return { headContext, lookup: true };
     }
+    // A push publishes any other branch under its own name, so a differently named upstream is the
+    // base it was cut from, and that base's own pull requests are not this branch's.
+    const upstreamIsOwnHead =
+      isPullRequestWorktreeLocalBranchName(details.branch) ||
+      isAliasOfUpstreamHead(details.branch, headContext.headBranch, details.upstreamRef ?? "");
     const upstreamHeadIsBase =
+      !upstreamIsOwnHead ||
       headContext.headBranch === details.defaultBranch ||
       (details.defaultBranch === null &&
         (headContext.headBranch === "main" || headContext.headBranch === "master")) ||
@@ -3043,6 +3049,7 @@ export const make = Effect.gen(function* () {
       kind: "phase_started",
       phase: "commit",
       label: "Committing...",
+      ...(preResolvedSuggestion && branch ? { createdBranch: branch } : {}),
     });
 
     let currentHookName: string | null = null;

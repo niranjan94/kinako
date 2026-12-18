@@ -4,10 +4,10 @@ import type {
   OrchestrationV2ConversationSummaryDirection,
   ProviderThreadId,
   ScopedThreadRef,
-  ServerProviderSkill,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
+import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
 import { ChevronDownIcon, ListCollapseIcon, RotateCcwIcon } from "lucide-react";
 import { mSource, plural, part, msg, T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
@@ -142,7 +142,7 @@ function SummarizedTurns(props: {
   readonly runIds: ReadonlyArray<ConversationSummaryItem["range"]["coveredRunIds"][number]>;
   readonly markdownCwd: string | undefined;
   readonly threadRef: ScopedThreadRef | null;
-  readonly skills: ReadonlyArray<ServerProviderSkill>;
+  readonly skills: ReadonlyArray<ProviderMentionSkill>;
 }) {
   const gt = useGT();
   const history = useRunHistory({
@@ -191,7 +191,7 @@ export function ConversationSummaryRow(props: {
   readonly environmentId: EnvironmentId;
   readonly markdownCwd: string | undefined;
   readonly threadRef: ScopedThreadRef | null;
-  readonly skills: ReadonlyArray<ServerProviderSkill>;
+  readonly skills: ReadonlyArray<ProviderMentionSkill>;
   readonly disabled: boolean;
 }) {
   const gt = useGT();

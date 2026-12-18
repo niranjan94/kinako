@@ -1014,8 +1014,9 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     },
   });
   // Claude Code lists gateway models only while its one gateway cache holds this base URL, and
-  // then all of them, including those already configured as custom models.
-  return claudeSettings.hubModels === undefined && !hasNonCatalogModels
+  // then all of them, including those already configured as custom models. First-party
+  // Anthropic has no gateway cache, so its list is complete.
+  return claudeSettings.hubModels === undefined && customApiEndpoint && !hasNonCatalogModels
     ? { ...provider, modelsIncomplete: true }
     : provider;
 });

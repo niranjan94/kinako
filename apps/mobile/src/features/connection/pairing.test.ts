@@ -1,3 +1,10 @@
+import {
+  FORK_DEV_URL_SCHEME,
+  FORK_NITRO_DEV_URL_SCHEME,
+  FORK_NITRO_URL_SCHEME,
+  FORK_PREVIEW_URL_SCHEME,
+  FORK_URL_SCHEME,
+} from "@t3tools/shared/forkBrand";
 import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -32,10 +39,16 @@ describe("buildPairingUrl", () => {
 });
 
 describe("extractPairingUrlFromQrPayload", () => {
-  it("unwraps mobile deep links that carry an encoded pairing url", () => {
+  it.each([
+    FORK_URL_SCHEME,
+    FORK_DEV_URL_SCHEME,
+    FORK_PREVIEW_URL_SCHEME,
+    FORK_NITRO_URL_SCHEME,
+    FORK_NITRO_DEV_URL_SCHEME,
+  ])("unwraps %s:// deep links that carry an encoded pairing url", (scheme) => {
     expect(
       extractPairingUrlFromQrPayload(
-        "kinako://pair?pairingUrl=https%3A%2F%2Fremote.example.com%2Fpair%23token%3Dpairing-token",
+        `${scheme}://pair?pairingUrl=https%3A%2F%2Fremote.example.com%2Fpair%23token%3Dpairing-token`,
       ),
     ).toBe("https://remote.example.com/pair#token=pairing-token");
   });

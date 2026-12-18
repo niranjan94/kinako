@@ -13,7 +13,7 @@ import { m } from "../../i18n/messages.ts";
 // apps/mobile's features/connection/pairing.ts.
 
 const MOBILE_PAIRING_URL_PARAM = "pairingUrl";
-const PAIRING_QR_PROTOCOLS = new Set([
+const MOBILE_PAIRING_DEEP_LINK_PROTOCOLS = new Set([
   `${FORK_URL_SCHEME}:`,
   `${FORK_DEV_URL_SCHEME}:`,
   `${FORK_PREVIEW_URL_SCHEME}:`,
@@ -76,7 +76,7 @@ export function extractPairingUrlFromQrPayload(payload: string): string {
   if (!trimmed) throw new Error(m(msg("Scanned QR code did not contain a pairing URL.")));
   try {
     const url = new URL(trimmed);
-    if (PAIRING_QR_PROTOCOLS.has(url.protocol)) {
+    if (MOBILE_PAIRING_DEEP_LINK_PROTOCOLS.has(url.protocol)) {
       const pairingUrl = url.searchParams.get(MOBILE_PAIRING_URL_PARAM)?.trim() ?? "";
       if (pairingUrl.length > 0) return pairingUrl;
     }

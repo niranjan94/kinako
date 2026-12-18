@@ -73,6 +73,14 @@ describe("parseAppLink", () => {
       kind: "settings",
       screen: { name: "NavigationTabs" },
     });
+    expect(parseAppLink(`${FORK_URL_SCHEME}://settings/navigation-tabs`)).toEqual({
+      kind: "settings",
+      screen: { name: "NavigationTabs" },
+    });
+    expect(parseAppLink(`${FORK_URL_SCHEME}://settings/organization`)).toEqual({
+      kind: "settings",
+      screen: { name: "General" },
+    });
     expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://settings/diagnostics`)).toEqual({
       kind: "settings",
       screen: { name: "Diagnostics" },
@@ -217,6 +225,7 @@ describe("parseAppLink", () => {
     expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://unknown/env/run`)).toBeNull();
     expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://workflows/env`)).toBeNull();
     expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://pull-requests/env/proj/repo/abc`)).toBeNull();
+    expect(parseAppLink(`${FORK_URL_SCHEME}://settings/constructor`)).toBeNull();
   });
 });
 

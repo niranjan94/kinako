@@ -91,7 +91,7 @@ On Linux, `apps/server/src/bin.ts` writes `FORK_CLI_NAME` to `/proc/self/comm`, 
 
 Thread groups are upstream's (`ThreadGroup` `{ id, name }`, Labs → Thread groups); the fork has no grouping of its own, so take upstream's grouping code as it is. Fork migration 7 converts the string groups older Kinako builds stored. `apps/mobile/src/state/thread-list-environments.ts` stays upstream's re-export; a local copy there drops upstream's reconnect stability. When upstream moves a mobile or web module into client-runtime, move the fork's additions with it.
 
-Kinako Auto is the `host-auto` runtime mode. Providers list it in `supportedRuntimeModes` beside their own modes, and `hostAutoBaseRuntimeMode` runs it on the provider's own `auto` when one exists. When upstream adds a mode to a provider's list, keep `host-auto` in it, and keep `docs/user/permission-modes.md` accurate about which providers lack their own Auto.
+Kinako Auto is the `host-auto` runtime mode. Providers list it in `supportedRuntimeModes` beside their own modes, and `hostAutoBaseRuntimeMode` runs it on the provider's own `auto` when one exists. When upstream adds a mode to a provider's list, keep `host-auto` in it, and keep `docs/user/permission-modes.md` accurate about which providers lack their own Auto. Codex's `CODEX_RUNTIME_MODE_SANDBOX_MODES` maps `host-auto` to `workspace-write`, the sandbox of the mode it runs on.
 
 The mobile thread terminal menu is built by `buildThreadTerminalMenu` in `apps/mobile/src/features/terminal/terminalMenu.ts`. The fork's Databases entry (`onOpenDatabase`) lives there, ahead of the terminals group.
 
