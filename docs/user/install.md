@@ -53,7 +53,7 @@ Manage the desktop app’s bundled command in **Settings → About**. Use **Add 
 
 ### Windows Subsystem for Linux
 
-Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL. Install your provider CLIs inside that distro. Kinako manages the server runtime there.
+Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL. Install your provider CLIs inside that distro. Kinako manages the server runtime there. With **WSL only** on, the `kinako` command installs inside that distro, where it uses the same server and data as the app.
 
 ## Mobile app
 

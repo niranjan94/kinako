@@ -1784,6 +1784,7 @@ function ChatsContent() {
         >
           <ThreadSearchRecents
             searches={searchHistory}
+            sidebarPane={inSidebar}
             onSelect={searchField.setText}
             onClear={() => void savePreferences({ threadSearchHistory: [] })}
           />

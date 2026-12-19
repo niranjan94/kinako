@@ -182,8 +182,6 @@ const wakeResult = F.result({ result: WAKE_ASSISTANT_TEXT, origin: { kind: "task
 interface ClaudeHarnessOptions {
   readonly settings?: ClaudeSettings;
   readonly environment?: NodeJS.ProcessEnv;
-  readonly configDir?: string;
-  readonly previousConfigDir?: string;
   readonly modelCatalog?: Effect.Effect<ClaudeModelCatalog>;
   readonly routeModelCatalog?: ClaudeAdapter.ClaudeAdapterOptions["routeModelCatalog"];
   readonly onSessionInit?: ClaudeAdapter.ClaudeAdapterOptions["onSessionInit"];
@@ -216,6 +214,24 @@ interface ClaudeTurnOptions {
   readonly creationSource?: ProviderAdapter.ProviderAdapterTurnMessage["creationSource"];
 }
 
+// A Claude home holding a saved conversation for each id, so resumeThread accepts them.
+const savedClaudeHome = Effect.fn("ClaudeAdapter.test.savedClaudeHome")(function* (
+  ...nativeIds: ReadonlyArray<string>
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const configDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-saved-" });
+  const projectDir = path.join(configDir, "projects", "-workspace");
+  yield* fileSystem.makeDirectory(projectDir, { recursive: true });
+  for (const nativeId of nativeIds) {
+    yield* fileSystem.writeFileString(
+      path.join(projectDir, `${nativeId}.jsonl`),
+      `{"type":"user","message":{"role":"user","content":"hello"},"sessionId":"${nativeId}"}\n`,
+    );
+  }
+  return { CLAUDE_CONFIG_DIR: configDir };
+});
+
 const makeClaudeHarness = Effect.fn("ClaudeAdapter.test.makeHarness")(function* (
   options: ClaudeHarnessOptions = {},
 ) {
@@ -243,10 +259,6 @@ const makeClaudeHarness = Effect.fn("ClaudeAdapter.test.makeHarness")(function* 
     idAllocator,
     queryRunner: fake.runner,
     resolveSettings: options.resolveSettings ?? NOOP_RESOLVE_SETTINGS,
-    ...(options.configDir === undefined ? {} : { configDir: options.configDir }),
-    ...(options.previousConfigDir === undefined
-      ? {}
-      : { previousConfigDir: options.previousConfigDir }),
     ...(options.modelCatalog === undefined ? {} : { modelCatalog: options.modelCatalog }),
     ...(options.routeModelCatalog === undefined
       ? {}
@@ -1357,45 +1369,8 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
-  it.effect.each([
-    {
-      name: "resumes a native session the CLI already holds, such as an imported one",
-      transcript: true,
-      expectedResume: "native-session-identity",
-      expectedSessionId: undefined,
-    },
-    {
-      name: "creates the native session when the config directory has no transcript for it",
-      transcript: false,
-      expectedResume: undefined,
-      expectedSessionId: "native-session-identity",
-    },
-  ])("native session identity: $name", ({ transcript, expectedResume, expectedSessionId }) =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const configDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-cfg-" });
-      if (transcript) {
-        const projectDir = path.join(configDir, "projects", "-workspace");
-        yield* fileSystem.makeDirectory(projectDir, { recursive: true });
-        yield* fileSystem.writeFileString(
-          path.join(projectDir, "native-session-identity.jsonl"),
-          "{}\n",
-        );
-      }
-      const h = yield* makeClaudeHarness({
-        configDir,
-        query: { sessionId: "native-session-identity" },
-      });
-      yield* h.startTurn("Respond ok", { providerTurnOrdinal: 1, nativeThreadHasTurns: false });
-      const opened = h.claude.latestOptions();
-      assert.equal(opened?.resume, expectedResume);
-      assert.equal(opened?.sessionId, expectedSessionId);
-    }).pipe(Effect.provide(layerAdapterTest)),
-  );
-
   it.effect(
-    "resumeThread fails for empty or missing imported transcripts and accepts saved ones",
+    "resumeThread fails for empty or missing transcripts in this Claude home and accepts saved ones",
     () =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
@@ -1436,50 +1411,51 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
           providerThread: withNative("native-thread-saved"),
         });
         assert.equal(saved.nativeThreadRef?.nativeId, "native-thread-saved");
-        const missing = yield* h.runtime.resumeThread({
-          providerThread: withNative("native-thread-missing"),
-        });
-        assert.equal(missing.nativeThreadRef?.nativeId, "native-thread-missing");
-        const missingImport = yield* Effect.flip(
-          h.runtime.resumeThread({
-            providerThread: withNative("native-thread-missing"),
-            importedNativeSession: true,
-          }),
+        const missing = yield* Effect.flip(
+          h.runtime.resumeThread({ providerThread: withNative("native-thread-missing") }),
         );
-        assert.equal(missingImport._tag, "ProviderAdapterResumeThreadError");
+        assert.equal(missing._tag, "ProviderAdapterResumeThreadError");
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
-  it.effect("resumeThread fails for a transcript left in the previous Claude Hub home", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const configDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-hub-" });
-      const previousConfigDir = path.join(configDir, "old-hub-home");
-      const previousProjectDir = path.join(previousConfigDir, "projects", "-workspace");
-      yield* fileSystem.makeDirectory(previousProjectDir, { recursive: true });
-      yield* fileSystem.writeFileString(
-        path.join(previousProjectDir, "native-thread-relocated.jsonl"),
-        `{"type":"user","message":{"role":"user","content":"hello"},"sessionId":"native-thread-relocated"}\n`,
-      );
-      const h = yield* makeClaudeHarness({
-        environment: { CLAUDE_CONFIG_DIR: configDir },
-        previousConfigDir,
-      });
-      const error = yield* Effect.flip(
-        h.runtime.resumeThread({
-          providerThread: {
-            ...h.providerThread,
-            nativeThreadRef: {
-              driver: ClaudeAdapter.CLAUDE_PROVIDER,
-              nativeId: "native-thread-relocated",
-              strength: "strong",
-            },
+  it.effect(
+    "a thread moved to an instance whose Claude home has no transcript for its session does not resume that session",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const configDir = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "t3-claude-other-home-",
+        });
+        const h = yield* makeClaudeHarness({
+          environment: { CLAUDE_CONFIG_DIR: configDir },
+          query: { sessionId: "native-thread-fresh" },
+        });
+        const providerThread: OrchestrationV2ProviderThread = {
+          ...h.providerThread,
+          providerSessionId: null,
+          nativeThreadRef: {
+            driver: ClaudeAdapter.CLAUDE_PROVIDER,
+            nativeId: "native-thread-not-in-this-home",
+            strength: "strong",
           },
-        }),
-      );
-      assert.equal(error._tag, "ProviderAdapterResumeThreadError");
-    }).pipe(Effect.provide(layerAdapterTest)),
+          status: "not_loaded",
+        };
+        const resumed = yield* Effect.result(
+          h.runtime.resumeThread({
+            threadId: h.threadId,
+            modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+            runtimePolicy: CLAUDE_TEST_RUNTIME_POLICY,
+            providerThread,
+          }),
+        );
+        if (resumed._tag === "Failure") return;
+        yield* h.startTurn("continue", {
+          providerThread: resumed.success,
+          providerTurnOrdinal: 2,
+          nativeThreadHasTurns: true,
+        });
+        assert.notEqual(h.claude.latestOptions()?.resume, "native-thread-not-in-this-home");
+      }).pipe(Effect.provide(layerAdapterTest)),
   );
 
   it.effect("syncs session title only when changed and retries a timed-out rename next turn", () =>
@@ -2860,7 +2836,9 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
               )
             : persisted;
 
-        const resumed = yield* makeClaudeHarness();
+        const resumed = yield* makeClaudeHarness({
+          environment: yield* savedClaudeHome(inherited.nativeThreadRef?.nativeId ?? ""),
+        });
         const providerThread = yield* resumed.runtime.resumeThread({ providerThread: inherited });
         yield* fileSystem.writeFile(
           path.join(resumed.attachmentsDir, attachmentRelativePath(document)!),
@@ -4182,6 +4160,17 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("keeps a running turn's catalog for a steer after a catalog refresh", () =>
+    Effect.gen(function* () {
+      const modelCatalog = yield* Ref.make(BUNDLED_CLAUDE_MODEL_CATALOG);
+      const h = yield* makeClaudeHarness({ modelCatalog: Ref.get(modelCatalog) });
+      const turn = yield* h.startTurn("Hello");
+      yield* Ref.set(modelCatalog, { models: [] });
+      yield* h.steerTurn(turn, "Keep going");
+      assert.equal(h.claude.offers()[1]?.message.content, "Ultrathink:\nKeep going");
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect(
     "applies live model/effort/fast changes beside a background shell, but refuses thinking or cleared effort",
     () =>
@@ -4959,6 +4948,7 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
             let linearStatus: "needs-auth" | "connected" = "needs-auth";
             const counts: Array<number> = [];
             const h = yield* makeClaudeHarness({
+              environment: yield* savedClaudeHome(NATIVE_SESSION),
               query: {
                 mcp: {
                   mcpServerStatus: Effect.sync(() => [{ name: "linear", status: linearStatus }]),
@@ -5951,6 +5941,52 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
       sdkResetSeconds: 60,
     },
     {
+      name: "429 short retry after",
+      status: 429,
+      cooldown: "short retry after",
+      seconds: 256,
+      proxy: true,
+      modelScoped: false,
+      result:
+        "API Error: Request rejected (429) · This request would exceed your account's rate limit. Please try again later. (retry after 4m16s)",
+    },
+    {
+      name: "429 short retry after without duration",
+      status: 429,
+      cooldown: "short retry after without duration",
+      seconds: 0,
+      proxy: true,
+      result:
+        "API Error: Request rejected (429) · This request would exceed your account's rate limit. Please try again later. (retry after unknown)",
+    },
+    {
+      name: "429 proxy retry after last error",
+      status: 429,
+      cooldown: "retry after last error",
+      seconds: 7706,
+      proxy: true,
+      result:
+        "API Error: Request rejected (429) · All credentials for model claude-opus-5-5 are cooling down (last error: rate_limit_error: This request would exceed your account's rate limit. Please try again later.) (retry after 2h8m26s)",
+    },
+    {
+      name: "429 proxy retry before last error",
+      status: 429,
+      cooldown: "retry before last error",
+      seconds: 60,
+      proxy: true,
+      result:
+        "API Error: Request rejected (429) · All credentials for model claude-opus-5-5 are cooling down via provider anthropic (retry after 1m) (last error: rate_limit_error (retry after 1h))",
+    },
+    {
+      name: "429 proxy nested retry",
+      status: 429,
+      cooldown: "nested retry",
+      seconds: 0,
+      proxy: true,
+      result:
+        "API Error: Request rejected (429) · All credentials for model claude-opus-5-5 are cooling down (last error: rate_limit_error (retry after 1h))",
+    },
+    {
       name: "429 proxy outer vs nested cooldown with an undated account rejection",
       status: 429,
       cooldown: "outer",
@@ -6022,7 +6058,9 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
         const modelReset = DateTime.formatIso(
           DateTime.makeUnsafe(DateTime.toEpochMillis(now) + row.seconds * 1_000),
         );
-        if (row.proxy) {
+        if ("modelScoped" in row && !row.modelScoped) {
+          assert.equal(terminal.modelCooldown, undefined);
+        } else if (row.proxy) {
           assert.equal(terminal.modelCooldown?.resetAt, modelReset);
           assert.equal(
             terminal.modelCooldown?.accountResetAt,

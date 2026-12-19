@@ -99,6 +99,12 @@ Worktree cleanup in `storageCleanup.ts` threads the fork's `WorktreeIncludeSourc
 
 Fork text generation operations (`generateTurnRecap`, `generateConversationSummary`) are part of `ProviderTextGeneration`. Anything upstream adds that forwards the interface by hand, such as `makeLazyProviderTextGeneration` in `provider-core/src/server/lazyAdapter.ts`, needs them forwarded too, and the effect outbox's `EFFECT_LANE_BY_TYPE` puts `run-recap.generate` and `thread-summary.generate` in the `titles` lane.
 
+The WSL-only CLI launcher and its install script in `apps/desktop/src/wsl/wslCliCommand.ts` are shell text built in TypeScript. The installed command, the runtime it execs (`$HOME/${FORK_HOME_DIR_NAME}/wsl-runtime/current/${FORK_CLI_NAME}`), the PATH and shadow checks, and the "has not started" message use the fork constants. Shell `${…}` inside those template literals stays escaped as `\${…}`. Upstream's WSL tests in `DesktopCliCommand.test.ts` assert the same names, so their fixtures use `kinako` and `.kinako`.
+
+`ManagedPolicy.test.ts` requires every manageable setting in `apps/server/src/policy/fixtures/current.json`. Keep the fork's entries (`autoReview*`, `decisionApis`, `worktreeIncludePatterns`) when upstream rewrites that fixture, and add one for any new fork setting.
+
+Claude resumes a session with a saved conversation through `resumeThread`, which marks it opened (upstream's `transcript === "conversation"` branch). The fork once also resumed on a first turn whenever the Claude home held a transcript; that check is gone, and the replay testkit pre-writes transcripts, so re-adding it breaks every Claude replay.
+
 `packages/ssh/src/tunnel.test.ts` spawns its fake host's shell with `detached: false`: the Effect spawner kills a detached child's process group when it exits nonzero, which would kill a server a failed launch deliberately leaves running.
 
 `ThreadTerminalDrawer` has a fork `view` prop (a panel shown in place of the terminals), so upstream locals named `view` in that component need another name.

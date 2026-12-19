@@ -11,7 +11,7 @@ import { useRef, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import {
   isAtomCommandInterrupted,
-  squashAtomCommandFailure,
+  atomCommandFailureMessage,
 } from "@t3tools/client-runtime/state/runtime";
 import { formatBytes } from "../../lib/formatBytes";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
@@ -24,7 +24,7 @@ import { useDebouncedValue } from "../../state/queries";
 import { AnimatedHeight } from "../AnimatedHeight";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
-import { mSource, msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { getMessages, mSource, msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import type { MessageResolver } from "../../i18n/messages";
 
@@ -540,7 +540,7 @@ function CleanupSection() {
             toastManager.add({
               type: "error",
               title: gt`Could not run cleanup on ${{ label: environment.label }}`,
-              description: String(squashAtomCommandFailure(result)),
+              description: atomCommandFailureMessage(result, await getMessages()),
             });
           }
         }),
@@ -655,15 +655,15 @@ function RecoverySnapshotsSection() {
     const input = { repository: snapshot.repository, ref: snapshot.ref };
     await (
       action === "discard"
-        ? discard({ environmentId, input }).then((result) => {
+        ? discard({ environmentId, input }).then(async (result) => {
             if (result._tag !== "Success" && !isAtomCommandInterrupted(result))
               toastManager.add({
                 type: "error",
                 title: gt`Could not discard the snapshot`,
-                description: String(squashAtomCommandFailure(result)),
+                description: atomCommandFailureMessage(result, await getMessages()),
               });
           })
-        : restore({ environmentId, input }).then((result) => {
+        : restore({ environmentId, input }).then(async (result) => {
             if (result._tag === "Success") {
               const { conflictedPaths, worktreePath } = result.value;
               toastManager.add(
@@ -683,7 +683,7 @@ function RecoverySnapshotsSection() {
               toastManager.add({
                 type: "error",
                 title: gt`Could not restore the snapshot`,
-                description: String(squashAtomCommandFailure(result)),
+                description: atomCommandFailureMessage(result, await getMessages()),
               });
             }
           })

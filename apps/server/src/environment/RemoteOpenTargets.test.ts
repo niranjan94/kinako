@@ -157,17 +157,23 @@ describe("RemoteOpenTargets", () => {
   it.effect.each([
     { binding: "LAN address only", ipv4: false, lan: true },
     { binding: "loopback only", ipv4: true, lan: false },
-  ])("matches LAN editor availability to sshd on the $binding", ({ ipv4, lan }) =>
-    Effect.gen(function* () {
-      const noTailscale = { exitCode: 1, stdout: "" };
-      const targets = yield* resolveTargets({
-        sshd: { ipv4, ipv6: false, lan },
-        tailscale: { status: noTailscale, prefs: noTailscale },
-        hostname: "bb-1",
-        username: "t3-user",
-      });
-      expect(targets.length > 0).toBe(lan);
-    }),
+  ])(
+    "advertises the Mac's Bonjour name only if sshd accepts LAN connections ($binding)",
+    ({ ipv4, lan }) =>
+      Effect.gen(function* () {
+        const noTailscale = { exitCode: 1, stdout: "" };
+        const targets = yield* resolveTargets({
+          sshd: { ipv4, ipv6: false, lan },
+          tailscale: { status: noTailscale, prefs: noTailscale },
+          platform: "darwin",
+          localHostName: "studio\n",
+          hostname: "buildbox",
+          username: "t3-user",
+        });
+        expect(targets).toEqual(
+          lan ? [{ kind: "mdns", host: "studio.local", username: "t3-user" }] : [],
+        );
+      }),
   );
 
   it.effect("advertises nothing when no sshd accepts and Tailscale SSH is off", () =>
