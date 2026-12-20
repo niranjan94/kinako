@@ -75,6 +75,8 @@ Workflow docs and the bundled `skills/t3-workflows/SKILL.md` use `~/.kinako/work
 
 The mobile recording instructions in `.agents/skills/launch-video/SKILL.md` use the `kinako-dev` scheme, and the warnings about live state there and in `.agents/skills/record-feature-clip/SKILL.md` name `~/.kinako`.
 
+Mobile URL matching in `apps/mobile/src/lib/appLinking.ts` builds its regexes from `APP_SCHEMES` (the fork's app, dev and preview schemes). Upstream writes these as `/^t3code(?:-dev|-preview)?:/` regex literals, which the scan does not catch; route any new one through `APP_SCHEMES`.
+
 Android media saves use the `Kinako` gallery folder in `T3NativeControlsModule.kt`. The confirmation in `apps/mobile/src/state/mediaActions.ts` gets that folder name from `FORK_DISPLAY_NAME`.
 
 The self-updater in `serviceLauncherClient.ts` uses `FORK_CLI_NAME` for POSIX launchers and Windows `.cmd` shims. Apply the same Windows shim name to installer bin, PATH, and recorded launcher discovery. The unit-rewriting patterns in `serviceLauncher.ts` (`SERVICE_UNIT_PROGRAMS`, `SERVICE_UNIT_LAUNCHER_COPY`) match the executable as `FORK_CLI_NAME` too; the scan misses a literal `t3` inside a regex there.

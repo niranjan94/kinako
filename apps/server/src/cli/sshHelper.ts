@@ -14,6 +14,7 @@ import packageJson from "../../package.json" with { type: "json" };
 import { compareExactServiceVersions, isExactServiceVersion } from "../cloud/serviceProtocol.ts";
 import * as DesktopUpdateMarker from "../desktopUpdate/DesktopUpdateMarker.ts";
 import { seedServiceState, serviceLauncherIsServing, stateDirOwned } from "../serviceLauncher.ts";
+import { ownerElsewhere } from "../serverOwnerMachine.ts";
 
 const canBind = (port: number) =>
   new Promise<boolean>((resolve) => {
@@ -215,6 +216,19 @@ const homeOwned = Command.make("home-owned", {
   ),
 );
 
+/** Prints the hostname of another machine whose server holds this home, or exits 1. */
+const ownerElsewhereCommand = Command.make("owner-elsewhere", {
+  baseDir: Argument.String("base-dir"),
+}).pipe(
+  Command.withHandler(({ baseDir }) =>
+    Effect.sync(() => {
+      const hostname = ownerElsewhere(baseDir);
+      if (hostname === undefined) process.exitCode = 1;
+      else process.stdout.write(hostname);
+    }),
+  ),
+);
+
 export const sshHelperCommand = Command.make("__ssh-helper").pipe(
   Command.unlisted,
   Command.withSubcommands([
@@ -224,6 +238,7 @@ export const sshHelperCommand = Command.make("__ssh-helper").pipe(
     seedServiceStateCommand,
     updateRemaining,
     homeOwned,
+    ownerElsewhereCommand,
     keepServer,
   ]),
 );

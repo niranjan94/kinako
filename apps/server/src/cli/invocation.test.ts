@@ -104,7 +104,44 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
         }),
       ).toBe("sudo /opt/t3/t3 browser setup");
 
-      // A global npm launcher runs the downloaded executable; PATH's CLI is that launcher.
+      // The POSIX install script execs the versioned runtime instead of symlinking it.
+      const runtime = path.join(home, `data/runtime/versions/1.0.0/${FORK_CLI_NAME}`);
+      const otherRuntime = path.join(home, `data/runtime/versions/0.9.0/${FORK_CLI_NAME}`);
+      const runtimeAlias = path.join(
+        home,
+        `${FORK_HOME_DIR_NAME}/runtime/versions/1.0.0/${FORK_CLI_NAME}`,
+      );
+      const installBin = path.join(home, "install-bin");
+      yield* fs.makeDirectory(path.dirname(runtime), { recursive: true });
+      yield* fs.makeDirectory(path.dirname(otherRuntime), { recursive: true });
+      yield* fs.makeDirectory(installBin, { recursive: true });
+      yield* fs.writeFileString(runtime, "", { mode: 0o755 });
+      yield* fs.writeFileString(otherRuntime, "", { mode: 0o755 });
+      yield* fs.symlink(path.join(home, "data"), path.join(home, FORK_HOME_DIR_NAME));
+      const installLauncher = path.join(installBin, FORK_CLI_NAME);
+      const installed = { node: runtime, entry: runtime, executable: true, path: installBin };
+      yield* fs.writeFileString(installLauncher, posixLauncherScript(runtimeAlias), {
+        mode: 0o755,
+      });
+      expect(yield* rootCommand(installed)).toBe(
+        `sudo env "PATH=$PATH" ${FORK_CLI_NAME} browser setup`,
+      );
+      const launcherAlias = path.join(home, "launcher-alias");
+      yield* fs.makeDirectory(launcherAlias, { recursive: true });
+      yield* fs.symlink(installLauncher, path.join(launcherAlias, FORK_CLI_NAME));
+      expect(yield* rootCommand({ ...installed, path: launcherAlias })).toBe(
+        `sudo env "PATH=$PATH" ${FORK_CLI_NAME} browser setup`,
+      );
+      yield* fs.writeFileString(installLauncher, posixLauncherScript(otherRuntime), {
+        mode: 0o755,
+      });
+      expect(yield* rootCommand(installed)).toBe(`sudo ${runtime} browser setup`);
+      yield* fs.writeFileString(installLauncher, posixLauncherScript(`./${FORK_CLI_NAME}`), {
+        mode: 0o755,
+      });
+      expect(yield* rootCommand(installed)).toBe(`sudo ${runtime} browser setup`);
+
+      // A global npm launcher runs the downloaded executable; PATH's `t3` is that launcher.
       const prefix = path.join(home, "npm");
       const npmLauncher = path.join(
         prefix,

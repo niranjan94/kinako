@@ -5,8 +5,10 @@ import {
   FORK_URL_SCHEME,
 } from "@t3tools/shared/forkBrand";
 
-const SCHEME_ONLY_URL = new RegExp(
-  `^(?:${[FORK_URL_SCHEME, FORK_DEV_URL_SCHEME, FORK_PREVIEW_URL_SCHEME].join("|")}):\\/*$`,
+const APP_SCHEMES = [FORK_URL_SCHEME, FORK_DEV_URL_SCHEME, FORK_PREVIEW_URL_SCHEME].join("|");
+const SCHEME_ONLY_URL = new RegExp(`^(?:${APP_SCHEMES}):\\/*$`);
+const NOTIFICATION_THREAD_URL = new RegExp(
+  `^(?:${APP_SCHEMES}):\\/\\/(threads\\/[^/?#]+\\/[^/?#]+)$`,
 );
 
 /**
@@ -62,6 +64,24 @@ export async function consumeInitialAppURL(input: {
  */
 const CLOUD_ONLY_LINK_PATH =
   /^[a-z][\w+.-]*:\/*(?:[^/]*\/--\/)?(?:connect-onboarding|settings\/(?:auth|waitlist))\/*$/i;
+
+/** Converts the cached Android notification URL to an app-relative thread path. */
+export function takeCachedAndroidNotificationPath(
+  linking: { getLinkingURL(): string | null; clearInitialURL(): void },
+  receivedURL?: string,
+): string | undefined {
+  const url = linking.getLinkingURL();
+  if (!url || (receivedURL !== undefined && receivedURL !== url)) return undefined;
+  const path = NOTIFICATION_THREAD_URL.exec(url)?.[1];
+  if (!path) return undefined;
+  linking.clearInitialURL();
+  try {
+    decodeURI(path);
+    return `/${path}`;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * A file path param spanning every remaining segment. React Navigation 7 has no `:param*`
