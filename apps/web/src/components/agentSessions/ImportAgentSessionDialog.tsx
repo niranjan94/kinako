@@ -21,7 +21,7 @@ import { waitForThreadShell } from "~/state/entities";
 import { serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Button } from "../ui/button";
 import {
@@ -245,7 +245,7 @@ function ImportAgentSessionDialog({ projectRef }: { readonly projectRef: ScopedP
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-foreground text-sm">{title}</p>
                       <p className="text-muted-foreground text-xs">
-                        {formatRelativeTimeLabel(session.updatedAt)}
+                        {formatRelativeTimeLabel(session.updatedAt, m)}
                       </p>
                       {isAgentSessionRecentlyActive(session, listState.loadedAtMs) ? (
                         <p className="text-warning-foreground text-xs">

@@ -11,7 +11,7 @@ import { useGT, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
-import { isLoopbackHostname } from "~/environments/primary";
+import { isLoopbackHostname } from "~/environments/primary/target";
 import type { EnvironmentPresentation } from "~/state/environments";
 import { serverEnvironment } from "~/state/server";
 import { usePreparedConnection } from "~/state/session";

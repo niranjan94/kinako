@@ -17,6 +17,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { AgentSessionListItem, ThreadId } from "@t3tools/contracts";
 import * as Haptics from "expo-haptics";
 import { msg, useGT, useMessages } from "gt-react-native";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -30,7 +31,6 @@ import { ScreenContent } from "../../components/ui/ScreenContent";
 import { Toolbar } from "../../components/ui/Toolbar";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { cn } from "../../lib/cn";
-import { relativeTime } from "../../lib/time";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
 import { useEnvironmentServerConfig, useProjects } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
@@ -304,9 +304,10 @@ function SessionRow(props: {
   readonly onPress: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const title = props.session.title.trim() || gt`Untitled session`;
   const providerLabel = props.session.provider === "claudeAgent" ? "Claude Code" : "Codex";
-  const subtitle = gt`${{ provider: providerLabel }} · ${{ time: relativeTime(props.session.updatedAt) }}`;
+  const subtitle = gt`${{ provider: providerLabel }} · ${{ time: formatRelativeTimeLabel(props.session.updatedAt, m) }}`;
   return (
     <Pressable
       accessibilityRole="button"

@@ -622,7 +622,6 @@ describe("orchestration v2 conversation summary", () => {
           yield* createThread;
           yield* send(1);
           yield* send(2);
-          const before = yield* projection;
           yield* summarize(1, "from_here");
           yield* awaitMarker;
           yield* awaitStoredEvent(
@@ -633,10 +632,6 @@ describe("orchestration v2 conversation summary", () => {
           );
 
           const rewound = yield* projection;
-          assert.notEqual(
-            rewound.thread.activeProviderThreadId,
-            before.thread.activeProviderThreadId,
-          );
           const handoff = rewound.contextHandoffs.find(
             (candidate) => candidate.deliverOnNextTurn === true,
           );

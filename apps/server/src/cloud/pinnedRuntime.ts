@@ -816,10 +816,7 @@ export const recordPinnedRuntimeLauncher = Effect.fn("cloud.pinned_runtime.recor
   },
 );
 
-const VERSION_EXECUTABLE_PATTERN = new RegExp(
-  `^(?!\\.\\.)[^\\\\/]+[\\\\/]${FORK_CLI_NAME}(?:\\.exe)?$`,
-  "i",
-);
+const VERSION_EXECUTABLE_NAMES = new Set([FORK_CLI_NAME, `${FORK_CLI_NAME}.exe`]);
 
 /** Whether `candidate` is a version's own executable, `<versionsDir>/<version>/kinako[.exe]`. */
 export function isVersionExecutable(
@@ -828,8 +825,18 @@ export function isVersionExecutable(
   candidate: string,
 ): boolean {
   const relative = path.relative(versionsDir, path.resolve(candidate));
-  // On another Windows drive, relative() returns the absolute path, like `D:\kinako.exe`.
-  return !path.isAbsolute(relative) && VERSION_EXECUTABLE_PATTERN.test(relative);
+  // On another Windows drive, relative() returns the absolute path, like `D:\kinako.exe`. Split on
+  // the host separator only: on POSIX a backslash is part of a filename.
+  const [version, executable, ...rest] = relative.split(path.sep);
+  return (
+    !path.isAbsolute(relative) &&
+    rest.length === 0 &&
+    !!version &&
+    !version.startsWith("..") &&
+    !version.includes("\\") &&
+    executable !== undefined &&
+    VERSION_EXECUTABLE_NAMES.has(executable.toLowerCase())
+  );
 }
 
 /** The executable a `kinako.cmd` shim written by the install script or `kinako update` runs. */

@@ -270,7 +270,7 @@ const config: ExpoConfig = {
       `applinks:${new URL(FORK_THREAD_LINK_ORIGIN).host}`,
     ],
     entitlements: {
-      "keychain-access-groups": [`$(AppIdentifierPrefix)${variant.iosBundleIdentifier}`],
+      "keychain-access-groups": [`$(AppIdentifierPrefix)${iosBundleIdentifier}`],
     },
     infoPlist: {
       UISupportedInterfaceOrientations: [

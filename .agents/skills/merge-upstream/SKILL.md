@@ -109,6 +109,14 @@ Claude resumes a session with a saved conversation through `resumeThread`, which
 
 `packages/ssh/src/tunnel.test.ts` spawns its fake host's shell with `detached: false`: the Effect spawner kills a detached child's process group when it exits nonzero, which would kill a server a failed launch deliberately leaves running.
 
+Checkpoint rollback keeps the provider thread row's id when a rewind replaces the native session, so ready next-turn summaries still target the right row. Do not bring back the fork's old block that re-pointed handoffs to the snapshot's provider thread id; `ConversationSummary.integration.test.ts` covers delivery.
+
+The remote install and launch locks use upstream's `REMOTE_LOCK_SCRIPT` (`t3_acquire_lock`/`t3_release_lock`) in `packages/ssh/src/tunnel.ts`, at the fork's `$LAUNCH_DIR/.launch.lock` and `$HOME/${FORK_HOME_DIR_NAME}` paths. Every server the launch starts under the lock, launcher and serve mode alike, closes the guard descriptor with `9>&-`.
+
+`scripts/install.sh` and `scripts/install.ps1` check for an already downloaded runtime by its executable, `kinako` or `kinako.exe`; `install.test.ts` fixtures match.
+
+Telemetry is opt-in: upstream tests that expect events once no `T3CODE_TELEMETRY_ENABLED` is set need the variable set to `true` instead.
+
 `ThreadTerminalDrawer` has a fork `view` prop (a panel shown in place of the terminals), so upstream locals named `view` in that component need another name.
 
 | Conflict                                                                                                                                                                             | Resolution                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |

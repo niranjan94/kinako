@@ -49,7 +49,7 @@ import { projectEnvironment } from "~/state/projects";
 import { formatEnvironmentQueryError } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -708,6 +708,7 @@ function SessionRow(props: {
   readonly onCheckedChange: (checked: boolean) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { session, result } = props;
   const label = providerLabel(session.provider);
   const imported =
@@ -747,7 +748,7 @@ function SessionRow(props: {
         ) : imported ? (
           gt`Imported`
         ) : (
-          formatRelativeTimeLabel(session.updatedAt)
+          formatRelativeTimeLabel(session.updatedAt, m)
         )}
       </span>
     </label>
