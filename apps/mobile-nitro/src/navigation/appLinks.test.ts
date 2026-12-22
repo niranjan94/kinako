@@ -226,6 +226,26 @@ describe("parseAppLink", () => {
     expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://workflows/env`)).toBeNull();
     expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://pull-requests/env/proj/repo/abc`)).toBeNull();
     expect(parseAppLink(`${FORK_URL_SCHEME}://settings/constructor`)).toBeNull();
+    expect(parseAppLink(`${FORK_URL_SCHEME}://settings/voice/advanced/extra`)).toBeNull();
+    expect(parseAppLink(`${FORK_URL_SCHEME}://settings/voice/other`)).toBeNull();
+    expect(parseAppLink(`${FORK_URL_SCHEME}://new/other`)).toBeNull();
+    expect(parseAppLink(`${FORK_URL_SCHEME}://new/project/extra`)).toBeNull();
+  });
+
+  it("maps classic thread-preferences, voice/advanced, and new/project links", () => {
+    expect(parseAppLink(`${FORK_URL_SCHEME}://settings/thread-preferences`)).toEqual({
+      kind: "settings",
+      screen: { name: "ServerSettings", page: "threads" },
+    });
+    expect(parseAppLink(`${FORK_THREAD_LINK_ORIGIN}/settings/voice/advanced`)).toEqual({
+      kind: "settings",
+      screen: { name: "VoiceAdvanced" },
+    });
+    expect(parseAppLink(`${FORK_URL_SCHEME}://new/project`)).toEqual({ kind: "new-chat" });
+    expect(parseAppLink(`${FORK_THREAD_LINK_ORIGIN}/new/project?prompt=Start+app`)).toEqual({
+      kind: "new-chat",
+      promptSearch: "prompt=Start+app",
+    });
   });
 });
 

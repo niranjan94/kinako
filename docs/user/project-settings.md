@@ -29,7 +29,7 @@ Configure worktrees in **Settings → Worktrees** (environment default or projec
 
 - **Projects inside another repository**: A project folder that sits inside a repository without being committed to it can't start a worktree; T3 Code names that repository's root instead of checking out the whole parent tree. Add the repository root as the project, or run `git init` in the folder and create an initial commit.
 
-- **Branch naming**: Choose a static prefix (default `t3/`), model-selected semantic prefix (`feat/`, `fix/`), or custom instructions. Falls back to the temporary branch name if generation fails or collides.
+- **Branch naming**: Choose a static prefix (default `t3/`), model-selected semantic prefix (`feat/`, `fix/`), or custom instructions. With a static prefix, a thread or task that already has a title gets its branch name from that title. Falls back to the temporary branch name if generation fails or collides.
 - **Submodules** (under Advanced): Defaults to recursive checkout; set to **Top level only** or **Skip** (or `"worktreeSubmodules"` in `kinako.json`) for repos with heavy nested submodules.
 - **Files to copy**: New worktrees contain only tracked files. List local files such as `.env*` or `certs/local/**` in `.gitignore` syntax in **Files to copy**, or commit a `.worktreeinclude` file at the repository root to share the list (the file replaces the setting; Claude Code and Conductor read the same file). Matching git-ignored files in the main checkout are copied in before any setup script runs; files git does not ignore are never copied.
 - **Sparse checkout**: Set `"worktreeSparsePatternsPath"` in `kinako.json` to a repo-relative file of Git sparse-checkout patterns (non-cone syntax; requires Git 2.35+; enables `extensions.worktreeConfig`). Set Submodules to **Skip** if you don't want submodules initialized under excluded paths.
@@ -44,7 +44,7 @@ Enable automatic cleanup in **Settings → Worktrees → Cleanup** (off by defau
 - **Safety**: Active sessions and shared worktrees are never removed. **Keep worktrees with local changes** defaults to **Uncommitted changes** (protects tracked edits and untracked files; removes ignored files like `.env`/build output). Choose **Any local files** (also protects ignored files except `node_modules`, and [files to copy](#worktree-settings) that still exist in the main checkout; turn off **Delete edited files to copy** to also protect copies edited in the worktree) or **Edited tracked files** (protects tracked edits only).
 - **Delete with deleted threads**: Enable **Delete worktrees with deleted threads** to automatically clean up safe worktrees once their last thread is deleted.
 - **Scratch folders**: Inactive and settled rules also apply to [no-project scratch folders](./thread-sidebar.md#start-without-a-project) (skipped if they contain a Git repo or enabled scheduled task). Because scratch files aren't in Git, deleted files cannot be recovered.
-- **Manual run**: Click **Delete now** to run rules immediately and inspect what was removed, kept, or orphaned (untracked folders are listed but never auto-deleted).
+- **Manual run**: Click **Delete now** in **Settings → Maintenance → Cleanup** to run rules immediately and inspect what was removed, kept, or orphaned (untracked folders are listed but never auto-deleted).
 - **Captures and logs**: Browser captures and rotated logs have separate machine-wide retention periods.
 
 ### Recovery snapshots

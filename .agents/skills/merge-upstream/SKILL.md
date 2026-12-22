@@ -87,6 +87,8 @@ Project defaults in `t3ProjectFileDefaults.ts` read `PROJECT_FILE_NAMES` in orde
 
 The desktop startup recovery window gets its display name and GitHub releases link from `FORK_DISPLAY_NAME` and `FORK_REPOSITORY`.
 
+Upstream keeps page markup and host scripts in raw files (`*.raw.html`, `*.raw.cjs`, desktop `*.html`) that cannot import `forkBrand`, so the fork fills a slot from the TypeScript that loads them: `__app__` from `FORK_DISPLAY_NAME` in `startup.raw.html` (`httpResponseErrorGuard.ts`), `codexAuthCallback.raw.html` (`CodexAuthCallbackPage.ts`) and `macPermissionHelper.html` (`MacPermissionHelper.ts`), and `homeDirName` from `FORK_HOME_DIR_NAME` in the prefix `sshDeviceScript.ts` writes ahead of `sshDevice.raw.cjs`. When upstream moves another inline page or script into a raw file, carry the fork's name over as a slot the same way; grep new raw files for `T3 Code` and `.t3`.
+
 The browser stream sends the full host setup command before closing the socket. Its short close reason uses `FORK_NPM_PACKAGE_NAME` with the `nightly` tag so older clients also suggest the Kinako launcher.
 
 On Linux, `apps/server/src/bin.ts` writes `FORK_CLI_NAME` to `/proc/self/comm`, so `ps`, `top` and `killall` tell Kinako's server apart from upstream's `t3`.

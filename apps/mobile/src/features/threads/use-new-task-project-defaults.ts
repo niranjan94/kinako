@@ -46,16 +46,22 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
     fileAccess.canReadFiles && hasWorkspace
       ? projectEnvironment.readFile({
           environmentId: project.environmentId,
-          input: { cwd: project.workspaceRoot, relativePath: FORK_PROJECT_FILE_NAME },
+          input: {
+            cwd: project.workspaceRoot,
+            relativePath: FORK_PROJECT_FILE_NAME,
+            allowMissing: true,
+          },
         })
       : null,
   );
   const forkProjectFileData = forkProjectFileQuery.data as ProjectReadFileResult | null;
+  // Older servers ignore allowMissing and fail the read of an absent file instead.
+  const forkProjectFileFound = forkProjectFileData !== null && forkProjectFileData.exists !== false;
   const upstreamProjectFileQuery = useEnvironmentQuery(
     fileAccess.canReadFiles &&
       hasWorkspace &&
       !forkProjectFileQuery.isPending &&
-      forkProjectFileData === null
+      !forkProjectFileFound
       ? projectEnvironment.readFile({
           environmentId: project.environmentId,
           input: {
@@ -67,8 +73,9 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
       : null,
   );
   const projectFilePending = forkProjectFileQuery.isPending || upstreamProjectFileQuery.isPending;
-  const t3ProjectFileData =
-    forkProjectFileData ?? (upstreamProjectFileQuery.data as ProjectReadFileResult | null);
+  const t3ProjectFileData = forkProjectFileFound
+    ? forkProjectFileData
+    : (upstreamProjectFileQuery.data as ProjectReadFileResult | null);
   const t3ProjectFile =
     t3ProjectFileData === null || t3ProjectFileData.exists === false || t3ProjectFileData.truncated
       ? null
@@ -92,11 +99,19 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   const defaultWorkspaceModeSettled =
     projectSettings.sources.defaultThreadEnvMode !== "environment" ||
     (!projectFilePending && !fileAccessPending);
+  const retryFailedProjectFile = () => {
+    if (forkProjectFileQuery.error !== null && !forkProjectFileQuery.isPending) {
+      forkProjectFileQuery.refresh();
+    } else if (upstreamProjectFileQuery.error !== null && !upstreamProjectFileQuery.isPending) {
+      upstreamProjectFileQuery.refresh();
+    }
+  };
   return {
     serverConfig,
     isScratch,
     projectSettings,
     defaultWorkspaceMode,
     defaultWorkspaceModeSettled,
+    retryFailedProjectFile,
   };
 }
