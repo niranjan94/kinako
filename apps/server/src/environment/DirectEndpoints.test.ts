@@ -18,7 +18,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import * as ManagedEndpointRuntime from "../cloud/ManagedEndpointRuntime.ts";
 import * as ServerConfig from "../config.ts";
@@ -27,6 +27,20 @@ import * as DirectEndpoints from "./DirectEndpoints.ts";
 import * as PrivateNetworkListener from "./PrivateNetworkListener.ts";
 import * as ServerEnvironment from "./ServerEnvironment.ts";
 import { resolveBoundEndpoints } from "./DirectEndpoints.ts";
+
+// A runner in a cloud answers the real metadata address; each test decides the cloud itself.
+vi.mock("node:net", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:net")>();
+  const connect = ((options: NodeNet.NetConnectOpts, ...rest: Array<never>) => {
+    if (!("host" in options) || options.host !== "169.254.169.254") {
+      return actual.connect(options, ...rest);
+    }
+    const socket = new actual.Socket();
+    process.nextTick(() => socket.emit("error", new Error("unreachable in tests")));
+    return socket;
+  }) as typeof actual.connect;
+  return { ...actual, connect, default: { ...actual, connect } };
+});
 
 const INTERFACES: ReturnType<typeof NodeOS.networkInterfaces> = {
   lo0: [
