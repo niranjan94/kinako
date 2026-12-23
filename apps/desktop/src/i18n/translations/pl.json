@@ -1,21 +1,11 @@
 {
   "eb7a98801da6a8d7": "Ten katalog domowy T3 jest niedostępny",
   "a296e790f9a214aa": ["Przełączyć na ", ["requestedApp"], "?"],
-  "0ce4afa127b42905": [
-    "Przełączenie zamknie ",
-    ["runningApp"],
-    ". Polecenia w lokalnych terminalach zostaną zatrzymane, a uruchomieni agenci mogą zostać przerwani."
-  ],
+  "0ce4afa127b42905": ["Przełączenie zamknie ", ["runningApp"], ". Polecenia w lokalnych terminalach zostaną zatrzymane, a uruchomieni agenci mogą zostać przerwani."],
   "ca6445ddae9080f7": ["Przełącz na ", ["requestedApp"]],
   "a1f25b9eb19f653d": ["Nie można przełączyć na ", ["requestedApp"]],
   "e596d72661bcd5cc": "Sprawdź, czy aplikacja jest nadal zainstalowana i czy masz uprawnienia do jej otwarcia.",
-  "bc6141a0927f0417": [
-    "Po tym komunikacie nastąpi zamknięcie ",
-    ["runningApp"],
-    ". Aby kontynuować, otwórz ",
-    ["requestedApp"],
-    " samodzielnie."
-  ],
+  "bc6141a0927f0417": ["Po tym komunikacie nastąpi zamknięcie ", ["runningApp"], ". Aby kontynuować, otwórz ", ["requestedApp"], " samodzielnie."],
   "64e0499bb84f2dbc": "Podaj główny adres URL działającego serwera deweloperskiego T3 Code na tym urządzeniu, w sieci LAN lub w sieci Tailscale.",
   "be9c862bf6362cf6": "Podaj pełną ścieżkę do folderu kompilacji z plikiem index.html.",
   "2fcf62b16083c240": "Nie udało się zapisać wyboru interfejsu",
@@ -89,17 +79,7 @@
   "2a756fa33474e953": "Uruchom ponownie",
   "ff98238d55935e08": "Nie udało się sprawdzić aktualizacji",
   "fd5639b545281ae6": "Nie można sprawdzić aktualizacji.",
-  "e370358afa225f8f": [
-    "Ta kompilacja ",
-    ["build"],
-    " nie może samodzielnie zaktualizować się z kanału ",
-    ["saved"],
-    ". Przełącz kanał aktualizacji z powrotem na ",
-    ["build"],
-    " albo użyj opcji Przejrzyj obok ustawienia Kanał aktualizacji, aby ponowić przełączenie na ",
-    ["saved"],
-    "."
-  ],
+  "e370358afa225f8f": ["Ta kompilacja ", ["build"], " nie może samodzielnie zaktualizować się z kanału ", ["saved"], ". Przełącz kanał aktualizacji z powrotem na ", ["build"], " albo użyj opcji Przejrzyj obok ustawienia Kanał aktualizacji, aby ponowić przełączenie na ", ["saved"], "."],
   "1f5f812f6dfbddce": "Wystąpił nieznany błąd. Spróbuj ponownie później.",
   "21f3082feec7a4a3": "Aktualizacje niedostępne",
   "f50c240922fc42a6": "Automatyczne aktualizacje są obecnie niedostępne.",
@@ -169,35 +149,12 @@
   "50423d47fe8e463f": "Ta kopia nie może instalować aktualizacji. Uruchom plik AppImage bezpośrednio lub zainstaluj pakiet .deb w Ubuntu lub Debianie.",
   "9836bb67559ddebc": "Otwórz stronę pobierania",
   "9b7f54e5cd7a2a77": ["Nie udało się uruchomić ", ["app"]],
-  "b3482fb91d936ac9": [
-    "Zarządzana zasada Twojej organizacji zablokowała uruchomienie ",
-    ["app"],
-    ". Przekaż poniższe szczegóły administratorowi IT."
-  ],
-  "aa6eeb9c240619e9": [
-    "Wersja ",
-    ["version"],
-    ". ",
-    ["app"],
-    " spróbuje ponownie w tle. Dzienniki: ",
-    ["logDir"]
-  ],
+  "b3482fb91d936ac9": ["Zarządzana zasada Twojej organizacji zablokowała uruchomienie ", ["app"], ". Przekaż poniższe szczegóły administratorowi IT."],
+  "aa6eeb9c240619e9": ["Wersja ", ["version"], ". ", ["app"], " spróbuje ponownie w tle. Dzienniki: ", ["logDir"]],
   "ed48b2c65dbadf71": ["Nie udało się uruchomić ", ["app"]],
-  "8b6a7c81a34ea09c": [
-    "Ta wersja ",
-    ["app"],
-    " nie obsługuje historii migracji bazy danych. Użyj wersji, która ostatnio zapisała dane w tej bazie, lub zainstaluj zgodną aktualizację."
-  ],
-  "9849139077027e9d": [
-    "Przy tym uruchomieniu ",
-    ["app"],
-    " użyje backendu Windows i spróbuje ponownie z WSL przy następnym starcie aplikacji."
-  ],
-  "d1b4b439c7bb4723": [
-    "Przechodzimy na backend Windows, aby ",
-    ["app"],
-    " mógł się otworzyć. Po naprawieniu dystrybucji WSL włącz ponownie backend WSL w Ustawienia > Udostępnianie i dostęp."
-  ],
+  "8b6a7c81a34ea09c": ["Ta wersja ", ["app"], " nie obsługuje historii migracji bazy danych. Użyj wersji, która ostatnio zapisała dane w tej bazie, lub zainstaluj zgodną aktualizację."],
+  "9849139077027e9d": ["Przy tym uruchomieniu ", ["app"], " użyje backendu Windows i spróbuje ponownie z WSL przy następnym starcie aplikacji."],
+  "d1b4b439c7bb4723": ["Przechodzimy na backend Windows, aby ", ["app"], " mógł się otworzyć. Po naprawieniu dystrybucji WSL włącz ponownie backend WSL w Ustawienia > Udostępnianie i dostęp."],
   "2ee3f4d3ec5661ef": [
     "Another ",
     ["app"],
@@ -249,19 +206,7 @@
     ["app"],
     " ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
   ],
-  "3f489782f7d39b5d": [
-    "Usługa w tle ",
-    ["app"],
-    " korzysta z tego katalogu domowego T3 (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). Zatrzymaj ją poleceniem `",
-    ["command"],
-    "`, a następnie otwórz ",
-    ["app"],
-    " ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
-  ],
+  "3f489782f7d39b5d": ["Usługa w tle ", ["app"], " korzysta z tego katalogu domowego T3 (PID ", ["pid"], ", port ", ["port"], "). Zatrzymaj ją poleceniem `", ["command"], "`, a następnie otwórz ", ["app"], " ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."],
   "cec22d2beb50ac11": [
     "Inny serwer ",
     ["app"],
@@ -295,11 +240,7 @@
     " ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
   ],
   "d0884c1de80b2fd9": ["↑ Przeciągnij ", ["app"], " na powyższą listę"],
-  "ec8e197e2ab58e91": [
-    "Przeciągnij ",
-    ["app"],
-    " do Ustawień systemowych albo kliknij, aby pokazać go w Finderze"
-  ],
+  "ec8e197e2ab58e91": ["Przeciągnij ", ["app"], " do Ustawień systemowych albo kliknij, aby pokazać go w Finderze"],
   "30c2ce44efa5bc80": [["app"], " ", ["version"], " to obecnie najnowsza dostępna wersja."],
   "81e5e43a101a1f84": ["Dostępna jest nowa wersja ", ["app"], "."],
   "93eb3191b34274af": ["Dostępny jest ", ["app"], " ", ["version"], "."],
@@ -308,8 +249,5 @@
   "0a9ee4190dd90fcf": [["app"], " ", ["version"], " już się pobiera."],
   "b3eae75a41acd729": ["Nowa wersja ", ["app"], " jest gotowa do instalacji."],
   "a8f2aeda5e676080": [["app"], " ", ["version"], " jest gotowy do instalacji."],
-  "51de04e34ceff189": [
-    ["app"],
-    " uruchomi się ponownie, aby ją zainstalować. Wszystkie uruchomione zadania zostaną przerwane."
-  ]
+  "51de04e34ceff189": [["app"], " uruchomi się ponownie, aby ją zainstalować. Wszystkie uruchomione zadania zostaną przerwane."]
 }

@@ -117,7 +117,7 @@ The remote install and launch locks use upstream's `REMOTE_LOCK_SCRIPT` (`t3_acq
 
 `scripts/install.sh` and `scripts/install.ps1` check for an already downloaded runtime by its executable, `kinako` or `kinako.exe`; `install.test.ts` fixtures match.
 
-Telemetry is opt-in: upstream tests that expect events once no `T3CODE_TELEMETRY_ENABLED` is set need the variable set to `true` instead.
+Telemetry is opt-in and has no default destination. `DEFAULT_TELEMETRY_TIER` is `off`, the `T3CODE_TELEMETRY_HOST` default is empty, and `resolveTelemetryStatus` locks a host at Off without one (after the opt-outs, before the opt-ins); AnalyticsService passes its configured host into that check. Keep all three when upstream reshapes telemetry. Upstream tests that expect events need `T3CODE_TELEMETRY_HOST` in the env the lock reads, plus a tier. The welcome notice keeps the fork's sentence, and Settings' Learn more links Kinako's `docs/user/telemetry.md`, since the fork deleted upstream's `legalLinks.ts`.
 
 `ThreadTerminalDrawer` has a fork `view` prop (a panel shown in place of the terminals), so upstream locals named `view` in that component need another name.
 

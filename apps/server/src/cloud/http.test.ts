@@ -116,6 +116,7 @@ const layerLinkProofRoutes = HttpApiBuilder.layer(LinkProofTestApi).pipe(
         restartConnector: () => Effect.succeed(false),
         tunnelConnected: Stream.never,
         tunnelRejected: Stream.never,
+        tunnelWanted: Stream.empty,
         withLinkStateLock: (effect) => effect,
       }),
     ),

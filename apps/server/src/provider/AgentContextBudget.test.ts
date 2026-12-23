@@ -158,6 +158,7 @@ const layerCloudManagedEndpointRuntime = Layer.succeed(
     restartConnector: () => Effect.succeed(false),
     tunnelConnected: Stream.empty,
     tunnelRejected: Stream.empty,
+    tunnelWanted: Stream.empty,
     withLinkStateLock: (effect) => effect,
   }),
 );

@@ -97,6 +97,7 @@ const reachabilityLayer = (
             restartConnector,
             tunnelConnected: Stream.never,
             tunnelRejected: Stream.never,
+            tunnelWanted: Stream.empty,
             withLinkStateLock: (effect) => effect,
           }),
         ),

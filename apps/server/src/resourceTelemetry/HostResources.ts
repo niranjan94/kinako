@@ -110,7 +110,7 @@ function parseCpuList(list: string): ReadonlySet<number> | null {
 
 // os.cpus() compacts online CPUs, so its indices are not CPU ids; /proc/stat lines are keyed.
 function pinnedCpu(stat: string, allowed: ReadonlySet<number>) {
-  const cpu = { idle: 0, total: 0, count: 0 };
+  const cpu = { idle: 0, total: 0, count: 0, ids: "" };
   for (const [, id, fields] of stat.matchAll(/^cpu(\d+) (.+)$/gm)) {
     if (!allowed.has(Number(id))) continue;
     const counters = (fields ?? "").trim().split(/\s+/).map(Number);
@@ -120,6 +120,7 @@ function pinnedCpu(stat: string, allowed: ReadonlySet<number>) {
     cpu.idle += idle;
     cpu.total += idle + at(0) + at(1) + at(2) + at(5) + at(6) + at(7);
     cpu.count++;
+    cpu.ids += `${id},`;
   }
   return cpu.count > 0 ? cpu : null;
 }
@@ -133,7 +134,7 @@ function readCpu(getCpus: () => ReadonlyArray<HostCpuSample>) {
     }),
     { idle: 0, total: 0 },
   );
-  return { ...cpu, count: cpus.length };
+  return { ...cpu, count: cpus.length, ids: "" };
 }
 
 interface CpuLimit {
@@ -160,6 +161,7 @@ function cpuIdleBetween(before: CpuReading | null, after: CpuReading | null): nu
     after === null ||
     after.at - before.at > CPU_SAMPLE_MAX_AGE_MS ||
     before.count !== after.count ||
+    before.ids !== after.ids ||
     after.total <= before.total ||
     after.idle < before.idle
   ) {
@@ -694,6 +696,19 @@ function usedDiskFraction(snapshot: HostResourcesSnapshot) {
   const free = snapshot.diskFreeBytes ?? snapshot.diskAvailableBytes;
   const total = snapshot.diskTotalBytes;
   return free !== undefined && total != null && total > 0 ? 1 - free / total : null;
+}
+
+/** What stopping a cgroup frees: its memory without the cache the kernel reclaims by itself. */
+function cgroupHeldMemory(current: string, stat: string): number {
+  const reclaimable =
+    (cgroupNumber(stat, /^inactive_file (\d+)$/m) ?? 0) +
+    (cgroupNumber(stat, /^active_file (\d+)$/m) ?? 0) +
+    (cgroupNumber(stat, /^slab_reclaimable (\d+)$/m) ?? 0);
+  // The files are read apart, and cache can shrink by gigabytes in between.
+  return Math.max(
+    cgroupNumber(stat, /^anon (\d+)$/m) ?? 0,
+    (cgroupNumber(current, /^(\d+)$/m) ?? 0) - reclaimable,
+  );
 }
 
 function parseCgroupMemoryLimit(text: string): number {
@@ -1293,14 +1308,17 @@ const make = Effect.fn("makeHostResources")(function* () {
       agents === undefined || (next.memory === "none" && next.cpu === "none")
         ? macAgents
         : yield* Effect.forEach(agents.scopes, (scope) =>
-            readFile(`${root}${scope.path}/memory.current`).pipe(
-              Effect.map((text): HostPressureAgent => {
+            Effect.all([
+              readFile(`${root}${scope.path}/memory.current`),
+              readFile(`${root}${scope.path}/memory.stat`),
+            ]).pipe(
+              Effect.map(([current, stat]): HostPressureAgent => {
                 const usage = cpuUsage.get(scope.path);
                 const before = previousCpu?.usage.get(scope.path);
                 return {
                   threadId: scope.threadId === undefined ? null : ThreadId.make(scope.threadId),
                   agent: scope.agent,
-                  memoryBytes: Number(text.trim()) || 0,
+                  memoryBytes: cgroupHeldMemory(current, stat),
                   cpuCores:
                     elapsedMicros === null ||
                     elapsedMicros <= 0 ||
@@ -1353,7 +1371,10 @@ const make = Effect.fn("makeHostResources")(function* () {
     const idleDelta = cpu.idle - previousCpu.idle;
     let cpuCount = cpu.count;
     const hostUtilization =
-      previousCpu.count === cpu.count && totalDelta > 0 && idleDelta >= 0
+      previousCpu.count === cpu.count &&
+      previousCpu.ids === cpu.ids &&
+      totalDelta > 0 &&
+      idleDelta >= 0
         ? Math.min(1, Math.max(0, 1 - idleDelta / totalDelta))
         : null;
     let cpuUtilization = hostUtilization;
@@ -1431,13 +1452,23 @@ const make = Effect.fn("makeHostResources")(function* () {
     return { snapshot, counters };
   });
 
+  let previous: CpuCounters | null = null;
+
   const cache = yield* Cache.make({
     capacity: 1,
-    lookup: (_key: "host") =>
-      readCounters().pipe(
-        Effect.flatMap((previous) => Effect.delay(sampleSince(previous), "200 millis")),
-        Effect.map(({ snapshot }) => snapshot),
-      ),
+    lookup: Effect.fnUntraced(function* (_key: "host") {
+      const counters = yield* readCounters();
+      // Averaging since the last history sample counts the bursts a 200 ms look would miss.
+      const pairsWithHistory =
+        previous !== null &&
+        previous.cpu.quota === counters.cpu.quota &&
+        cpuIdleBetween(previous.cpu, counters.cpu) !== null;
+      const { snapshot } =
+        pairsWithHistory && previous !== null
+          ? yield* sampleSince(previous)
+          : yield* Effect.delay(sampleSince(counters), "200 millis");
+      return snapshot;
+    }),
     timeToLive: "5 seconds",
   });
 
@@ -1452,7 +1483,6 @@ const make = Effect.fn("makeHostResources")(function* () {
   };
 
   let latest: HostResourcesSnapshot | null = null;
-  let previous: CpuCounters | null = null;
   let lastTick = yield* Clock.currentTimeMillis;
   let nextPruneAt = lastTick;
 

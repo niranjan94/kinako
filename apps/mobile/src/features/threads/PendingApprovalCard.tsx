@@ -60,10 +60,11 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
     !pushHooks && props.approval.detail ? approvalTextParts(props.approval.detail) : null;
   return (
     <View className="gap-2.5 rounded-[20px] border border-border bg-card-alt p-4">
-      <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
-        {autoReview?.state === "reviewing"
+      <Text className="font-t3-bold text-2xs tracking-[1.1px] text-foreground-secondary">
+        {(autoReview?.state === "reviewing"
           ? gt`${{ app: FORK_DISPLAY_NAME }} Auto is reviewing`
-          : gt`Approval needed`}
+          : gt`Approval needed`
+        ).toUpperCase()}
       </Text>
       <Text className="font-t3-bold text-lg text-foreground">
         {pushHooks

@@ -39,7 +39,7 @@ See [Install T3 Code](./install.md#command-line) for installation (`curl -fsSL h
 | `kinako environment` | Name this environment on every device (`kinako environment name "Big Box"`, `--reset`), or link peer environments (`link <addr> --pairing-code <code> --access <mode>`, `--from <file>`). |
 | `kinako auth`        | Manage pairing codes and sessions (`pairing create`, `session list/revoke/issue`).                                                                                                        |
 | `kinako theme`       | Manage server-published themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                       |
-| `kinako policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`).                                                 |
+| `kinako policy`      | Validate, inspect, sign, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`, `sign`).                                   |
 
 ## Diagnostics and maintenance
 
