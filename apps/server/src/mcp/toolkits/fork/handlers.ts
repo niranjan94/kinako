@@ -1,4 +1,5 @@
-import type { CommandId, OrchestrationV2Command, ThreadId } from "@t3tools/contracts";
+import type { CommandId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 
 import * as McpInvocationContext from "../../McpInvocationContext.ts";

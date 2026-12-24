@@ -1,9 +1,6 @@
-import {
-  AuthFilesystemReadScope,
-  repositoryGroupingKeyOf,
-  type ContextMenuItem,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
+import { repositoryGroupingKeyOf, type ScopedThreadRef } from "@t3tools/contracts/environment";
+import { type ContextMenuItem } from "@t3tools/contracts/ipc";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react";
 

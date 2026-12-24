@@ -1,22 +1,23 @@
+import type { ThreadOutline } from "@t3tools/client-runtime/state/models";
 import { plural, part, msg, useMessages } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
-import type { EnvironmentThreadShell, ThreadStructure } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { ComposerThreadTarget } from "../../composerDraftStore";
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import type { SessionPhase } from "../../types";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import {
-  AuthOrchestrationOperateScope,
-  CommandId,
-  type EnvironmentId,
-  type MessageId,
-  type OrchestrationV2ConversationSummaryDirection,
-  type ScopedThreadRef,
-  type ThreadId,
-  type TurnItemId,
-  type RunId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type {
+  EnvironmentId,
+  MessageId,
+  ThreadId,
+  RunId,
+  TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ConversationSummaryDirection } from "@t3tools/contracts/orchestrationV2";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
@@ -55,7 +56,7 @@ interface TimelineRewindInput {
   readonly routeThreadRef: ScopedThreadRef;
   readonly routeThreadKey: string;
   readonly currentRouteThreadKeyRef: { readonly current: string | null };
-  readonly serverProjection: ThreadStructure | null;
+  readonly serverProjection: ThreadOutline | null;
   readonly activeThread: EnvironmentThreadShell | undefined;
   readonly timelineMessages: ReadonlyArray<ChatMessage>;
   readonly canOperateThread: boolean;

@@ -4,7 +4,7 @@ import {
   type DesktopAppActivationFailure,
   type DesktopAppActivationRequest,
   type DesktopAppActivationResponse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/desktopAppActivation";
 import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 
 interface PendingActivation {

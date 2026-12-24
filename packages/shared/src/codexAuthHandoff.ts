@@ -1,4 +1,5 @@
-import { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Schema from "effect/Schema";
 import { FORK_DEV_URL_SCHEME, FORK_DISPLAY_NAME, FORK_URL_SCHEME } from "./forkBrand.ts";
 import { oauthCallbackUrl } from "./oauthCallback.ts";

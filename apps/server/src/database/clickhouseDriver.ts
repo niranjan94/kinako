@@ -1,7 +1,10 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch -- Engine adapters sit behind the Promise-based DatabaseSession, like the Postgres and SQLite drivers.
 import * as NodeCrypto from "node:crypto";
 
-import type { DatabaseClickhouseTarget, DatabaseIntrospectScope } from "@t3tools/contracts";
+import type {
+  DatabaseClickhouseTarget,
+  DatabaseIntrospectScope,
+} from "@t3tools/contracts/database";
 
 import {
   DatabaseEngineError,

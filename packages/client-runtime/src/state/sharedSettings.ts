@@ -1,17 +1,18 @@
+import type { AuthEnvironmentScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  type AuthEnvironmentScope,
-  type CodexMcpToolApproval,
   defaultInstanceIdForDriver,
-  type EnvironmentId,
-  requiredScopesForServerSettingsPatch,
-  type ModelPreferences,
-  type ProjectId,
   ProviderDriverKind,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
+} from "@t3tools/contracts/providerInstance";
+import {
+  requiredScopesForServerSettingsPatch,
+  type CodexMcpToolApproval,
+  type ModelPreferences,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { readCustomModelEntries, toCustomModelSetting } from "@t3tools/shared/model";
 import { msg } from "gt-i18n";
 import type { ProjectGroup } from "./projectGrouping.ts";

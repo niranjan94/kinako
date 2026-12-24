@@ -1,10 +1,10 @@
 // oxlint-disable effecttsgo/node-builtin-import -- pure path math over already-resolved paths.
+import type { OrchestrationV2RuntimeRequest } from "@t3tools/contracts/orchestrationV2";
 import type {
-  OrchestrationV2RuntimeRequest,
   ProviderAdapterRuntimeMode,
   ProviderApprovalOption,
-} from "@t3tools/contracts";
-import { isHostReviewableRuntimeRequest } from "@t3tools/contracts";
+} from "@t3tools/contracts/providerPolicy";
+import { isHostReviewableRuntimeRequest } from "@t3tools/contracts/orchestrationV2";
 import * as NodePath from "node:path";
 
 /** What the rules see of a pending approval, with every path already made absolute and real. */

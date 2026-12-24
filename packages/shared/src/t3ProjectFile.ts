@@ -5,7 +5,7 @@ import {
   T3ProjectFile,
   T3_PROJECT_FILE_NAME,
   T3_PROJECT_FILE_SCHEMA_URL,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/t3ProjectFile";
 
 import { FORK_PROJECT_FILE_NAME } from "./forkBrand.ts";
 import { fromLenientJson } from "./schemaJson.ts";

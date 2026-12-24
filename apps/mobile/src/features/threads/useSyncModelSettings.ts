@@ -1,6 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import { planModelSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
-import type { EnvironmentId, ModelPreferences, ServerSettingsPatch } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ModelPreferences, ServerSettingsPatch } from "@t3tools/contracts/settings";
 import { useContext } from "react";
 
 import { connectedEnvironmentIdsAtom } from "../../state/presentation";

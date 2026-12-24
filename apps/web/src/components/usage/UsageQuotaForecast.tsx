@@ -1,10 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type {
-  EnvironmentId,
-  ProviderDriverKind,
   UsageLimitSourceSnapshot,
   UsageQuotaSample,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerUsageLimits";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useLocale } from "gt-react";
 import {

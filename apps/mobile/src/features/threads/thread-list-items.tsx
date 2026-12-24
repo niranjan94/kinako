@@ -1,5 +1,8 @@
 import { turnRecapPreview } from "@t3tools/client-runtime/state/turn-recap";
-import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
+import {
+  threadGroupRowLayout,
+  type ThreadGroupRow,
+} from "@t3tools/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ThreadRowProviderInstance } from "./thread-provider-instance";
@@ -34,12 +37,10 @@ import {
   resolveThreadWorkingStartedAt,
   workingDurationShownMs,
 } from "@t3tools/client-runtime/state/models";
-import {
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ThreadGroup,
-  type ThreadIssueLink,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
+import type { ThreadIssueLink } from "@t3tools/contracts/issue";
+import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import { resolveThreadCliResumeCommand } from "@t3tools/client-runtime/providerCliResume";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -2486,7 +2487,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const cardContent = (
     <ThreadRowLines
       content={rowItemContent}
-      layout={props.outline?.differences.layout ?? rowLayout}
+      layout={
+        props.outline ? threadGroupRowLayout(props.outline.differences, rowLayout) : rowLayout
+      }
       projectIconReplacement={replacesProjectIcon ? selectionCheckbox : undefined}
       error={
         showsError

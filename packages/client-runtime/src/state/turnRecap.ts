@@ -2,9 +2,9 @@ import type {
   OrchestrationV2PendingBackgroundTask,
   OrchestrationV2TurnRecap,
   OrchestrationV2ThreadShell,
-  ProviderRequestKind,
-  RunId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderRequestKind } from "@t3tools/contracts/providerPolicy";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 
 import { msg } from "gt-i18n";
 

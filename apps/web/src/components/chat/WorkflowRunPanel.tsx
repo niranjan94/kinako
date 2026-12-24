@@ -7,7 +7,9 @@ import {
   type RuntimeSubagent,
   type SubagentWorkflowGroup,
 } from "@t3tools/client-runtime/state/subagentRuntime";
-import { NodeId, type ScopedThreadRef, type ServerProvider, ThreadId } from "@t3tools/contracts";
+import { NodeId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
+import { type ServerProvider } from "@t3tools/contracts/server";
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { LoaderCircleIcon, SquareIcon } from "lucide-react";
 import { plural, part, msg, T, useGT, useMessages } from "gt-react";

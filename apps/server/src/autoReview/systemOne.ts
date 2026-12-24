@@ -1,12 +1,10 @@
-import type { TextGeneratorModel } from "@t3tools/contracts";
+import type { TextGeneratorModel } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import {
-  FetchHttpClient,
-  HttpClient,
-  HttpClientRequest,
-  type HttpClientResponse,
-} from "effect/http";
+import type * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClient from "effect/http/HttpClient";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 /** Where a System One API is reached, with its key already read from wherever settings keep it. */
 export interface SystemOneConnection {

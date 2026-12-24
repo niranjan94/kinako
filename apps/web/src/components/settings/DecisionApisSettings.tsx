@@ -1,11 +1,9 @@
-import {
-  DecisionApiConfig,
-  type EnvironmentId,
-  isSecretReference,
-  type ProviderInstanceId,
-  type SecretReference,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { DecisionApiConfig } from "@t3tools/contracts/settings";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isSecretReference } from "@t3tools/contracts/settingsSecretValue";
+import { type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type SecretReference } from "@t3tools/contracts/secretReference";
+import { type ServerProvider } from "@t3tools/contracts/server";
 import { createModelSelection } from "@t3tools/shared/model";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

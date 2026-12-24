@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
+import { RunId } from "@t3tools/contracts/baseSchemas";
 import {
-  RunId,
   type OrchestrationV2TurnRecap,
   type OrchestrationV2RunStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 
 import { deriveTurnRecap, turnRecapPreview } from "./turnRecap.ts";
 

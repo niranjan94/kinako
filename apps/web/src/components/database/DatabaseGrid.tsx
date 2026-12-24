@@ -1,6 +1,10 @@
 import { plural, part, msg, useGT } from "gt-react";
 import { writeTextToClipboard, type ClipboardTarget } from "../../hooks/useCopyToClipboard";
-import type { DatabaseCell, DatabaseColumnInfo, DatabaseResultColumn } from "@t3tools/contracts";
+import type {
+  DatabaseCell,
+  DatabaseColumnInfo,
+  DatabaseResultColumn,
+} from "@t3tools/contracts/database";
 import { DataGrid, type Column, type SortColumn } from "react-data-grid";
 import { memo, useEffect, useRef, useState } from "react";
 import {

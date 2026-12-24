@@ -1,9 +1,9 @@
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type {
-  ProviderDriverKind,
   ServerProviderUsageWindow,
   UsageLimitSourceSnapshot,
   UsageQuotaSample,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerUsageLimits";
 import { effectivePoolQuota, limitPoolKey, limitPoolWeights } from "@t3tools/shared/usageLimits";
 
 const HOUR_MS = 3_600_000;

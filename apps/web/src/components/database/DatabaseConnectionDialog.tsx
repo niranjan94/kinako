@@ -7,11 +7,10 @@ import {
   DatabaseConnectionId,
   type DatabaseConnection,
   type DatabaseConnectionLevel,
-  type EnvironmentId,
-  type ProjectId,
   type DatabasePostgresAuthKind,
   type DatabasePostgresSslMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/database";
+import { type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   databaseGlobalDraft,
   fanOutDatabaseOperation,

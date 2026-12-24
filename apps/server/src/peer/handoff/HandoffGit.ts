@@ -1,8 +1,6 @@
-import {
-  MAX_HANDOFF_SUBAGENT_BRANCHES,
-  VcsProcessTimeoutError,
-  type WorktreeSubmodules,
-} from "@t3tools/contracts";
+import type { WorktreeSubmodules } from "@t3tools/contracts/environment";
+import { MAX_HANDOFF_SUBAGENT_BRANCHES } from "@t3tools/contracts/orchestratorMcp";
+import { VcsProcessTimeoutError } from "@t3tools/contracts/vcs";
 import { FORK_CLI_NAME, FORK_DISPLAY_NAME, FORK_GIT_EMAIL } from "@t3tools/shared/forkBrand";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";

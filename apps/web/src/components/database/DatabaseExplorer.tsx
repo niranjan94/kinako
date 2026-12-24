@@ -5,9 +5,8 @@ import type {
   DatabaseConnection,
   DatabaseObjectType,
   DatabaseIntrospectScope,
-  EnvironmentId,
-  ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/database";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   ChevronDownIcon,
   ChevronRightIcon,

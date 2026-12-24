@@ -1,5 +1,5 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type { ClientSettings, NotificationSoundTheme } from "@t3tools/contracts/settings";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { msg, type Msg } from "gt-react";
 
 import { NOTIFICATION_SOUND_THEMES } from "./notificationSounds";

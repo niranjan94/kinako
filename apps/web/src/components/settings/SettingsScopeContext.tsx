@@ -1,11 +1,10 @@
-import {
-  type ProjectReadFileResult,
-  type EnvironmentId,
-  type T3ProjectFile,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectReadFileResult } from "@t3tools/contracts/project";
+import type { T3ProjectFile } from "@t3tools/contracts/t3ProjectFile";
 import { PROJECT_FILE_NAMES, parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useMessages } from "gt-react";
 import { createContext, type ReactNode, useContext } from "react";
 

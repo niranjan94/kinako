@@ -1,13 +1,10 @@
+import { resolveDirectPairingUrl } from "@t3tools/client-runtime/environment-access";
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthStandardClientScopes,
-  AuthTerminalOperateScope,
-  type DesktopCloudflareTunnel,
-  type DesktopCloudflareZone,
-  type EnvironmentId,
-  type PublicRouteStatus,
-} from "@t3tools/contracts";
+import { AuthStandardClientScopes, AuthTerminalOperateScope } from "@t3tools/contracts/auth";
+import { type DesktopCloudflareTunnel, type DesktopCloudflareZone } from "@t3tools/contracts/ipc";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type PublicRouteStatus } from "@t3tools/contracts/publicRoute";
 import {
   CLOUDFLARE_TOKEN_PERMISSIONS,
   CLOUDFLARE_TOKEN_TEMPLATE_URL,
@@ -41,7 +38,6 @@ import { QRCodeSvg } from "../ui/qr-code";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { resolveDesktopPairingUrl } from "./pairingUrls";
 import { SecretInput } from "./SecretInput";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
@@ -250,7 +246,7 @@ export function PublicRouteSetting({
       result._tag === "Failure"
         ? { url: null, error: desktopCloudflareErrorMessage(squashAtomCommandFailure(result)) }
         : {
-            url: resolveDesktopPairingUrl(`https://${hostname}`, result.value.credential),
+            url: resolveDirectPairingUrl(`https://${hostname}`, result.value.credential),
             error: null,
           },
     );

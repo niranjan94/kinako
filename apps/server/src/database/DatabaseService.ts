@@ -9,7 +9,6 @@ import {
   type DatabaseSessionId,
   type DatabaseBrowseTableInput,
   type DatabaseBrowseTableResult,
-  type ProjectId,
   type DatabaseConnection,
   type DatabaseConnectionDraft,
   type DatabaseConnectionId,
@@ -23,7 +22,8 @@ import {
   type DatabaseListConnectionsResult,
   type DatabaseQueryInput,
   type DatabaseTestConnectionResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/database";
+import { type ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Clock from "effect/Clock";
 import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";
 import * as Context from "effect/Context";

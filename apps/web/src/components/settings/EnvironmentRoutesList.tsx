@@ -35,11 +35,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthAccessWriteScope,
-  type AuthEnvironmentScope,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import { AuthAccessWriteScope, type AuthEnvironmentScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { GripVerticalIcon, PlusIcon, XIcon } from "lucide-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { T, useGT, useMessages } from "gt-react";

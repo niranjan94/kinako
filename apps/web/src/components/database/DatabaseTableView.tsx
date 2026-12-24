@@ -4,7 +4,7 @@ import {
   databaseCacheKey,
   type DatabaseWorkspaceTab,
 } from "@t3tools/client-runtime/state/database";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react";
 import { PlayIcon, RefreshCwIcon } from "lucide-react";
 import { useContext, useEffect, useEffectEvent } from "react";

@@ -1,10 +1,8 @@
+import { CommandId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
   type OrchestrationV2DomainEvent,
-  type RunId,
-  type ThreadId,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { omitToolOutputImageData } from "@t3tools/shared/toolOutput";
 
 import * as Schema from "effect/Schema";

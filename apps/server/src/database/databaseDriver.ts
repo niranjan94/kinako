@@ -4,7 +4,7 @@ import {
   type DatabaseIntrospectResult,
   type DatabaseIntrospectScope,
   type DatabaseResultColumn,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/database";
 import * as Schema from "effect/Schema";
 
 /**

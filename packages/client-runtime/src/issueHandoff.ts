@@ -1,4 +1,4 @@
-import type { IssueSummary } from "@t3tools/contracts";
+import type { IssueSummary } from "@t3tools/contracts/issue";
 
 /**
  * How web and mobile hand an issue to an agent. Both seed the same words, so an issue sent from

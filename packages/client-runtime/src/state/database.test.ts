@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
-import { DatabaseConnectionId, EnvironmentId, type DatabaseConnection } from "@t3tools/contracts";
+import { DatabaseConnectionId, type DatabaseConnection } from "@t3tools/contracts/database";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   databaseGlobalCoverage,
   databaseGlobalDraft,

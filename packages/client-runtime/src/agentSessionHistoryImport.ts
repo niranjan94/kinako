@@ -1,11 +1,9 @@
 import type {
   AgentSessionListItem,
   AgentSessionProjectCandidate,
-  CommandId,
-  ProjectId,
-  ServerConfig,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentSessions";
+import type { CommandId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import * as Schema from "effect/Schema";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";

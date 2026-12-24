@@ -1,5 +1,5 @@
 import * as NodeSqlite from "node:sqlite";
-import type { DatabaseCell, DatabaseIntrospectScope } from "@t3tools/contracts";
+import type { DatabaseCell, DatabaseIntrospectScope } from "@t3tools/contracts/database";
 
 const quote = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
 

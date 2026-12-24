@@ -9,11 +9,11 @@ import {
   CommandId,
   type EnvironmentId,
   type MessageId,
-  type OrchestrationV2ConversationSummaryDirection,
-  type ServerProvider,
   type ThreadId,
   type TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2ConversationSummaryDirection } from "@t3tools/contracts/orchestrationV2";
+import { type ServerProvider } from "@t3tools/contracts/server";
 import * as Cause from "effect/Cause";
 import { msg, useMessages } from "gt-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";

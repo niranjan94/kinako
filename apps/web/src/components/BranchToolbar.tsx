@@ -9,13 +9,13 @@ import { requestThreadWorkspaceMove } from "./ThreadWorkspaceMoveDialog";
 import { useAtomValue } from "@effect/atom-react";
 import { vcsEnvironment } from "../state/vcs";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
 import { readLocalApi } from "../localApi";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { ComposerContextLabel } from "./ComposerContextLabel";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { type M, msg, T, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,

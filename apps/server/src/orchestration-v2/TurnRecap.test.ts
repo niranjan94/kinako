@@ -1,14 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
+import { EventId, MessageId, RunId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import {
-  EventId,
-  MessageId,
-  RunId,
-  ThreadId,
-  TurnItemId,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2TurnItem,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 
 import { renderTurnRecapTranscript, turnRecapEffects } from "./TurnRecap.ts";

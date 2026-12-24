@@ -1,8 +1,8 @@
-import { type ProjectMutation } from "@t3tools/contracts";
+import type { ProjectMutation } from "@t3tools/contracts/project";
 import * as Effect from "effect/Effect";
 
-import { type ProjectService, type ProjectServiceError } from "./ProjectService.ts";
-import { type ProjectCloneTracker } from "./ProjectCloneTracker.ts";
+import type { ProjectService, ProjectServiceError } from "./ProjectService.ts";
+import type { ProjectCloneTracker } from "./ProjectCloneTracker.ts";
 
 type ProjectMutations = Pick<ProjectService["Service"], "create" | "delete" | "update">;
 

@@ -2,7 +2,7 @@ import type {
   DatabaseWorkspace,
   DatabaseWorkspaceTab,
 } from "@t3tools/client-runtime/state/database";
-import { DatabaseConnectionId } from "@t3tools/contracts";
+import { DatabaseConnectionId } from "@t3tools/contracts/database";
 import * as Schema from "effect/Schema";
 import { createMemoryStorage, type StateStorage } from "../../lib/storage";
 

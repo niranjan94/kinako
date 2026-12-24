@@ -9,11 +9,11 @@ import {
   hostResourcesIntervalLabel,
   type HostResourceMeter,
 } from "@t3tools/client-runtime/state/host-resources";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   type HostResourcesHistory,
   HostResourcesLiveIntervalMs,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/resourceTelemetry";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useLocale, useMessages } from "gt-react-native";
 import { type ContextType, useContext, useEffect } from "react";

@@ -4,7 +4,7 @@ import {
   type SyncthingProjectFolders,
   type SyncthingProjectFoldersInput,
   type SyncthingSourceInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/syncthing";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";

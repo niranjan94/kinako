@@ -6,8 +6,9 @@ import {
   databaseGlobalCoverage,
   fanOutDatabaseOperation,
 } from "@t3tools/client-runtime/state/database";
-import type { DatabaseConnection, EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { DatabaseConnection } from "@t3tools/contracts/database";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT } from "gt-react";
 import { useContext, useState, type ReactNode } from "react";
 import { databaseState } from "../../state/database";

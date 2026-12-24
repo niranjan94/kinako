@@ -9,16 +9,12 @@ import {
   type RuntimeSubagent,
   type SubagentWorkflowGroup,
 } from "@t3tools/client-runtime/state/subagentRuntime";
-import {
-  NodeId,
-  type EnvironmentId,
-  type OrchestrationV2Subagent,
-  type ServerProvider,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { NodeId, type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2Subagent } from "@t3tools/contracts/orchestrationV2";
+import { type ServerProvider } from "@t3tools/contracts/server";
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import * as DateTime from "effect/DateTime";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { plural, part, msg, useGT, useMessages } from "gt-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View, type ColorValue } from "react-native";

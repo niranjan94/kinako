@@ -89,6 +89,12 @@ The desktop startup recovery window gets its display name and GitHub releases li
 
 Upstream keeps page markup and host scripts in raw files (`*.raw.html`, `*.raw.cjs`, desktop `*.html`) that cannot import `forkBrand`, so the fork fills a slot from the TypeScript that loads them: `__app__` from `FORK_DISPLAY_NAME` in `startup.raw.html` (`httpResponseErrorGuard.ts`), `codexAuthCallback.raw.html` (`CodexAuthCallbackPage.ts`) and `macPermissionHelper.html` (`MacPermissionHelper.ts`), and `homeDirName` from `FORK_HOME_DIR_NAME` in the prefix `sshDeviceScript.ts` writes ahead of `sshDevice.raw.cjs`. When upstream moves another inline page or script into a raw file, carry the fork's name over as a slot the same way; grep new raw files for `T3 Code` and `.t3`.
 
+Pairing links reach a hosted app only when the build names its own. `resolveHostedPairingUrl` in `packages/client-runtime/src/environmentAccess.ts` takes `null` for none: web passes `pairingHostedAppUrl()` and the mobile access hooks pass `null`, never `DEFAULT_HOSTED_APP_URL`. The fork's `desktop-mdns:` and `tailscale-dns*:` cases in `endpointDefaultPreferenceKey` live there too.
+
+`runningLauncherVersion` in `apps/server/src/cloud/servicePreflight.ts` matches the launcher and runtime executables as `FORK_CLI_NAME` (including the `kinako v` version prefix), and its stop instructions use `BOOT_SERVICE_UNIT_FILE` and `BOOT_SERVICE_LAUNCHD_LABEL`. The mobile store links in `appStore.ts` use `FORK_APP_STORE_ID` and `FORK_MOBILE_APP_ID`.
+
+The sidebar footer carries the fork's Agent office button, so upstream tests that count footer buttons (`SidebarUpdatePill.browser.test.tsx`) expect one more.
+
 The browser stream sends the full host setup command before closing the socket. Its short close reason uses `FORK_NPM_PACKAGE_NAME` with the `nightly` tag so older clients also suggest the Kinako launcher.
 
 On Linux, `apps/server/src/bin.ts` writes `FORK_CLI_NAME` to `/proc/self/comm`, so `ps`, `top` and `killall` tell Kinako's server apart from upstream's `t3`.

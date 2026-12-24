@@ -1,4 +1,4 @@
-import type { DatabasePostgresAuth, DatabasePostgresTarget } from "@t3tools/contracts";
+import type { DatabasePostgresAuth, DatabasePostgresTarget } from "@t3tools/contracts/database";
 
 export interface PostgresLogin {
   readonly host: string;

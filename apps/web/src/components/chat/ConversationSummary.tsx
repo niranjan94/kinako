@@ -1,12 +1,12 @@
 import type {
   EnvironmentId,
   MessageId,
-  OrchestrationV2ConversationSummaryDirection,
   ProviderThreadId,
-  ScopedThreadRef,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ConversationSummaryDirection } from "@t3tools/contracts/orchestrationV2";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
 import { ChevronDownIcon, ListCollapseIcon, RotateCcwIcon } from "lucide-react";
 import { mSource, plural, part, msg, T, useGT, useMessages, Var } from "gt-react";

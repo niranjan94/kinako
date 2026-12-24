@@ -1,15 +1,11 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import {
-  ProjectId,
-  ThreadId,
-  ThreadWorkspaceError,
-  GitCommandError,
-  type OrchestrationV2ThreadProjection,
-  type Project,
-  type VcsMoveThreadInput,
-} from "@t3tools/contracts";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ThreadWorkspaceError, type VcsMoveThreadInput } from "@t3tools/contracts/threadWorkspace";
+import { GitCommandError } from "@t3tools/contracts/git";
+import { type OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import { type Project } from "@t3tools/contracts/project";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";

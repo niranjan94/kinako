@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest";
-import type { DatabasePostgresTarget } from "@t3tools/contracts";
+import type { DatabasePostgresTarget } from "@t3tools/contracts/database";
 import pg from "pg";
 import { openPostgresSession } from "./postgresDriver.ts";
 import type { DatabaseSession } from "./databaseDriver.ts";

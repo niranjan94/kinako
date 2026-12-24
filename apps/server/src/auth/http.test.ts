@@ -5,8 +5,8 @@ import {
   AuthTokenExchangeGrantType,
   AuthEnvironmentBootstrapTokenType,
   AuthAccessTokenType,
-  EnvironmentHttpApi,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { EnvironmentHttpApi } from "@t3tools/contracts/environmentHttp";
 import type { DpopPublicJwk } from "@t3tools/shared/dpop";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's crypto services have no generateKeyPairSync or sign.
 import * as NodeCrypto from "node:crypto";

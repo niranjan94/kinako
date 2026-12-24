@@ -1,8 +1,8 @@
+import type { CommandId } from "@t3tools/contracts/baseSchemas";
 import type {
-  CommandId,
   OrchestrationV2DomainEvent,
   OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { relocatePathUnderRoot } from "@t3tools/shared/path";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

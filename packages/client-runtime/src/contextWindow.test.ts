@@ -2,14 +2,16 @@ import { describe, expect, it } from "vite-plus/test";
 import type { ThreadStructureTurnItem } from "./state/shell.ts";
 import {
   ContextTransferId,
-  OrchestrationV2ProviderTurnTokenUsage,
   ProjectId,
-  ProviderInstanceId,
   ProviderThreadId,
   RunId,
   ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  OrchestrationV2ProviderTurnTokenUsage,
   type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { deriveContextWindowBreakdown, formatContextWindowTokens } from "./contextWindow.ts";

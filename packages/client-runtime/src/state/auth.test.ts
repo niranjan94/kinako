@@ -1,12 +1,15 @@
-import { AuthSessionId, EnvironmentId } from "@t3tools/contracts";
+import type { AuthAccessSnapshot, AuthAccessStreamSnapshotEvent } from "@t3tools/contracts/auth";
+import { AuthSessionId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
+import * as Queue from "effect/Queue";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import * as ConnectionOnboarding from "../connection/onboarding.ts";
 import {
@@ -18,6 +21,7 @@ import {
 } from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
+import { createdPairingLinkEnded } from "../environmentAccess.ts";
 import * as RpcHttp from "../rpc/http.ts";
 import type { RpcSession } from "../rpc/session.ts";
 import {
@@ -25,6 +29,7 @@ import {
   applyAuthAccessStreamEvent,
   createAuthEnvironmentAtoms,
   EMPTY_AUTH_ACCESS_SNAPSHOT,
+  rereadAuthAccess,
 } from "./auth.ts";
 import { runAtomCommand, squashAtomCommandFailure } from "./runtime.ts";
 
@@ -241,5 +246,39 @@ describe("auth access commands", () => {
         });
         expect(JSON.parse(String(calls[1]!.init.body))).toEqual({ id: "pairing-link-1" });
       }).pipe(Effect.scoped),
+  );
+});
+
+describe("rereadAuthAccess", () => {
+  it.effect("ends a link that was gone before any snapshot listed it, and not before", () =>
+    Effect.gen(function* () {
+      const answers = yield* Queue.unbounded<AuthAccessStreamSnapshotEvent>();
+      const empty = (): AuthAccessStreamSnapshotEvent => ({
+        version: 1,
+        revision: 1,
+        type: "snapshot",
+        payload: { ...EMPTY_AUTH_ACCESS_SNAPSHOT },
+      });
+      const registry = AtomRegistry.make();
+      yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()));
+      const atom = Atom.make(Stream.fromEffectRepeat(Queue.take(answers)));
+      const seen = yield* Queue.unbounded<AuthAccessSnapshot>();
+      registry.subscribe(atom, (result) => {
+        if (result._tag === "Success") Queue.offerUnsafe(seen, result.value.payload);
+      });
+      yield* Queue.offer(answers, empty());
+      yield* Queue.take(seen);
+
+      const staleSnapshot = rereadAuthAccess(registry, atom);
+      const created = { id: "link", expiresAt: "2999-01-01T00:00:00.000Z", staleSnapshot };
+      expect(staleSnapshot).not.toBeNull();
+      expect(createdPairingLinkEnded(created, staleSnapshot, 0)).toBe(false);
+
+      // The answer looks the same as the snapshot from before the link.
+      yield* Queue.offer(answers, empty());
+      let latest = yield* Queue.take(seen);
+      if (latest === staleSnapshot) latest = yield* Queue.take(seen);
+      expect(createdPairingLinkEnded(created, latest, 0)).toBe(true);
+    }),
   );
 });

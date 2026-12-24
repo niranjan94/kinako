@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type UsageQuotaSample } from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { type UsageQuotaSample } from "@t3tools/contracts/providerUsageLimits";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildQuotaForecast, type QuotaWindow } from "./usageQuotaForecast";

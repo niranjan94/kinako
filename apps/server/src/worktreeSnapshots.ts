@@ -1,11 +1,10 @@
+import { CheckpointRef, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CheckpointRef,
   GitCommandError,
-  ThreadId,
   type VcsRestoreWorktreeSnapshotResult,
   type VcsWorktreeSnapshotInput,
   type WorktreeSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/git";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -254,7 +253,11 @@ const make = Effect.gen(function* () {
         snapshot.repository,
         "The worktree no longer exists and cannot be recreated here.",
       );
-    yield* git.pruneWorktrees({ cwd: snapshot.repository });
+    yield* git.pruneWorktrees({
+      cwd: snapshot.repository,
+      path: snapshot.worktreePath,
+      branch: snapshot.branch,
+    });
     const branchExists = yield* run("restore", snapshot.repository, [
       "rev-parse",
       "--verify",

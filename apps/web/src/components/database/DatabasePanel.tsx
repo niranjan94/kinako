@@ -1,12 +1,9 @@
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type {
-  DatabaseConnection,
-  EnvironmentId,
-  ProjectId,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { DatabaseConnection } from "@t3tools/contracts/database";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useMediaQuery } from "../../hooks/useMediaQuery";

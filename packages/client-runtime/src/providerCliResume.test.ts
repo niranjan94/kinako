@@ -1,10 +1,10 @@
 import {
   ProviderDriverKind,
   ProviderInstanceId,
-  UsageLimitSourceId,
-  type OrchestrationV2ThreadShellNativeThread,
   type ProviderInstanceConfig,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
+import { type OrchestrationV2ThreadShellNativeThread } from "@t3tools/contracts/orchestrationV2";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildProviderCliResumeCommand } from "./providerCliResume.ts";

@@ -3,7 +3,7 @@ import { CompletionContext } from "@codemirror/autocomplete";
 import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { sql, PostgreSQL, SQLite } from "@codemirror/lang-sql";
-import type { DatabaseEngine, DatabaseIntrospectScope } from "@t3tools/contracts";
+import type { DatabaseEngine, DatabaseIntrospectScope } from "@t3tools/contracts/database";
 import { createSqlSchemaCompletion, sqlFunctionCompletion } from "./sqlCompletion";
 
 function context(text: string, engine: DatabaseEngine = "postgres") {

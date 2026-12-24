@@ -1,7 +1,7 @@
 import {
   PULL_REQUEST_AUTO_FIX_MAX_ATTEMPTS,
   type ThreadPullRequestWatch,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/threadPullRequest";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 

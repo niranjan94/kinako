@@ -1,6 +1,6 @@
 import { useAuth } from "@clerk/react";
-import type { EnvironmentId } from "@t3tools/contracts";
 import { FORK_NPM_PACKAGE_NAME } from "@t3tools/shared/forkBrand";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { Link } from "@tanstack/react-router";
 import { T, Var } from "gt-react";
 import { CheckIcon } from "lucide-react";

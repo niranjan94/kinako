@@ -1,4 +1,5 @@
-import type { ModelSelection, ServerSettings as ServerSettingsValue } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerSettings as ServerSettingsValue } from "@t3tools/contracts/settings";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

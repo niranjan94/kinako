@@ -1,14 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
 import { derivePhysicalProjectKey } from "@t3tools/client-runtime/state/project-grouping";
+import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
 import {
-  AuthFilesystemReadScope,
   matchSyncthingProjectFolders,
-  repositoryGroupingKeyOf,
-  type EnvironmentId,
-  type ProjectId,
   type SyncthingProjectFolders,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/syncthing";
+import { repositoryGroupingKeyOf } from "@t3tools/contracts/environment";
+import { type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react";
 
 import { useClientSettings } from "../../hooks/useSettings";

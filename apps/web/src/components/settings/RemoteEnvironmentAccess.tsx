@@ -1,11 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { connectionRoutes } from "@t3tools/client-runtime/connection";
+import type { AdvertisedEndpoint } from "@t3tools/contracts/remoteAccess";
 import type {
-  AdvertisedEndpoint,
   DesktopSshEnvironmentTarget,
   DesktopSshNetworkAccessState,
-  EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ipc";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { useGT, useMessages } from "gt-react";
 import { useEffect, useState } from "react";

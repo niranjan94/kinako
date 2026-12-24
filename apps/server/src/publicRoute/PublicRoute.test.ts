@@ -8,10 +8,11 @@ import * as Redacted from "effect/Redacted";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { HttpClient } from "effect/http";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as HttpClient from "effect/http/HttpClient";
 import * as RelayClient from "@t3tools/shared/relayClient";
-import type { ManagedPolicyDocument } from "@t3tools/contracts";
+import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as RelayClientLedger from "../cloud/RelayClientLedger.ts";

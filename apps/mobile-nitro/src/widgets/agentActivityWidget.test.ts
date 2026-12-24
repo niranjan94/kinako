@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { RelayAgentActivityAggregateState } from "@t3tools/contracts/relay";
 import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { describe, expect, it } from "vite-plus/test";

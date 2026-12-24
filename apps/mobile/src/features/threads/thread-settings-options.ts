@@ -2,14 +2,11 @@ import {
   managedRuntimeModeDenial,
   providerRuntimeModeLimitMessage,
 } from "@t3tools/client-runtime/contract-labels";
-import {
-  runtimeModeRank,
-  type ManagedPolicySummary,
-  type ProviderRuntimeModeLimit,
-  type RuntimeMode,
-} from "@t3tools/contracts";
+import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
+import { runtimeModeRank, type RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ProviderRuntimeModeLimit } from "@t3tools/contracts/server";
 import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
-import { msg, type Msg, mSource } from "gt-react-native";
+import { mSource, msg, type Msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
 

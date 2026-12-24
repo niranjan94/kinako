@@ -1,4 +1,4 @@
-import type { ThreadPullRequestWatch } from "@t3tools/contracts";
+import type { ThreadPullRequestWatch } from "@t3tools/contracts/threadPullRequest";
 import { describe, expect, it } from "@effect/vitest";
 
 import { pullRequestAutoFixStatus, pullRequestAutoFixToggle } from "./pullRequestAutoFix.ts";

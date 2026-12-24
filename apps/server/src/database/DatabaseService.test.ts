@@ -6,10 +6,10 @@ import {
   DatabaseQueryId,
   DatabaseSessionId,
   DatabaseConnectionId,
-  ProjectId,
   type DatabaseConnection,
   type DatabaseExecuteResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/database";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";

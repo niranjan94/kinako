@@ -5,14 +5,12 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  ProviderDriverKind,
-  type AgentSessionListItem,
-  type ScopedProjectRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { type AgentSessionListItem } from "@t3tools/contracts/agentSessions";
+import { type ScopedProjectRef } from "@t3tools/contracts/environment";
+import { type ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 

@@ -1,5 +1,6 @@
 import { it } from "@effect/vitest";
-import { type DecisionApiConfig, ProviderInstanceId } from "@t3tools/contracts";
+import { type DecisionApiConfig } from "@t3tools/contracts/settings";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

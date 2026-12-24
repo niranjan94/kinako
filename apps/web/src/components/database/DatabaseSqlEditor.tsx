@@ -21,7 +21,7 @@ import {
 } from "@codemirror/autocomplete";
 import { sql, keywordCompletionSource } from "@codemirror/lang-sql";
 import { sqlDialect } from "./sqlDialect";
-import type { DatabaseEngine } from "@t3tools/contracts";
+import type { DatabaseEngine } from "@t3tools/contracts/database";
 import { useGT } from "gt-react";
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, type Ref } from "react";
 import { sqlStatementRanges, type SqlStatement } from "./sqlStatements";

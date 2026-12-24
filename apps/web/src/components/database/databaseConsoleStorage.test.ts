@@ -1,5 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
-import { DatabaseConnectionId, DatabaseQueryId, DatabaseSessionId } from "@t3tools/contracts";
+import {
+  DatabaseConnectionId,
+  DatabaseQueryId,
+  DatabaseSessionId,
+} from "@t3tools/contracts/database";
 import {
   flushDatabaseWorkspaces,
   persistDatabaseWorkspace,

@@ -27,13 +27,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { CommandId, EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
-  EnvironmentId,
-  ProjectId,
   type AgentSessionProjectCandidate,
   type AgentSessionScanResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentSessions";
 import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import * as Haptics from "expo-haptics";
 import { plural, part, msg, T, useGT, useMessages, Var } from "gt-react-native";

@@ -1,6 +1,6 @@
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
-import { HttpRouter } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 
 // Body readers buffer the whole request, and unauthenticated routes decode before any credential check.

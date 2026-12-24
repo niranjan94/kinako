@@ -2,12 +2,12 @@ import {
   DatabaseConnection,
   DatabaseConnectionId,
   DatabaseConnectionLevel,
-  ProjectId,
   type DatabaseProjectContext,
   DatabaseRequestError,
   DatabaseTarget,
   type DatabaseConnectionDraft,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/database";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";

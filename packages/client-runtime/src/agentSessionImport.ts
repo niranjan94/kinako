@@ -1,4 +1,5 @@
-import type { AgentSessionListItem, ServerConfig } from "@t3tools/contracts";
+import type { AgentSessionListItem } from "@t3tools/contracts/agentSessions";
+import type { ServerConfig } from "@t3tools/contracts/server";
 
 /** A session written to this recently may still be open in a terminal. */
 const RECENTLY_ACTIVE_MS = 5 * 60 * 1000;

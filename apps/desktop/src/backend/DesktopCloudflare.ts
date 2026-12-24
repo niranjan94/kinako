@@ -6,9 +6,9 @@ import {
   type DesktopCloudflareTunnel,
   type DesktopCloudflareVerifyInput,
   type DesktopCloudflareZone,
-  type EnvironmentId,
-  PublicRouteHostname,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ipc";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { PublicRouteHostname } from "@t3tools/contracts/publicRoute";
 import {
   makePublicRouteHostname,
   PUBLIC_ROUTE_TUNNEL_PREFIX,
@@ -26,7 +26,9 @@ import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClient from "effect/http/HttpClient";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";

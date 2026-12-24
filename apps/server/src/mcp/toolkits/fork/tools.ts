@@ -1,17 +1,23 @@
 import {
   MessageId,
-  OrchestrationV2ConversationSummaryDirection,
-  OrchestrationV2DispatchCommandResult,
-  OrchestratorMcpFailure,
-  OrchestratorMcpSuggestFollowUpInput,
-  OrchestratorMcpSuggestFollowUpResult,
   ThreadId,
   TrimmedNonEmptyString,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import {
+  OrchestrationV2ConversationSummaryDirection,
+  OrchestrationV2DispatchCommandResult,
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  OrchestratorMcpFailure,
+  OrchestratorMcpSuggestFollowUpInput,
+  OrchestratorMcpSuggestFollowUpResult,
+} from "@t3tools/contracts/orchestratorMcp";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as Toolkit from "effect/ai/Toolkit";
+import * as Tool from "effect/ai/Tool";
+import * as McpSchema from "effect/ai/McpSchema";
 
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";

@@ -26,17 +26,16 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { findProjectByPath } from "@t3tools/client-runtime/state/projects";
+import { CommandId, type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import {
-  CommandId,
-  ProviderDriverKind,
   type AgentSessionListItem,
   type AgentSessionProjectCandidate,
-  type EnvironmentId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentSessions";
 import { ChevronRightIcon } from "lucide-react";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { plural, part, msg, T, useGT, useMessages } from "gt-react";
 import { useRef, useState } from "react";
 

@@ -1,5 +1,7 @@
 import * as Effect from "effect/Effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpEffect from "effect/http/HttpEffect";
 
 const STRICT_TRANSPORT_SECURITY = "max-age=31536000";

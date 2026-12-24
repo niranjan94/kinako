@@ -4,7 +4,7 @@ import {
   postgreSplitterOptions,
   sqliteSplitterOptions,
 } from "dbgate-query-splitter";
-import type { DatabaseEngine } from "@t3tools/contracts";
+import type { DatabaseEngine } from "@t3tools/contracts/database";
 import { sqlDialect } from "./sqlDialect";
 
 export interface SqlStatement {

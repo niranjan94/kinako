@@ -9,7 +9,7 @@ import type {
   DatabaseEngine,
   DatabaseIntrospectResult,
   DatabaseIntrospectScope,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/database";
 
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 const identifier = (name: string) =>

@@ -1,13 +1,13 @@
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
-  WS_METHODS,
   type DatabaseConnection,
   type DatabaseConnectionId,
-  type EnvironmentId,
   type DatabaseConnectionDraft,
   type DatabaseIntrospectResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/database";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { createEnvironmentRpcCommand } from "./runtime.ts";
 
@@ -211,10 +211,13 @@ export async function fanOutDatabaseOperation<A>(
 export async function releaseDatabaseResources<R, ER>(
   state: Pick<ReturnType<typeof createDatabaseState<R, ER>>, "closeQuery" | "closeSession">,
   registry: import("effect/reactivity/AtomRegistry").AtomRegistry,
-  target: { environmentId: EnvironmentId; projectId?: import("@t3tools/contracts").ProjectId },
+  target: {
+    environmentId: EnvironmentId;
+    projectId?: import("@t3tools/contracts/baseSchemas").ProjectId;
+  },
   resources: {
-    queryId?: import("@t3tools/contracts").DatabaseQueryId | undefined;
-    sessionId?: import("@t3tools/contracts").DatabaseSessionId | undefined;
+    queryId?: import("@t3tools/contracts/database").DatabaseQueryId | undefined;
+    sessionId?: import("@t3tools/contracts/database").DatabaseSessionId | undefined;
   },
 ) {
   const { environmentId, ...context } = target;
@@ -243,9 +246,9 @@ export interface DatabaseWorkspaceTab {
   filePath?: string;
   /** SQL as last read from or written to `filePath`. */
   savedSql?: string;
-  sessionId?: import("@t3tools/contracts").DatabaseSessionId | undefined;
-  queryId?: import("@t3tools/contracts").DatabaseQueryId | undefined;
-  result?: import("@t3tools/contracts").DatabaseExecuteResult | undefined;
+  sessionId?: import("@t3tools/contracts/database").DatabaseSessionId | undefined;
+  queryId?: import("@t3tools/contracts/database").DatabaseQueryId | undefined;
+  result?: import("@t3tools/contracts/database").DatabaseExecuteResult | undefined;
   loading: boolean;
   error?: string | undefined;
   /** Editor offset of the engine's reported error position. */

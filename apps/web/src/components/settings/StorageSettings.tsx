@@ -1,10 +1,10 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { WorktreeSnapshot } from "@t3tools/contracts/git";
 import type {
-  EnvironmentId,
   StorageCleanupReport,
   StorageCleanupSettings,
   WorktreeCleanupRules,
-  WorktreeSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import { resolveWorktreeCleanup } from "@t3tools/shared/projectSettings";
 import { useRef, useState } from "react";

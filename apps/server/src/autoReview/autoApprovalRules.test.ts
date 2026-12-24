@@ -1,4 +1,4 @@
-import { ProviderSessionId } from "@t3tools/contracts";
+import { ProviderSessionId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { evaluateRules, type ReviewSubject, splitSimpleCommand } from "./autoApprovalRules.ts";

@@ -3,9 +3,8 @@ import type {
   OrchestrationV2HistoricalMessage,
   OrchestrationV2Run,
   OrchestrationV2TurnItem,
-  ThreadId,
-  TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import { historicalMessage } from "@t3tools/provider-core/server/handoffBudget";
 
 const SUMMARIZABLE_RUN_STATUSES: ReadonlySet<OrchestrationV2Run["status"]> = new Set([

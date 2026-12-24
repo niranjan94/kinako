@@ -1,4 +1,5 @@
-import { HostResourcesLiveIntervalMs, UsageProviderKind } from "@t3tools/contracts";
+import { HostResourcesLiveIntervalMs } from "@t3tools/contracts/resourceTelemetry";
+import { UsageProviderKind } from "@t3tools/contracts/usage";
 import * as Schema from "effect/Schema";
 
 import { getLocalStorageItem, setLocalStorageItem } from "../../hooks/useLocalStorage";

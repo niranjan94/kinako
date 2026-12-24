@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import type { ServerInstallation } from "@t3tools/contracts";
+import type { ServerInstallation } from "@t3tools/contracts/environment";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { FORK_CLI_NAME, FORK_NPM_PACKAGE_NAME } from "@t3tools/shared/forkBrand";
 import { resolveCommandPath } from "@t3tools/shared/shell";

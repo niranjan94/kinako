@@ -5,14 +5,10 @@ import {
   type DatabaseWorkspace,
   type DatabaseWorkspaceTab,
 } from "@t3tools/client-runtime/state/database";
-import {
-  DatabaseSessionId,
-  type DatabaseConnection,
-  type EnvironmentId,
-  type ProjectId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
-import type { AtomRegistry } from "effect/reactivity/AtomRegistry";
+import { DatabaseSessionId, type DatabaseConnection } from "@t3tools/contracts/database";
+import { type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { getMessages, msg } from "gt-react";
 import { randomUUID } from "../../lib/utils";
 import { ensureLocalApi } from "../../localApi";
@@ -22,7 +18,7 @@ import { databaseErrorMessage, databaseValue } from "./databaseHooks";
 
 /** A thread's database workspace; its tabs open in that thread's bottom drawer. */
 export interface DatabaseWorkspaceScope {
-  registry: AtomRegistry;
+  registry: AtomRegistry.AtomRegistry;
   environmentId: EnvironmentId;
   projectId: ProjectId;
   threadRef: ScopedThreadRef;
@@ -37,14 +33,14 @@ const workspaceAtom = (threadRef: ScopedThreadRef) =>
   databaseState.workspaces(scopedThreadKey(threadRef));
 
 export const findDatabaseTab = (
-  registry: AtomRegistry,
+  registry: AtomRegistry.AtomRegistry,
   threadRef: ScopedThreadRef,
   id: string,
 ): DatabaseWorkspaceTab | undefined =>
   registry.get(workspaceAtom(threadRef)).tabs.find((tab) => tab.id === id);
 
 export function updateDatabaseTab(
-  registry: AtomRegistry,
+  registry: AtomRegistry.AtomRegistry,
   threadRef: ScopedThreadRef,
   id: string,
   patch: Partial<DatabaseWorkspaceTab>,
@@ -59,7 +55,7 @@ export function updateDatabaseTab(
 
 /** Shows a database tab in the bottom drawer, or the drawer's terminals for `null`. */
 export function showDatabaseTab(
-  registry: AtomRegistry,
+  registry: AtomRegistry.AtomRegistry,
   threadRef: ScopedThreadRef,
   id: string | null,
 ) {

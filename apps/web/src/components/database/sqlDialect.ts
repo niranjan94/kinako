@@ -1,5 +1,5 @@
 import { PostgreSQL, SQLite, SQLDialect, StandardSQL } from "@codemirror/lang-sql";
-import type { DatabaseEngine } from "@t3tools/contracts";
+import type { DatabaseEngine } from "@t3tools/contracts/database";
 
 // SQLite accepts bracket-quoted identifiers; the stock dialect omits them.
 const sqlite = SQLDialect.define({ ...SQLite.spec, identifierQuotes: '"`[' });

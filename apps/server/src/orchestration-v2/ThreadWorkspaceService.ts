@@ -5,13 +5,13 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
   ThreadWorkspaceError,
   type VcsMoveThreadInput,
   type VcsMoveThreadResult,
-  type WorktreeMcpSetupScriptStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/threadWorkspace";
+import { type WorktreeMcpSetupScriptStatus } from "@t3tools/contracts/worktreeMcp";
 
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";

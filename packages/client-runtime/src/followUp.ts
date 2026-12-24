@@ -1,4 +1,5 @@
-import type { OrchestrationV2TurnItem, ThreadId } from "@t3tools/contracts";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 

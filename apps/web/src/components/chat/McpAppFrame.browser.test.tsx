@@ -1,5 +1,5 @@
-import { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts";
 import { FORK_THREAD_LINK_ORIGIN } from "@t3tools/shared/forkBrand";
+import { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {

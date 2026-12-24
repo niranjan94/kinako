@@ -1,5 +1,7 @@
 import { describe, it } from "@effect/vitest";
-import { ProviderInstanceId, type ProviderAdapterRuntimeMode, ThreadId } from "@t3tools/contracts";
+import { type ProviderAdapterRuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { AcpScript, makeAcpContractDriver } from "@t3tools/provider-acp/testing";
 import { FxSettings } from "@t3tools/provider-fx/settings";
 import {

@@ -1,4 +1,4 @@
-import type { DatabaseIntrospectScope, DatabasePostgresTarget } from "@t3tools/contracts";
+import type { DatabaseIntrospectScope, DatabasePostgresTarget } from "@t3tools/contracts/database";
 import pg from "pg";
 import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import Cursor from "pg-cursor";

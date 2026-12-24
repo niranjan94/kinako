@@ -5,14 +5,10 @@ import {
   type DatabaseWorkspaceTab,
 } from "@t3tools/client-runtime/state/database";
 import { squashAtomCommandFailure, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import {
-  DatabaseQueryId,
-  type DatabaseConnection,
-  type EnvironmentId,
-  type ProjectId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { DatabaseQueryId, type DatabaseConnection } from "@t3tools/contracts/database";
+import { type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   ChevronDownIcon,
   DatabaseIcon,

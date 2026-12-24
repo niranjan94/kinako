@@ -1,10 +1,7 @@
 import { act, render, type Screen } from "../../../test/render";
 import { RegistryProvider } from "@effect/atom-react";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type StorageCleanupReport,
-  type WorktreeSnapshot,
-} from "@t3tools/contracts";
+import { DEFAULT_SERVER_SETTINGS, type StorageCleanupReport } from "@t3tools/contracts/settings";
+import { type WorktreeSnapshot } from "@t3tools/contracts/git";
 import { type ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";

@@ -1,11 +1,9 @@
+import { ProjectId, ThreadId, CommandId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
   type AgentSessionListItem,
   type AgentSessionProjectCandidate,
-  CommandId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentSessions";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

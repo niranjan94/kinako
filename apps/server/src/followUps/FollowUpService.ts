@@ -1,13 +1,11 @@
+import { CommandId, type ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
   FollowUpError,
-  type ProjectId,
-  type ThreadId,
   type FollowUpSetDismissedInput,
   type FollowUpStartInput,
   type FollowUpStartResult,
-  type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/followUp";
+import { type OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";

@@ -14,7 +14,8 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { AgentSessionListItem, ThreadId } from "@t3tools/contracts";
+import type { AgentSessionListItem } from "@t3tools/contracts/agentSessions";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Haptics from "expo-haptics";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";

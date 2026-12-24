@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { DatabasePostgresAuth, DatabasePostgresTarget } from "@t3tools/contracts";
+import type { DatabasePostgresAuth, DatabasePostgresTarget } from "@t3tools/contracts/database";
 
 import { parseStoredLogin, resolvePostgresLogin, type AwsLoginSources } from "./postgresLogin.ts";
 

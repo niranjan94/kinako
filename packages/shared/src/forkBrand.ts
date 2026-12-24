@@ -33,6 +33,11 @@ export const FORK_GIT_EMAIL = "kinako@localhost";
 export const FORK_DESKTOP_APP_ID = "io.niranjan.kinako";
 export const FORK_DESKTOP_DEV_APP_ID = `${FORK_DESKTOP_APP_ID}.dev`;
 
+/** Production mobile bundle id and Play package; also names the Play Store listing. */
+export const FORK_MOBILE_APP_ID = "io.niranjan.kinako";
+/** App Store Connect app id, the `idNNN` in the App Store page URL. */
+export const FORK_APP_STORE_ID = "6822450068";
+
 /** Experimental Nitro mobile client bundle/application IDs. */
 export const FORK_NITRO_APP_ID = `${FORK_DESKTOP_APP_ID}.nitro`;
 export const FORK_NITRO_DEV_APP_ID = `${FORK_NITRO_APP_ID}.dev`;

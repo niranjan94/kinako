@@ -2,17 +2,18 @@ import {
   type DecisionApiConfig,
   type ListDecisionApiModelsInput,
   type ListDecisionApiModelsResult,
-  type ProviderInstanceId,
   TextGeneratorError,
   type TextGeneratorModel,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
+import { type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";

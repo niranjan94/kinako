@@ -1,11 +1,7 @@
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import {
-  CommandId,
-  type ServerSettingsError,
-  TextGenerationError,
-  type ThreadId,
-  type RunId,
-} from "@t3tools/contracts";
+import { CommandId, type ThreadId, type RunId } from "@t3tools/contracts/baseSchemas";
+import { type ServerSettingsError } from "@t3tools/contracts/settings";
+import { TextGenerationError } from "@t3tools/contracts/git";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

@@ -8,12 +8,9 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  FollowUpStartInput,
-  OrchestrationV2ProjectedTurnItem,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { FollowUpStartInput } from "@t3tools/contracts/followUp";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import { CheckIcon, ChevronDownIcon, MinusIcon, SquarePlusIcon } from "lucide-react";
 import { useState } from "react";
 import { T, useGT, useMessages } from "gt-react";

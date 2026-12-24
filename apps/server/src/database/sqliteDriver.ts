@@ -6,7 +6,7 @@ import {
   type DatabaseIntrospectResult,
   type DatabaseResultColumn,
   type DatabaseSqliteTarget,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/database";
 import { DatabaseEngineError, type DatabasePage, type DatabaseSession } from "./databaseDriver.ts";
 
 interface WorkerReply {

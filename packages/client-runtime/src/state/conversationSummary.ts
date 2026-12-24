@@ -1,11 +1,10 @@
+import type { CommandId, MessageId } from "@t3tools/contracts/baseSchemas";
 import type {
-  CommandId,
-  MessageId,
   OrchestrationV2ConversationSummaryDirection,
   OrchestrationV2Run,
   OrchestrationV2ThreadProjection,
   OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 
 const SUMMARIZABLE_RUN_STATUSES: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
   "completed",

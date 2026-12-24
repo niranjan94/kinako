@@ -4,20 +4,19 @@ import {
   sendIssueToAgentPrompt,
   type HandoffIssue,
 } from "@t3tools/client-runtime/issue-handoff";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
   ComposerContextId,
-  type EnvironmentId,
-  type ProjectId,
   type ReviewCommentContextRecord,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/composerContext";
+import { type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   formatComposerContextReference,
   sanitizeComposerContextLabel,
 } from "@t3tools/shared/composerContextReferences";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 

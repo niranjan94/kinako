@@ -1,11 +1,9 @@
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import { limitTitleMessage, VOICE_MESSAGE } from "./threadTitleContext.ts";
-import {
-  OrchestrationV2TurnRecap,
-  type BranchNamingOptions,
-  type ChatAttachment,
-} from "@t3tools/contracts";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import { OrchestrationV2TurnRecap } from "@t3tools/contracts/orchestrationV2";
+import type { BranchNamingOptions } from "@t3tools/contracts/settings";
 
 import { limitSection } from "./textGenerationUtils.ts";
 import type { ReviewGuideStackLayer } from "./textGeneration.ts";

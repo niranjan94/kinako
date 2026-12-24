@@ -1,12 +1,11 @@
+import { ClaudeSettings, CodexSettings } from "@t3tools/contracts/settings";
 import {
-  ClaudeSettings,
-  CodexSettings,
   isClaudeHubInstanceId,
-  type ExecutionEnvironmentPlatformOs,
-  type OrchestrationV2ThreadShellNativeThread,
   type ProviderInstanceConfig,
-  type ServerConfig,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import { type ExecutionEnvironmentPlatformOs } from "@t3tools/contracts/environment";
+import { type OrchestrationV2ThreadShellNativeThread } from "@t3tools/contracts/orchestrationV2";
+import { type ServerConfig } from "@t3tools/contracts/server";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

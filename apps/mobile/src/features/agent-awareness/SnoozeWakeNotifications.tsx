@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { hasNewSnoozeWake } from "@t3tools/client-runtime/state/thread-settled";
-import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 import * as Notifications from "expo-notifications";
 import { getMessages, msg } from "gt-react-native";

@@ -3,17 +3,16 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   DEFAULT_SYSTEM_ONE_BASE_URL,
   type DecisionApiConfig,
-  type EnvironmentId,
-  type ModelSelection,
-  ProviderDriverKind,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderModel,
   type ServerSettings,
   type TextGeneratorModel,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type ServerProvider, type ServerProviderModel } from "@t3tools/contracts/server";
 import * as Effect from "effect/Effect";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { getMessages, useMessages } from "gt-react";
 
 import type { MessageResolver } from "./i18n/messages";

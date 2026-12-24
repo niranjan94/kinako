@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
-import { type ModelSelection, type ProviderInstanceId } from "@t3tools/contracts";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import { type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
 import { resolveAutoReviewModelSelection } from "@t3tools/shared/serverSettings";

@@ -1,12 +1,10 @@
+import { CommandId, type RuntimeRequestId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { hostAutoBaseRuntimeMode } from "@t3tools/contracts/providerPolicy";
 import {
-  CommandId,
-  hostAutoBaseRuntimeMode,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2TurnItem,
-  type RuntimeRequestId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveAutoReviewModelSelection } from "@t3tools/shared/serverSettings";
 import * as Context from "effect/Context";
