@@ -110,6 +110,14 @@ const make = Effect.gen(function* () {
       .pipe(Effect.orElseSucceed(() => ({ extraRoots: [] as ReadonlyArray<string> })))).extraRoots;
     const instance = yield* providers.getInstance(thread.modelSelection.instanceId);
     const snapshot = instance === undefined ? undefined : yield* instance.snapshot.getSnapshot;
+    const supported = snapshot?.supportedRuntimeModes ?? [];
+    // Such a provider runs Supervised here, and its prompts may need a person.
+    if (supported.length > 0 && !supported.includes("host-auto")) {
+      return {
+        outcome: "escalated",
+        reason: "This provider does not support automatic review.",
+      } as const;
+    }
     const driver = snapshot?.driver ?? thread.modelSelection.instanceId;
     const baseMode = hostAutoBaseRuntimeMode(driver, snapshot?.supportedRuntimeModes);
     const { turnItems: cards } = yield* projections.getThreadRecords(threadId, ["turnItems"], {

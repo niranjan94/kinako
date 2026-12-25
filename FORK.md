@@ -106,9 +106,10 @@ Some files cannot import TypeScript and repeat the values. Re-check them when me
 - `SECURITY.md`: the live home (`~/.kinako/userdata`) it tells maintainers to keep out of security tests.
 - `apps/web/index.html` (title and splash), `apps/web/src/lib/bootError.ts` (copied standalone by a test, so it cannot import): display name, `kinako` and `npx kinako-cli` triage commands, and the fork repository's issue and release URLs.
 - `packages/contracts/src/settings.ts`: default SnapShot shortcut (contracts do not depend on shared).
+- `packages/contracts/src/server.ts`: `updatingTroubleshootingUrl` links a refused update to this repository's `docs/user/updating.md`, whose "Update refused: old service launcher" section uses the `kinako` CLI, `~/.kinako`, and Kinako's service names.
 - `scripts/setup-worktree.ts`: the worktree-local `.kinako` directory for setup markers (it runs before `vp i`, so only Node built-ins exist).
 - `scripts/seed-issue-21397.py` and its test: the live `~/.kinako` home it refuses to write into, and the worktree-local `.kinako` source database.
-- `.github/workflows/fork-release.yml`, `.github/workflows/release-desktop.yml`: `kinako-*` archive globs.
+- `.github/workflows/fork-release.yml`, `.github/workflows/release-desktop.yml`: `kinako-*` archive globs, and the `kinako.exe` and `Kinako*.exe` names the Windows signature check looks for.
 - `scripts/npm-launcher/t3.mjs` stays byte-identical to upstream's. `LAUNCHER_REBRAND` in `scripts/build-npm-launcher.ts` swaps its home directory, archive stem, release URL, executable name, and messages at build time; the generated package names its launcher `bin/kinako.mjs` and updates the `dist/bin.mjs` compatibility import, and the build fails if upstream changed one of those literals. Add new upstream literals to that list.
 - `AGENTS.md`: the Kinako paragraph under the introduction, and the live database path in rule 2 and Test data.
 - `.github/triage/PLAYBOOK.md` and its byte-identical copy in `apps/server/src/cli/triagePrompt.ts`: the fork's repository for playbook updates, source clones, and issues, and the `kinako` CLI.

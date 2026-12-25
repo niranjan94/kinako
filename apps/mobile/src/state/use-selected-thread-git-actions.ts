@@ -18,7 +18,7 @@ import {
 } from "@t3tools/contracts/auth";
 import type { GitRunStackedActionResult } from "@t3tools/contracts/git";
 import { ThreadWorkspaceError, type VcsMoveThreadInput } from "@t3tools/contracts/threadWorkspace";
-import { sanitizeFeatureBranchName } from "@t3tools/shared/git";
+import { sanitizeNewRefName } from "@t3tools/shared/git";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import { type M, useMessages, msg } from "gt-react-native";
@@ -408,7 +408,7 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
     async (nextWorktree: { readonly baseBranch: string; readonly newBranch: string }) =>
       onMoveSelectedThreadWorkspace({
         worktree: {
-          branch: sanitizeFeatureBranchName(nextWorktree.newBranch),
+          branch: sanitizeNewRefName(nextWorktree.newBranch),
           baseRef: nextWorktree.baseBranch,
         },
       }),

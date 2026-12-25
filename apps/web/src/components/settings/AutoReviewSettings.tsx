@@ -111,7 +111,11 @@ export function AutoReviewSettingsSection() {
     : firstDecisionEntry
       ? createModelSelection(firstDecisionEntry.instanceId, firstDecisionEntry.models[0]!.slug)
       : null;
-  const textModelDisabledReason = useScopedModelDisabledReason(settings, textTargets.entries, true);
+  const textModelDisabledReason = useScopedModelDisabledReason(
+    "autoReviewModelSelection",
+    settings,
+    textTargets.entries,
+  );
   // Decision API lists load for the shown environment only; others must reach the same API.
   const modelDisabledReason = (instanceId: ProviderInstanceId, model: string) => {
     const shown = settings.decisionApis[instanceId];

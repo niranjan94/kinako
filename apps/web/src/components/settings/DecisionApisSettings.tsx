@@ -1,3 +1,4 @@
+import { nextTextGeneratorId } from "@t3tools/client-runtime/text-generators";
 import { DecisionApiConfig } from "@t3tools/contracts/settings";
 import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { isSecretReference } from "@t3tools/contracts/settingsSecretValue";
@@ -20,7 +21,6 @@ import {
   SYSTEM_ONE_NAME,
 } from "../../decisionApis";
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../../hooks/useSettings";
-import { nextTextGeneratorId } from "../../textGenerators";
 import {
   AlertDialog,
   AlertDialogClose,
