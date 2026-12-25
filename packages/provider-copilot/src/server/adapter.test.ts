@@ -402,6 +402,31 @@ describe("CopilotAdapter", () => {
       ),
     );
 
+    it.effect.each([{ humanOnly: false }, { humanOnly: true }])(
+      "tells host review what a write touches and whether only a person may answer: $humanOnly",
+      ({ humanOnly }) =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const { thread } = yield* open({
+              runtimeMode: "auto",
+              onSend: (session, message) => {
+                session.readPrompt(message);
+                void askToWrite(session, `${CWD}/a.ts`, humanOnly).then(() => session.idle());
+              },
+            });
+            const turn = yield* thread.startTurn("Write it");
+            const pending = yield* turn.awaitRequest();
+            assert.deepEqual(pending.inspection, {
+              toolName: "write",
+              paths: [`${CWD}/a.ts`],
+              ...(humanOnly ? { userOnly: true } : {}),
+            });
+            yield* turn.respond({ requestId: pending.id, decision: "accept" });
+            yield* turn.awaitTerminal();
+          }),
+        ),
+    );
+
     it.effect("asks for the consent an MCP server wants and passes the answer on", () =>
       Effect.scoped(
         Effect.gen(function* () {

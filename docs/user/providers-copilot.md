@@ -33,6 +33,7 @@ Run the [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-
 - **Supervised**: Asks before edits and commands. Copilot reads files in the workspace, and runs commands it considers read-only, without asking.
 - **Auto-accept edits**: Accepts edits inside the thread's folders and asks for the rest.
 - **Auto**: Copilot reviews its own actions and asks about the ones it is unsure of.
+- **Kinako Auto**: Copilot reviews its own actions first, then [Kinako reviews](./permission-modes.md#kinako-auto) the ones it hands back.
 - **Full access**: Runs without approval prompts, except for the few actions Copilot still asks about.
 
 ### Your Copilot settings

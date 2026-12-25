@@ -16,6 +16,7 @@ const subject = (overrides: Partial<ReviewSubject>): ReviewSubject => ({
 describe("evaluateRules", () => {
   it.each([
     ["a question", { request: { kind: "user_input" as const, responseCapability: live } }],
+    ["a request only a person may answer", { command: "ls", userOnly: true }],
     ["the user's ask rule", { fullAccessOverride: "ask_rule" as const }],
     [
       "a standing approval as the only way to accept",

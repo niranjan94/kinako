@@ -60,6 +60,7 @@ import {
 } from "./projection.ts";
 import {
   copilotAgentMode,
+  copilotApprovalInspection,
   copilotPermissionMode,
   copilotPermissionResult,
   copilotQuestion,
@@ -134,6 +135,7 @@ interface CopilotRequest {
   /** The MCP server asking, when Copilot names that instead of the tool call. */
   readonly mcpServer?: string | undefined;
   readonly item: RequestItem;
+  readonly inspection?: OrchestrationV2RuntimeRequest["inspection"];
   /** False when the response lacks what this request needs. */
   readonly answer: (
     response: Omit<ProviderAdapter.ProviderAdapterRuntimeRequestResponseInput, "requestId">,
@@ -898,6 +900,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
             providerSessionId: input.providerSessionId,
             ...(questions ? {} : { supportsFeedback: true }),
           },
+          ...(request.inspection === undefined ? {} : { inspection: request.inspection }),
           createdAt: now,
           resolvedAt: null,
         };
@@ -1610,6 +1613,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
                 { kind: "user-not-available" },
                 (resolve) => ({
                   toolCallId: promptRequest?.toolCallId,
+                  inspection: copilotApprovalInspection(invocation),
                   item: {
                     type: "approval_request",
                     requestKind: approval.requestKind,
@@ -1677,6 +1681,11 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
                   { action: "cancel" },
                   (resolve) => ({
                     mcpServer: request.elicitationSource,
+                    inspection: ProviderAdapter.runtimeRequestInspection({
+                      toolName: request.elicitationSource,
+                      toolInput: request.url ?? request.requestedSchema,
+                      userOnly: own !== undefined || request.mode === "url",
+                    }),
                     item: {
                       type: "approval_request",
                       requestKind: "mcp-elicitation",

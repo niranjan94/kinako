@@ -1,4 +1,7 @@
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import type {
+  OrchestrationV2RuntimeRequest,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import type {
   ProviderAdapterRuntimeMode,
   ProviderApprovalDecision,
@@ -6,6 +9,7 @@ import type {
   ProviderRequestKind,
   ProviderUserInputAnswers,
 } from "@t3tools/contracts/providerPolicy";
+import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
 import type {
   CopilotPermissionInvocation,
@@ -41,6 +45,51 @@ export function copilotPermissionMode(mode: ProviderAdapterRuntimeMode): Copilot
     case "auto-accept-edits":
     case "approval-required":
       return "manual";
+  }
+}
+
+/** What host review checks. File contents such as a write's diff stay out of it. */
+export function copilotApprovalInspection(
+  invocation: Pick<
+    CopilotPermissionInvocation,
+    "hostAutoApprovalAllowed" | "promptRequest" | "requiresHumanApproval"
+  >,
+): OrchestrationV2RuntimeRequest["inspection"] {
+  const { promptRequest: request } = invocation;
+  const userOnly =
+    invocation.requiresHumanApproval === true || invocation.hostAutoApprovalAllowed === false;
+  const inspect = (
+    input: Omit<Parameters<typeof ProviderAdapter.runtimeRequestInspection>[0], "userOnly">,
+  ) => ProviderAdapter.runtimeRequestInspection({ ...input, userOnly });
+  switch (request?.kind) {
+    case "commands":
+      return inspect({ toolName: request.kind, command: request.fullCommandText });
+    case "write":
+      return inspect({ toolName: request.kind, paths: [request.fileName] });
+    case "read":
+      return inspect({ toolName: request.kind, paths: [request.resolvedPath ?? request.path] });
+    case "path":
+      return inspect({
+        toolName: request.kind,
+        command: request.fullCommandText,
+        paths: request.paths,
+      });
+    case "mcp":
+      return inspect({
+        toolName: `${request.serverName}/${request.toolName}`,
+        toolInput: request.args,
+      });
+    case "url":
+      return inspect({ toolName: request.kind, toolInput: request.url });
+    case "memory":
+      return inspect({ toolName: request.kind, toolInput: request.fact });
+    case "custom-tool":
+      return inspect({ toolName: request.toolName, toolInput: request.args });
+    case "hook":
+      return inspect({ toolName: request.toolName, toolInput: request.toolArgs });
+    default:
+      // Nothing here says what the request does, so no reviewer can judge it.
+      return ProviderAdapter.runtimeRequestInspection({ userOnly: true });
   }
 }
 

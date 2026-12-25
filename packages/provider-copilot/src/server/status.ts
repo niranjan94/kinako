@@ -49,7 +49,13 @@ const PRESENTATION = {
   displayName: "GitHub Copilot",
   showInteractionModeToggle: true,
   reportsContextWindow: true,
-  supportedRuntimeModes: ["approval-required", "auto-accept-edits", "auto", "full-access"],
+  supportedRuntimeModes: [
+    "approval-required",
+    "auto-accept-edits",
+    "auto",
+    "host-auto",
+    "full-access",
+  ],
 } as const;
 
 const PLAN_LABELS: Readonly<Record<string, string>> = {

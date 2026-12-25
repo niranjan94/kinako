@@ -1709,6 +1709,8 @@ export const OrchestrationV2RuntimeRequestInspection = Schema.Struct({
   toolInputSummary: Schema.optional(Schema.String),
   /** Set when `command` or `paths` was cut short to fit. */
   truncated: Schema.optional(Schema.Boolean),
+  /** Set when the provider or T3 Code requires a person to answer, so host review never may. */
+  userOnly: Schema.optional(Schema.Boolean),
 });
 export type OrchestrationV2RuntimeRequestInspection =
   typeof OrchestrationV2RuntimeRequestInspection.Type;

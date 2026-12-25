@@ -138,6 +138,7 @@ const make = Effect.gen(function* () {
       options: card?.options,
       fullAccessOverride: card?.fullAccessOverride,
       truncated: request.inspection?.truncated,
+      userOnly: request.inspection?.userOnly,
       roots,
       homeDir,
       baseMode,

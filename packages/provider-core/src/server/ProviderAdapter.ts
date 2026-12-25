@@ -1197,6 +1197,7 @@ export function runtimeRequestInspection(input: {
   readonly command?: string | ReadonlyArray<string> | undefined;
   readonly paths?: ReadonlyArray<string | null | undefined> | undefined;
   readonly toolInput?: unknown;
+  readonly userOnly?: boolean | undefined;
 }): OrchestrationV2RuntimeRequest["inspection"] {
   const toolName = boundedText(input.toolName, 200);
   const fullCommand = typeof input.command === "string" ? input.command : input.command?.join(" ");
@@ -1229,6 +1230,7 @@ export function runtimeRequestInspection(input: {
     ...(paths.length === 0 ? {} : { paths }),
     ...(toolInputSummary === undefined ? {} : { toolInputSummary }),
     ...(truncated ? { truncated } : {}),
+    ...(input.userOnly === true ? { userOnly: true } : {}),
   };
   return Object.keys(inspection).length === 0 ? undefined : inspection;
 }

@@ -17,6 +17,8 @@ export interface ReviewSubject {
   readonly fullAccessOverride?: "ask_rule" | "provider_check" | undefined;
   /** The adapter cut the command or path list short, so the rules cannot see all of it. */
   readonly truncated?: boolean | undefined;
+  /** The provider or the app requires a person's answer. */
+  readonly userOnly?: boolean | undefined;
   /** The thread's checkout and its additional directories, resolved. */
   readonly roots: ReadonlyArray<string>;
   readonly homeDir: string;
@@ -205,7 +207,7 @@ function isSafeLocalCommand(command: string): boolean {
  * order. Tier 1 runs only over raw requests; a provider's own Auto already passed on the rest.
  */
 export function evaluateRules(subject: ReviewSubject): RuleVerdict {
-  if (!isHostReviewableRuntimeRequest(subject.request)) {
+  if (subject.userOnly === true || !isHostReviewableRuntimeRequest(subject.request)) {
     return { type: "escalate", reason: "Only you can answer this request." };
   }
   if (subject.fullAccessOverride === "ask_rule") {
