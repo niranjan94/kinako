@@ -218,7 +218,7 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
       new ProviderSetupError({
         instanceId,
         operation,
-        detail: `This instance uses a custom executable. Clear its binary path to manage installation in ${FORK_DISPLAY_NAME}.`,
+        detail: `This provider runs a custom executable. Clear Command in its settings to manage installation in ${FORK_DISPLAY_NAME}.`,
       });
     // The vendor scripts install into these folders, so their verify step must look there too.
     const env = yield* withVendorCliInstallPath(

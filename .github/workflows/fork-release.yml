@@ -45,16 +45,6 @@ jobs:
             !/.repos/
           sparse-checkout-cone-mode: false
 
-      - name: Setup Vite+
-        if: inputs.cli_release_version == ''
-        uses: voidzero-dev/setup-vp@v1
-        with:
-          node-version-file: package.json
-          cache: true
-          run-install: |
-            args:
-              - --filter=@t3tools/scripts...
-
       - id: meta
         name: Resolve nightly version
         if: inputs.cli_release_version == ''
@@ -62,11 +52,18 @@ jobs:
           RUN_STARTED_AT: ${{ github.run_started_at }}
         run: |
           set -euo pipefail
-          node scripts/resolve-nightly-release.ts \
-            --date "$(date -u -d "$RUN_STARTED_AT" +%Y%m%d)" \
-            --run-number "$GITHUB_RUN_NUMBER" \
-            --sha "$GITHUB_SHA" \
-            --github-output
+          node <<'JS' >> "$GITHUB_OUTPUT"
+          const { prereleaseVersion } = require("./.github/scripts/release-version.cjs");
+          const { version, tag } = prereleaseVersion({
+            channel: "nightly",
+            desktopVersion: require("./apps/desktop/package.json").version,
+            date: process.env.RUN_STARTED_AT,
+            runNumber: process.env.GITHUB_RUN_NUMBER,
+            sha: process.env.GITHUB_SHA,
+          });
+          const name = `Kinako Nightly ${version} (${process.env.GITHUB_SHA.slice(0, 12)})`;
+          console.log(`version=${version}\ntag=${tag}\nname=${name}`);
+          JS
 
       - id: existing
         name: Verify existing CLI release

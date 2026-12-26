@@ -94,6 +94,8 @@ Some files cannot import TypeScript and repeat the values. Re-check them when me
 
 - `scripts/install.sh`, `scripts/install.ps1`: home directory, archive stem, executable and launcher names.
 - `apps/server/src/cloud/serviceLauncherClient.ts`: self-update uses `FORK_CLI_NAME` to find POSIX launchers and Windows `.cmd` shims, including the shims recorded by the installer.
+- `apps/server/src/cloud/bootService.ts`: the macOS service log goes to `~/Library/Logs/Kinako/`, named by `FORK_DISPLAY_NAME`. A shared folder would mix its log with T3 Code's.
+- `.github/workflows/fork-release.yml`: takes the nightly version and tag from upstream's `.github/scripts/release-version.cjs` and builds the Kinako release name itself.
 - `apps/desktop/scripts/electron-launcher.mjs`: dev display name, bundle ID, URL scheme, and the dev Info.plist permission descriptions.
 - `apps/desktop/src/compileCache.ts`: compile cache directory.
 - `apps/desktop/gnome-extension/`: extension UUID, D-Bus name and path, allowed client names (mirrored in `apps/desktop/src/snapShot/LinuxSnapShot.ts`).

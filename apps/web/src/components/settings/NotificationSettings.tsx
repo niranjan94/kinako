@@ -1,12 +1,9 @@
-import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { NotificationSoundTheme } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 import { PlayIcon } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
-import { useState } from "react";
 
 import {
-  hasDesktopNotifications,
   hasNotificationSound,
   NOTIFICATION_MODE_LABELS,
   playNotificationSound,
@@ -19,6 +16,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
+import { useNotificationMode } from "./useNotificationMode";
 import { APP_BASE_NAME } from "~/branding";
 
 const isNotificationSoundTheme = Schema.is(NotificationSoundTheme);
@@ -27,11 +25,9 @@ export function NotificationSettings() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const m = useMessages();
-  const mode = useScopedSettings((settings) => settings.notificationMode);
+  const { mode, setMode, requesting, permissionMessage } = useNotificationMode();
   const theme = useScopedSettings((settings) => settings.notificationSoundTheme);
   const updateSettings = useUpdateScopedSettings();
-  const [permissionMessage, setPermissionMessage] = useState<string | null>(null);
-  const [requesting, setRequesting] = useState(false);
 
   return (
     <>
@@ -53,32 +49,7 @@ export function NotificationSettings() {
                 value !== "notifications-and-sound"
               )
                 return;
-              setPermissionMessage(null);
-              if (hasNotificationSound(value)) unlockNotificationAudio(theme);
-              if (hasDesktopNotifications(value)) {
-                if (typeof Notification === "undefined" || !window.isSecureContext) {
-                  setPermissionMessage(
-                    gt`Notifications need a supported browser over HTTPS, or the desktop app. Sound only is still available.`,
-                  );
-                  return;
-                }
-                setRequesting(true);
-                const permission = await settlePromise(() => Notification.requestPermission());
-                setRequesting(false);
-                if (permission._tag === "Failure") {
-                  setPermissionMessage(
-                    gt`Notifications are unavailable in this browser. Sound only is still available.`,
-                  );
-                  return;
-                }
-                if (permission.value !== "granted") {
-                  setPermissionMessage(
-                    gt`Allow notifications in your browser or system settings, then choose this option again. Sound only is still available.`,
-                  );
-                  return;
-                }
-              }
-              updateSettings({ notificationMode: value });
+              await setMode(value);
             }}
           >
             <SelectTrigger

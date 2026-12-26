@@ -87,6 +87,14 @@ Project defaults in `t3ProjectFileDefaults.ts` read `PROJECT_FILE_NAMES` in orde
 
 The desktop startup recovery window gets its display name and GitHub releases link from `FORK_DISPLAY_NAME` and `FORK_REPOSITORY`.
 
+The macOS service log lives in `~/Library/Logs/${FORK_DISPLAY_NAME}` (`resolveBootServiceLogPath` in `bootService.ts`). The scan does not match upstream's `T3Code` folder name; grep added lines for it.
+
+`fork-release.yml` gets its version from upstream's `.github/scripts/release-version.cjs` (`prereleaseVersion`). When upstream changes that function's inputs or outputs, update the inline script in the Preflight job; no CI job covers it.
+
+The provider settings page is upstream's list and detail layout. The fork's parts are the read-only Claude hub section at the end of `ProviderInstanceDetail`, the default effort picker in `ProviderModelsSection`, and in `ProviderSettingsPanel` the copy model settings action, the custom model sync after a save, and `DecisionApisSettings`. Package field descriptions in `providerSettingsForm.ts` are looked up by their exact text, so a description built from `FORK_DISPLAY_NAME` needs the same value as its key.
+
+`ProjectService.update` moves threads two ways: upstream's `moveThreadFolders`, used only when the data folder moved, and the fork's `relocateThreads` for a user changing a project's folder. The fork's ownership check runs before both.
+
 Upstream keeps page markup and host scripts in raw files (`*.raw.html`, `*.raw.cjs`, desktop `*.html`) that cannot import `forkBrand`, so the fork fills a slot from the TypeScript that loads them: `__app__` from `FORK_DISPLAY_NAME` in `startup.raw.html` (`httpResponseErrorGuard.ts`), `codexAuthCallback.raw.html` (`CodexAuthCallbackPage.ts`) `macPermissionHelper.html` (`MacPermissionHelper.ts`) and `passkeys.raw.js` (`ServerBrowserContexts.ts`), and `homeDirName` from `FORK_HOME_DIR_NAME` in the prefix `sshDeviceScript.ts` writes ahead of `sshDevice.raw.cjs`. When upstream moves another inline page or script into a raw file, carry the fork's name over as a slot the same way; grep new raw files for `T3 Code` and `.t3`.
 
 Pairing links reach a hosted app only when the build names its own. `resolveHostedPairingUrl` in `packages/client-runtime/src/environmentAccess.ts` takes `null` for none: web passes `pairingHostedAppUrl()` and the mobile access hooks pass `null`, never `DEFAULT_HOSTED_APP_URL`. The fork's `desktop-mdns:` and `tailscale-dns*:` cases in `endpointDefaultPreferenceKey` live there too.

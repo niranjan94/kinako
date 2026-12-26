@@ -10,11 +10,21 @@ Track token usage, cache hit rates, estimated API-equivalent costs, and pooled s
 Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigravity, GitHub Copilot, Pi, and Muse Code from your selected environments. Estimates reflect API-equivalent rates (not your subscription bill); **Premium** shows Fast/Ultrafast surcharge, and **Other** shows unsplit provider-reported costs.
 
 - **Cache savings** compare the price of cached input with the full input price. A provider can report the total charge even when those rates are missing. Usage then shows **Unavailable** for savings. A partial amount covers only the cached input with known rates.
-- **Usage access**: Kinako reads an agent's local history only for agents you have turned on and allowed. The first time you open Usage, it asks which agents to include; change your answer per agent in **Settings → Providers → Usage access**. Grok Build, OpenCode Go, and Antigravity limits, Claude reset credits, and matching Claude limits to your account read the agent's sign-in, so they also wait for this permission. CLIProxyAPI-managed Claude instances use the default Claude instance's answer for their shared local history. Separately configured Claude instances each have their own answer.
+- **Show in Usage**: Kinako reads an agent's local history only for agents you have turned on and allowed. The first time you open Usage, it asks which agents to include; change your answer per agent with **Show in Usage** in **Settings → Providers**. Grok Build, OpenCode Go, and Antigravity limits, Claude reset credits, and matching Claude limits to your account read the agent's sign-in, so they also wait for this permission. CLIProxyAPI-managed Claude instances use the default Claude instance's answer for their shared local history. Separately configured Claude instances each have their own answer.
 - **Retention**: Servers keep scanned usage history for **92 days** by default (preserving Claude history after Claude's 30-day cleanup). Change `usageHistoryRetentionDays` in `<kinako-home>/userdata/settings.json` (e.g. `365` or `"unlimited"`; views show up to 90 days).
 - **Legacy Grok Build ACP**: Usage history stays visible for instances previously granted usage access.
 - **Custom data directories**: Honors `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `GROK_HOME`, `COPILOT_HOME`, `PI_CODING_AGENT_DIR` / `PI_CODING_AGENT_SESSION_DIR`, `OPENCODE_DATA_DIR`, `ANTIGRAVITY_DATA_DIR`, and `XDG_DATA_HOME` (Muse). Use absolute or `~/` paths. Set `T3CODE_HOST_ID` to pin a container's host identity.
 - **Exclusions**: Codex and Claude Code 2.0.63+ text-generation runs (titles, commits, PR text, review guides) are not included.
+
+## See your year in Wrapped
+
+**T3 Code Wrapped 2026** is a short story about your year: your models, your hours, and what your agents did across all your computers. It ends with a card you can share.
+
+- **Open it**: Click the gift in the sidebar, run **Open Wrapped 2026** from the command palette, or type `/wrapped` in the composer. On mobile, it is at the top of **Usage**.
+- **All your computers**: Every connected environment counts. One that is offline still counts if this device read it before. An environment on an older T3 Code is read from its threads, so some numbers are missing.
+- **Other tools**: Wrapped can compare T3 Code with what your agents cost everywhere. That uses the same permission as Usage, so it asks first. Changing it later in **Settings → Providers** changes both.
+- **Prices** are API-equivalent estimates, not what you paid, and start when T3 Code began storing token counts.
+- **Privacy**: Rankings are looked up on your device, so Wrapped itself sends no numbers anywhere. The card has no project names, computer names, or prices.
 
 ## Read usage from the CLI
 
@@ -60,16 +70,18 @@ t3 usage cost --since 2026-09-01 --until 2026-09-26
 
 ## Connect a CLIProxyAPI hub
 
-Open **Settings → Providers → Usage providers → Add hub** (**Add usage source** on mobile), choose the environment, and enter the hub URL and management key. Pools Codex, Claude, and Grok accounts under **Usage → Limits** (including Codex **Use reset**); Antigravity and other providers' accounts are not read. Configure the provider's endpoint to the same URL if you want threads to display that hub's limits, for example `http://127.0.0.1:8317` for both.
+Open **Settings → Providers → Usage sources → Add source → CLIProxyAPI hub** (**Add usage source** on mobile), choose the environment, and enter the hub URL and management key. Pools Codex, Claude, and Grok accounts under **Usage → Limits** (including Codex **Use reset**); Antigravity and other providers' accounts are not read. Configure the provider's endpoint to the same URL if you want threads to display that hub's limits, for example `http://127.0.0.1:8317` for both.
 
 - **Quota forecast** (web/desktop): Open **Usage → Limits → Quota forecast** and select a hub. Choose a quota window on each provider card, or switch to **Drain rate** to see how quickly the pool has been spending. The dashed line estimates future quota from the selected burn-rate period and the hub's reported reset times; change **Future usage** to try a different spending rate. Emails stay hidden until you choose **Show emails**.
 - **Quota history**: The environment saves 30 days of quota readings from its regular hub checks. The graph fills in after you connect the hub, the forecast appears once enough usage has been observed, and missed checks leave gaps. Antigravity readings saved before the hub stopped reading Antigravity accounts stay in the history until they age out.
 - **Claude through the hub**: Once the hub can serve Claude requests, a separate **Claude (hub name)** provider appears. Select it when starting a thread to use the hub. It uses the default Claude provider's runtime settings with the hub's endpoint, credential, and model list, and matching models share favorites and default effort levels with the default Claude provider. Kinako refreshes the model list and credential on hub checks and hides the provider while the hub is unavailable.
-- Remove the hub from **Usage providers** to remove both its usage data and its Claude provider. To send other providers' requests through the hub, configure their endpoints separately.
+- Remove the hub from **Usage sources** to remove both its usage data and its Claude provider. To send other providers' requests through the hub, configure their endpoints separately.
+
+If Claude threads run through the hub, also [set it up to keep Claude's prompt cache](./providers-claude.md#openrouter-and-local-routers).
 
 ## Connect an HTTP quota source
 
-Open **Settings → Providers → Usage providers → Add HTTP source** (**Add usage source** on mobile) with a GET endpoint (and optional bearer token) returning:
+Open **Settings → Providers → Usage sources → Add source → HTTP quota source** (**Add usage source** on mobile) with a GET endpoint (and optional bearer token) returning:
 
 ```json
 {

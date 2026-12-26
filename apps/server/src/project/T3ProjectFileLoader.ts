@@ -9,6 +9,8 @@ import * as Schema from "effect/Schema";
 import { PROJECT_FILE_NAMES, T3ProjectFileFromJson } from "@t3tools/shared/t3ProjectFile";
 import { type T3ProjectFile } from "@t3tools/contracts/t3ProjectFile";
 
+import { projectFileProbe } from "../workspace/WorkspacePaths.ts";
+
 const decodeT3ProjectFileJson = Schema.decodeEffect(T3ProjectFileFromJson);
 
 export class T3ProjectFileLoadError extends Schema.TaggedError<T3ProjectFileLoadError>()(
@@ -28,8 +30,13 @@ export class T3ProjectFileLoadError extends Schema.TaggedError<T3ProjectFileLoad
 export class T3ProjectFileLoader extends Context.Service<
   T3ProjectFileLoader,
   {
-    /** Never fails; missing/unreadable/invalid files return none, with warnings for invalid files. */
-    readonly load: (workspaceRoot: string) => Effect.Effect<Option.Option<T3ProjectFile>>;
+    /**
+     * Missing/unreadable/invalid files return none, with warnings for invalid files. Fails only when
+     * the read timed out, because then the file may exist and callers must not cache its absence.
+     */
+    readonly load: (
+      workspaceRoot: string,
+    ) => Effect.Effect<Option.Option<T3ProjectFile>, T3ProjectFileLoadError>;
   }
 >()("t3/project/T3ProjectFileLoader") {}
 
@@ -55,20 +62,25 @@ export const make = Effect.gen(function* () {
       for (const fileName of PROJECT_FILE_NAMES) {
         filePath = path.join(workspaceRoot, fileName);
         const candidate = filePath;
-        const read = yield* fileSystem.readFileString(candidate).pipe(
+        const read = yield* projectFileProbe(fileSystem.readFileString(candidate)).pipe(
           Effect.map((contents) => ({ found: true, contents: Option.some(contents) })),
           Effect.catchTags({
-            PlatformError: (error) =>
-              error.reason._tag === "NotFound"
-                ? Effect.succeed({ found: false, contents: Option.none<string>() })
-                : logT3ProjectFileLoadError(
-                    new T3ProjectFileLoadError({
-                      operation: "read",
-                      workspaceRoot,
-                      filePath: candidate,
-                      cause: error,
-                    }),
-                  ).pipe(Effect.as({ found: true, contents: Option.none<string>() })),
+            PlatformError: (error) => {
+              if (error.reason._tag === "NotFound") {
+                return Effect.succeed({ found: false, contents: Option.none<string>() });
+              }
+              const failure = new T3ProjectFileLoadError({
+                operation: "read",
+                workspaceRoot,
+                filePath: candidate,
+                cause: error,
+              });
+              return error.reason._tag === "TimedOut"
+                ? Effect.fail(failure)
+                : logT3ProjectFileLoadError(failure).pipe(
+                    Effect.as({ found: true, contents: Option.none<string>() }),
+                  );
+            },
           }),
         );
         if (read.found) {
