@@ -89,6 +89,7 @@ import {
   DEFAULT_HANDOFF_TOKEN_CAP,
   handoffTokenCapConfig,
   handoffBudget,
+  handoffWindow,
   attachmentTokenAllowance,
   estimateTextTokens,
   contextUsageForHandoff,
@@ -552,19 +553,24 @@ export const layer: Layer.Layer<
         loadPendingBackgroundTasks: (
           fallback: OrchestrationV2ProviderThread["pendingBackgroundTasks"],
         ) =>
-          projectionStore.getThreadRecords(input.threadId, ["providerThreads"]).pipe(
-            Effect.map(
-              ({ providerThreads }) =>
-                providerThreads.find((stored) => stored.id === input.providerThreadId)
-                  ?.pendingBackgroundTasks,
+          projectionStore
+            // Without the filter this also reads the provider thread of every subagent the thread ever had.
+            .getThreadRecords(input.threadId, ["providerThreads"], {
+              providerThreadIds: [input.providerThreadId],
+            })
+            .pipe(
+              Effect.map(
+                ({ providerThreads }) =>
+                  providerThreads.find((stored) => stored.id === input.providerThreadId)
+                    ?.pendingBackgroundTasks,
+              ),
+              Effect.catchCause((cause) =>
+                Effect.logWarning("Failed to read stored background tasks before a turn start.", {
+                  threadId: input.threadId,
+                  cause,
+                }).pipe(Effect.as(fallback)),
+              ),
             ),
-            Effect.catchCause((cause) =>
-              Effect.logWarning("Failed to read stored background tasks before a turn start.", {
-                threadId: input.threadId,
-                cause,
-              }).pipe(Effect.as(fallback)),
-            ),
-          ),
         readLatestProviderTurnOrdinal: (turn: {
           readonly threadId: ThreadId;
           readonly providerThreadId: OrchestrationV2ProviderThread["id"];
@@ -2336,26 +2342,30 @@ export const layer: Layer.Layer<
               .filter((source) => source.status === "rolled_back")
               .map((source) => source.id),
           );
-          return yield* projectionStore.sumTurnStartHistory(input.threadId, (item) => {
-            const acceptedNatively =
-              item.providerThreadId === providerThread.id &&
-              item.runId !== null &&
-              (nativeInputRunIds.has(item.runId) ||
-                (legacyInputRunIds.has(item.runId) &&
-                  !isCovered(item) &&
-                  !legacyRecoveredRunIds.has(item.runId) &&
-                  !rolledBackRunIds.has(item.runId)));
-            if (item.runId === run.id || (!acceptedNatively && !deliveredItemIds.has(item.id)))
-              return 0;
-            const historical = historicalMessage(item);
-            const nativeAttachments =
-              item.type === "user_message" && acceptedNatively
-                ? attachmentTokenAllowance(item.attachments)
-                : 0;
-            return (
-              (historical === null ? 0 : estimateTextTokens(historical.text)) + nativeAttachments
-            );
-          });
+          return yield* projectionStore.sumTurnStartHistory(
+            input.threadId,
+            (item) => {
+              const acceptedNatively =
+                item.providerThreadId === providerThread.id &&
+                item.runId !== null &&
+                (nativeInputRunIds.has(item.runId) ||
+                  (legacyInputRunIds.has(item.runId) &&
+                    !isCovered(item) &&
+                    !legacyRecoveredRunIds.has(item.runId) &&
+                    !rolledBackRunIds.has(item.runId)));
+              if (item.runId === run.id || (!acceptedNatively && !deliveredItemIds.has(item.id)))
+                return 0;
+              const historical = historicalMessage(item);
+              const nativeAttachments =
+                item.type === "user_message" && acceptedNatively
+                  ? attachmentTokenAllowance(item.attachments)
+                  : 0;
+              return (
+                (historical === null ? 0 : estimateTextTokens(historical.text)) + nativeAttachments
+              );
+            },
+            handoffWindow({ providerThread: budgetProviderThread, modelContextWindow }),
+          );
         });
         const modelContextWindow =
           knownModelWindow ??
