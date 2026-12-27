@@ -139,15 +139,6 @@ export function useQuietVisibleTurnItemsValue<A>(
   return ref === null ? select(EMPTY_QUIET_VISIBLE_TURN_ITEMS) : (value as A);
 }
 
-export function useSelectedThreadProjection(): EnvironmentThread | null {
-  const { selectedThreadDetailRef } = useThreadSelection();
-  return useAtomValue(
-    selectedThreadDetailRef === null
-      ? EMPTY_THREAD_PROJECTION_ATOM
-      : environmentThreadDetails.threadAtom(selectedThreadDetailRef),
-  );
-}
-
 export function useThreadVisibleTurnItems(
   target: ThreadDetailTarget,
 ): OrchestrationV2ThreadProjection["visibleTurnItems"] {

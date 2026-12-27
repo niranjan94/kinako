@@ -106,7 +106,7 @@ function MemberRow(props: {
           </Text>
         ) : null}
       </View>
-      <SubagentElapsed agents={[timing(member)]} />
+      <SubagentElapsed environmentId={props.environmentId} agents={[timing(member)]} />
     </Pressable>
   );
 }
@@ -215,7 +215,7 @@ export function WorkflowRunCard(props: {
           </Text>
           <View className="flex-row items-center gap-2">
             <Text className="text-xs text-foreground-muted">{gt`Workflow`}</Text>
-            <SubagentElapsed agents={[timing(workflow)]} />
+            <SubagentElapsed environmentId={props.environmentId} agents={[timing(workflow)]} />
             <Text className="text-xs tabular-nums text-foreground-muted">{summary}</Text>
           </View>
         </View>

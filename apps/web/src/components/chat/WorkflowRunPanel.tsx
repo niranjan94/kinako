@@ -7,7 +7,7 @@ import {
   type RuntimeSubagent,
   type SubagentWorkflowGroup,
 } from "@t3tools/client-runtime/state/subagentRuntime";
-import { NodeId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type EnvironmentId, NodeId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { type ServerProvider } from "@t3tools/contracts/server";
 import { formatTokens } from "@t3tools/shared/usageFormat";
@@ -36,10 +36,12 @@ function fencedScript(script: string): string {
 }
 
 function MemberTable({
+  environmentId,
   members,
   provider,
   onOpenThread,
 }: {
+  environmentId: EnvironmentId;
   members: ReadonlyArray<RuntimeSubagent>;
   provider: ServerProvider | undefined;
   onOpenThread: (threadId: ThreadId) => void;
@@ -95,7 +97,9 @@ function MemberTable({
                 {member.usage === null ? "" : formatTokens(member.usage.totalTokens)}
               </td>
               <td className="pe-2.5 text-right tabular-nums text-muted-foreground">
-                {member.startedAt ? <AgentElapsed agent={member} /> : null}
+                {member.startedAt ? (
+                  <AgentElapsed environmentId={environmentId} agent={member} />
+                ) : null}
               </td>
             </tr>
           );
@@ -106,10 +110,12 @@ function MemberTable({
 }
 
 function PhaseSection({
+  environmentId,
   phase,
   provider,
   onOpenThread,
 }: {
+  environmentId: EnvironmentId;
   phase: Phase;
   provider: ServerProvider | undefined;
   onOpenThread: (threadId: ThreadId) => void;
@@ -138,7 +144,12 @@ function PhaseSection({
         {phase.title}
       </CollapsibleSectionHeader>
       {open ? (
-        <MemberTable members={phase.members} provider={provider} onOpenThread={onOpenThread} />
+        <MemberTable
+          environmentId={environmentId}
+          members={phase.members}
+          provider={provider}
+          onOpenThread={onOpenThread}
+        />
       ) : null}
     </li>
   );
@@ -205,7 +216,7 @@ export function WorkflowRunPanel({
               <T>Workflow</T>
             </span>
             <span className="tabular-nums empty:hidden">
-              <AgentElapsed agent={workflow} />
+              <AgentElapsed environmentId={parentRef.environmentId} agent={workflow} />
             </span>
             <span className="tabular-nums">
               {gt`${plural({ count: group.memberCount }, { one: part`${{ count: group.memberCount }} agent`, other: part`${{ count: group.memberCount }} agents` })}`}
@@ -244,6 +255,7 @@ export function WorkflowRunPanel({
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {phases.map((phase) => (
           <PhaseSection
+            environmentId={parentRef.environmentId}
             key={phase.index}
             phase={phase}
             provider={provider}
@@ -253,6 +265,7 @@ export function WorkflowRunPanel({
         {group.unphasedMembers.length > 0 ? (
           <li>
             <MemberTable
+              environmentId={parentRef.environmentId}
               members={group.unphasedMembers}
               provider={provider}
               onOpenThread={onOpenThread}

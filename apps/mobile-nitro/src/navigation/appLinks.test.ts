@@ -9,7 +9,7 @@ import {
 } from "@t3tools/shared/forkBrand";
 
 import { parseAppLink } from "./appLinks.ts";
-import { notificationLinkFromBody } from "./notificationLinks.ts";
+import { notificationLinkFromBody, threadDeepLinkOnScreen } from "./notificationLinks.ts";
 
 describe("parseAppLink", () => {
   it("maps apps/mobile paths across Nitro schemes, Expo schemes, and hosted universal links", () => {
@@ -259,5 +259,20 @@ describe("notificationLinkFromBody", () => {
     expect(
       notificationLinkFromBody('{"deepLink":"/settings","environmentId":"e","threadId":"t"}'),
     ).toEqual({ kind: "thread", environmentId: "e", threadId: "t" });
+  });
+});
+
+describe("threadDeepLinkOnScreen", () => {
+  it("names the open thread on its own pages, not one whose sheet opened over the list", () => {
+    const params = { environmentId: "env", threadId: "mcp:launch:1" };
+    const home = { name: "Home" };
+    const thread = { name: "Thread", params };
+    const link = "/threads/env/mcp%3Alaunch%3A1";
+
+    expect(threadDeepLinkOnScreen([home, thread])).toBe(link);
+    expect(threadDeepLinkOnScreen([home, thread, { name: "ThreadFiles", params }])).toBe(link);
+    expect(threadDeepLinkOnScreen([home, thread, { name: "ThreadAgents", params }])).toBe(link);
+    expect(threadDeepLinkOnScreen([home, { name: "ThreadHandoff", params }])).toBeUndefined();
+    expect(threadDeepLinkOnScreen([home])).toBeUndefined();
   });
 });

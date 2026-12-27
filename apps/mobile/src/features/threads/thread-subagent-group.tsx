@@ -33,12 +33,21 @@ function AgentMark({ environmentId, item }: { environmentId: EnvironmentId; item
 
 type AgentTiming = Pick<OrchestrationV2Subagent, "status" | "startedAt" | "completedAt">;
 
-export function SubagentElapsed({ agents }: { readonly agents: ReadonlyArray<AgentTiming> }) {
+export function SubagentElapsed({
+  environmentId,
+  agents,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly agents: ReadonlyArray<AgentTiming>;
+}) {
   const starts = agents.flatMap((agent) =>
     agent.startedAt ? [DateTime.toEpochMillis(agent.startedAt)] : [],
   );
   const live = agents.some((agent) => isActiveSubagentStatus(agent.status));
-  const nowMs = useVisibleElapsedClock(live && starts.length > 0 ? Math.min(...starts) : null);
+  const nowMs = useVisibleElapsedClock(
+    environmentId,
+    live && starts.length > 0 ? Math.min(...starts) : null,
+  );
   const elapsed = subagentCardElapsed(agents, nowMs, useMessages(), useFormattingLocale());
   return elapsed ? (
     <Text className="text-xs tabular-nums text-foreground-muted">{elapsed}</Text>
@@ -60,7 +69,9 @@ export function ThreadSubagentGroup(props: {
     projectedItem.item.type === "subagent" ? [projectedItem.item] : [],
   );
   const liveAgents = useAtomValue(
-    environmentThreadDetails.threadAtom(scopeThreadRef(props.environmentId, members[0]!.threadId)),
+    environmentThreadDetails.threadOutlineAtom(
+      scopeThreadRef(props.environmentId, members[0]!.threadId),
+    ),
     (thread) => thread?.projection.subagents,
   );
   const agents = members.map((item) => {
@@ -138,7 +149,7 @@ export function ThreadSubagentGroup(props: {
             >
               {presentation.title}
             </Text>
-            <SubagentElapsed agents={[agent]} />
+            <SubagentElapsed environmentId={props.environmentId} agents={[agent]} />
             <Text className="text-xs text-foreground-muted">{presentation.statusLabel}</Text>
             <SubagentStatusDot tone={presentation.tone} placement="sheet" />
           </WorkLogPressable>

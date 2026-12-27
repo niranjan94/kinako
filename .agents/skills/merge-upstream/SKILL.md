@@ -127,6 +127,10 @@ Claude resumes a session with a saved conversation through `resumeThread`, which
 
 `packages/ssh/src/tunnel.test.ts` spawns its fake host's shell with `detached: false`: the Effect spawner kills a detached child's process group when it exits nonzero, which would kill a server a failed launch deliberately leaves running.
 
+The desktop's Tailscale name endpoints (`resolveTailscaleMagicDnsHttpAdvertisedEndpoints`) are plain HTTP on the backend port, like the Tailscale IP. Build them from the IP endpoints left after upstream's `httpsOwnsPort` filter, so they disappear with the IP when Serve owns that port.
+
+Git can place a cleanly merged hunk in the wrong function when the fork added a similar one beside it. In `Orchestrator.ts`, upstream's edits to the end of `dispatchCheckpointRollbackFail` landed in the fork's `dispatchThreadSummaryRestore`, which ends with the same lines. When typecheck reports an error in merged code neither side wrote that way, find the function that holds the code in `git show MERGE_HEAD:<file>` and move it there; a similar fork function such as `dispatchThreadSummarizeFail` can compile too. That handler also withdraws the fork's failed summary, which must come before upstream's queue release because the release returns early.
+
 Checkpoint rollback keeps the provider thread row's id when a rewind replaces the native session, so ready next-turn summaries still target the right row. Do not bring back the fork's old block that re-pointed handoffs to the snapshot's provider thread id; `ConversationSummary.integration.test.ts` covers delivery.
 
 The remote install and launch locks use upstream's `REMOTE_LOCK_SCRIPT` (`t3_acquire_lock`/`t3_release_lock`) in `packages/ssh/src/tunnel.ts`, at the fork's `$LAUNCH_DIR/.launch.lock` and `$HOME/${FORK_HOME_DIR_NAME}` paths. Every server the launch starts under the lock, launcher and serve mode alike, closes the guard descriptor with `9>&-`.
