@@ -659,7 +659,11 @@ const ProviderModelRow = memo(function ProviderModelRow({
             onDefaultEffortChange(model.slug, value === "" ? null : { id: reasoning.id, value });
           }}
         >
-          <SelectTrigger size="xs" aria-label={gt`Default effort for ${{ name: model.name }}`}>
+          <SelectTrigger
+            size="xs"
+            className="w-36 shrink-0"
+            aria-label={gt`Default effort for ${{ name: model.name }}`}
+          >
             <SelectValue>
               {(value: string | null) =>
                 effortChoices.find(({ id }) => id === value)?.label ?? gt`Provider default`
