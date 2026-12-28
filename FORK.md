@@ -228,7 +228,7 @@ Apps already notarized keep working after the certificate expires; only new buil
 
 ### Windows
 
-Unsigned. Adding the Azure Trusted Signing secrets that `release-desktop.yml` reads (`AZURE_*`) turns it on without workflow changes.
+Unsigned. Adding the Azure Trusted Signing secrets that `release-desktop.yml` reads (`AZURE_*`) turns it on without workflow changes. Upstream fails stable and nightly builds without signing secrets; the fork limits that check ("Require signing for stable and nightly releases") to macOS.
 
 ## Not covered yet
 

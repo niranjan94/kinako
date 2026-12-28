@@ -68,9 +68,6 @@ export function createLocalApi(): LocalApi {
       ): Promise<T | null> => {
         cancelPendingContextMenu();
         const m = await getMessages();
-        if (window.desktopBridge && window.desktopBridge.getClientPlatform() !== "darwin") {
-          return window.desktopBridge.showContextMenu(items, position, source) as Promise<T | null>;
-        }
         return showContextMenuFallback(items, position, source, m, options?.minWidth);
       },
       close: async () => {

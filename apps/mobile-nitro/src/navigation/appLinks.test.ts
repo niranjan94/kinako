@@ -54,6 +54,7 @@ describe("parseAppLink", () => {
       kind: "settings",
       screen: { name: "Environment", environmentId: "env" },
     });
+    expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://wrapped`)).toEqual({ kind: "wrapped" });
     expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://workflows`)).toEqual({ kind: "workflows" });
     expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://workflows/env/run`)).toEqual({
       kind: "workflow-run",

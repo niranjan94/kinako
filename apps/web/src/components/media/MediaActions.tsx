@@ -187,7 +187,6 @@ export function MediaActions({
     const api = readLocalApi();
     if (!api || menuOpen.current) return;
     setTooltipOpen(false);
-    let opened = false;
     let failureTitle = m(msg("Could not open media menu"));
     let progressToast: ReturnType<typeof toastManager.add> | undefined;
     const result = await settlePromise(async () => {
@@ -236,9 +235,10 @@ export function MediaActions({
         items.push({ id: "copy-file", label: m(msg("Copy file")), disabled: unavailable });
       }
 
-      opened = true;
       menuOpen.current = true;
-      const action = await api.contextMenu.show(items, position, menuSource);
+      const action = await api.contextMenu.show(items, position, menuSource).finally(() => {
+        menuOpen.current = false;
+      });
       if (!action) return;
       if (await syncthing?.activate(action)) return;
       failureTitle =
@@ -311,7 +311,6 @@ export function MediaActions({
       if (progressToast) toastManager.update(progressToast, toast);
       else toastManager.add(toast);
     }
-    if (opened) menuOpen.current = false;
   };
 
   return (

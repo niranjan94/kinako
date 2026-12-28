@@ -85,6 +85,12 @@ The local MCP URL in `SavedEnvironmentRows.tsx` prefers the Connect tunnel, then
 
 Project defaults in `t3ProjectFileDefaults.ts` read `PROJECT_FILE_NAMES` in order, including when waiting for a refresh. Both names use `allowMissing` in `getProjectFileQueryAtom`, so an absent `kinako.json` can fall through to `t3.json`.
 
+`release-desktop.yml` refuses stable and nightly builds without signing secrets. Kinako's Windows builds are unsigned, so keep that step's `if` limited to `inputs.platform == 'mac'`; no CI job covers it, and losing it fails Fork release.
+
+The desktop's `.deb` ownership check in `DesktopUpdates.ts` reads `/var/lib/dpkg/info/${FORK_DESKTOP_NAME}.list`, the package name the build sets.
+
+Kinako's default SnapShot shortcut is Ctrl+Shift+3, not upstream's two Shift keys. Upstream tests that expect the modifier-pair helper need `snapShotShortcut: { kind: "both-shift-keys" }`.
+
 The desktop startup recovery window gets its display name and GitHub releases link from `FORK_DISPLAY_NAME` and `FORK_REPOSITORY`.
 
 The macOS service log lives in `~/Library/Logs/${FORK_DISPLAY_NAME}` (`resolveBootServiceLogPath` in `bootService.ts`). The scan does not match upstream's `T3Code` folder name; grep added lines for it.

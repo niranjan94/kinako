@@ -108,6 +108,10 @@ export class EnvironmentLinkUsageError extends Schema.TaggedError<EnvironmentLin
   override get message(): string {
     return this.detail;
   }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
 
 export class EnvironmentLinkBatchError extends Schema.TaggedError<EnvironmentLinkBatchError>()(
@@ -116,6 +120,10 @@ export class EnvironmentLinkBatchError extends Schema.TaggedError<EnvironmentLin
 ) {
   override get message(): string {
     return `${this.failed} of ${this.total} environments were not linked.`;
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 
@@ -330,6 +338,10 @@ export class EnvironmentNameUsageError extends Schema.TaggedError<EnvironmentNam
 ) {
   override get message(): string {
     return this.detail;
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 
