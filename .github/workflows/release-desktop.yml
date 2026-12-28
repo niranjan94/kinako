@@ -460,6 +460,24 @@ jobs:
           (cd "$dir" && grep " $name.zip\$" SHASUMS256.txt | sha256sum -c -)
           unzip -p "$dir/$name.zip" "$name/node.exe" > "$dest/node.exe"
 
+      # Same reason as the Windows download above: tsdown fetches the target
+      # Node once with no retry. The x64 CLI is cross-built on Apple Silicon.
+      - name: Install target Node.js for the macOS x64 CLI executable
+        if: inputs.cli_archive && inputs.platform == 'mac' && inputs.arch == 'x64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p 'require("./package.json").engines.node')"
+          name="node-v$version-darwin-x64"
+          dir="$RUNNER_TEMP/node-download"
+          dest="$HOME/Library/Caches/tsdown/node/v$version/darwin-x64"
+          mkdir -p "$dir" "$dest"
+          fetch=(curl -fsSL --retry 5 --retry-all-errors --connect-timeout 10 --speed-limit 102400 --speed-time 30)
+          "${fetch[@]}" -o "$dir/$name.tar.gz" "https://nodejs.org/dist/v$version/$name.tar.gz"
+          "${fetch[@]}" -o "$dir/SHASUMS256.txt" "https://nodejs.org/dist/v$version/SHASUMS256.txt"
+          (cd "$dir" && grep " $name.tar.gz\$" SHASUMS256.txt | shasum -a 256 -c -)
+          tar -xzf "$dir/$name.tar.gz" -C "$dest" --strip-components=2 "$name/bin/node"
+
       - name: Wait for background setup
         wait: [build_resource_monitor, js_bundle]
 
@@ -522,7 +540,7 @@ jobs:
           # The executable bundles the server again, so it needs the same stamp
           # as release.yml's JS bundle.
           T3CODE_TELEMETRY_CHANNEL: ${{ github.repository == 'pingdotgg/t3code' && inputs.release_channel || 'dev' }}
-        run: node apps/server/scripts/cli.ts build-exe --verbose ${{ inputs.platform == 'win' && format('--target win-{0}', inputs.arch) || '' }}
+        run: node apps/server/scripts/cli.ts build-exe --verbose ${{ inputs.platform == 'win' && format('--target win-{0}', inputs.arch) || (inputs.platform == 'mac' && inputs.arch == 'x64') && '--target darwin-x64' || '' }}
 
       - name: Import macOS signing certificate for the CLI archive
         if: inputs.cli_archive && inputs.platform == 'mac'

@@ -33,10 +33,6 @@ Set `T3CODE_VERSION=<version>` to pin a build. The launcher package is available
 
 If Kinako reports a server is already running, connect with `kinako pair` or pass a separate `--base-dir`. Run `kinako --help` for the full reference.
 
-### Intel Macs
-
-Use the desktop app or build the server from source. See the [development runbook](https://github.com/niranjan94/kinako/blob/main/docs/operations/00_development.md#first-checkout).
-
 ## Desktop app
 
 Download the installer for your platform from [Kinako Releases](https://github.com/niranjan94/kinako/releases). The desktop app updates along the nightly channel.

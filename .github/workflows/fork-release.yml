@@ -169,8 +169,7 @@ jobs:
             arch: x64
             rust_target: x86_64-apple-darwin
             resource_key: darwin-x64
-            # Node single-executables are unsupported on x64 macOS.
-            cli_archive: false
+            cli_archive: true
           - label: Linux x64
             runner: ubuntu-24.04
             platform: linux
@@ -226,10 +225,51 @@ jobs:
       cli_archive: ${{ matrix.cli_archive }}
       verify_runner: ${{ matrix.verify_runner || '' }}
 
+  # Node does not test single executables on x64 macOS: a release whose Mach-O
+  # header has too little spare room yields a CLI that crashes at startup
+  # (nodejs/node#65479). The build job runs this archive under Rosetta only.
+  verify_macos_x64_cli:
+    if: inputs.cli_release_version == ''
+    name: Verify macOS x64 CLI
+    needs: [preflight, desktop]
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.preflight.outputs.ref }}
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: |
+            args:
+              - --filter=@t3tools/scripts...
+
+      - name: Download CLI archive
+        uses: actions/download-artifact@v8
+        with:
+          name: cli-mac-x64
+          path: release-cli
+
+      - name: Smoke-test CLI archive
+        env:
+          RELEASE_VERSION: ${{ needs.preflight.outputs.version }}
+        run: node scripts/smoke-cli-archive.ts --archive release-cli/* --expect-version "$RELEASE_VERSION"
+
   release:
     if: inputs.cli_release_version == ''
     name: Publish GitHub Release
-    needs: [preflight, desktop]
+    needs: [preflight, desktop, verify_macos_x64_cli]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

@@ -225,7 +225,7 @@ describe("ssh tunnel scripts", () => {
         // A host the release archive cannot run on, so only reuse can succeed.
         NodeFS.writeFileSync(
           NodePath.join(bin, "uname"),
-          `#!/bin/sh\ncase "$1" in -s) echo Darwin ;; -m) echo x86_64 ;; esac\n`,
+          `#!/bin/sh\ncase "$1" in -s) echo FreeBSD ;; -m) echo amd64 ;; esac\n`,
           { mode: 0o755 },
         );
         NodeFS.writeFileSync(
@@ -244,7 +244,7 @@ describe("ssh tunnel scripts", () => {
           assert.equal(result.stdout, `host ${FORK_CLI_NAME} serve\n`);
         } else {
           assert.notEqual(result.status, 0);
-          assert.include(result.stderr, "has no t3 release archive.");
+          assert.include(result.stderr, `has no ${FORK_CLI_NAME} release archive.`);
         }
       } finally {
         NodeFS.rmSync(root, { recursive: true, force: true });

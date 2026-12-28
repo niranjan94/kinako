@@ -64,7 +64,7 @@ npm install -g kinako-cli@nightly
 kinako
 ```
 
-The launcher downloads the matching CLI archive on first run. CLI builds support macOS Apple Silicon, Linux x64/arm64, and Windows x64/arm64; Intel Macs can use the desktop app.
+The launcher downloads the matching CLI archive on first run. CLI builds support macOS, Linux, and Windows, each on x64 and arm64.
 
 To install without npm, on macOS or Linux:
 
