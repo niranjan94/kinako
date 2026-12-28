@@ -43,6 +43,8 @@ const LAUNCHER_REBRAND: ReadonlyArray<readonly [string, string]> = [
   ['"t3.exe" : "t3"', `"${FORK_CLI_NAME}.exe" : "${FORK_CLI_NAME}"`],
   ["t3: ", `${FORK_CLI_NAME}: `],
   ["T3 Code", FORK_DISPLAY_NAME],
+  // Upstream ships no Intel Mac CLI.
+  ['["darwin-arm64", ', '["darwin-arm64", "darwin-x64", '],
 ];
 
 export class NpmLauncherRebrandError extends Schema.TaggedError<NpmLauncherRebrandError>()(
