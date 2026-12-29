@@ -386,6 +386,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   downloadUpdate: () => ipcRenderer.invoke(IpcChannels.UPDATE_DOWNLOAD_CHANNEL),
   installUpdate: (expectedVersion) =>
     ipcRenderer.invoke(IpcChannels.UPDATE_INSTALL_CHANNEL, expectedVersion),
+  dialIroh: (url) => ipcRenderer.invoke(IpcChannels.DIAL_IROH_CHANNEL, url),
   cloudflare: {
     getState: () => ipcRenderer.invoke(IpcChannels.CLOUDFLARE_GET_STATE_CHANNEL),
     connect: (token) => ipcRenderer.invoke(IpcChannels.CLOUDFLARE_CONNECT_CHANNEL, token),

@@ -17,6 +17,7 @@ import type {
   ConnectionTarget,
   PreparedConnection,
 } from "./model.ts";
+import { dialAddress } from "./iroh.ts";
 import { ConnectionTransientError } from "./model.ts";
 import { isHostCredentialRefusal, mapRemoteEnvironmentError } from "./errors.ts";
 import * as ConnectionResolver from "./resolver.ts";
@@ -399,7 +400,11 @@ export const make = Effect.gen(function* () {
   const checkRoute = (entry: ConnectionCatalogEntry, route: ConnectionRoute) => {
     const httpBaseUrl = routeHttpBaseUrl(route);
     if (httpBaseUrl === null) return Effect.succeed<RouteCheck>("unchecked");
-    return checkDescriptor(httpBaseUrl, entry.target.environmentId, routeKeepsItsHost(route)).pipe(
+    return dialAddress({ httpBaseUrl, wsBaseUrl: httpBaseUrl }).pipe(
+      Effect.flatMap((dialed) =>
+        checkDescriptor(dialed.httpBaseUrl, entry.target.environmentId, routeKeepsItsHost(route)),
+      ),
+      Effect.orElseSucceed((): RouteCheck => "silent"),
       Effect.withSpan("ConnectionDriver.checkRoute", {
         attributes: { "connection.target.kind": route.target._tag },
       }),
@@ -410,7 +415,7 @@ export const make = Effect.gen(function* () {
     checkDescriptor(
       prepared.httpBaseUrl,
       prepared.environmentId,
-      prepared.httpBaseUrl.startsWith("https:"),
+      prepared.proxied !== undefined || prepared.httpBaseUrl.startsWith("https:"),
     ).pipe(
       Effect.withSpan("ConnectionDriver.checkHost", {
         attributes: { "connection.target.kind": prepared.target._tag },

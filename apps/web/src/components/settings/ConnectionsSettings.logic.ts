@@ -16,7 +16,10 @@ import type {
 } from "@t3tools/contracts/ipc";
 import type { AdvertisedEndpoint } from "@t3tools/contracts/remoteAccess";
 import type { ServerDirectEndpoint } from "@t3tools/contracts/server";
-import { createAdvertisedEndpoint } from "@t3tools/shared/advertisedEndpoint";
+import {
+  createAdvertisedEndpoint,
+  irohAdvertisedEndpoint,
+} from "@t3tools/shared/advertisedEndpoint";
 import {
   getDesktopUpdateDownloadedVersion,
   resolveDesktopUpdateButtonAction,
@@ -32,6 +35,7 @@ export function advertisedEndpointsFromDirect(
   return directEndpoints.flatMap((endpoint) => {
     const secure = endpoint.httpBaseUrl.startsWith("https:");
     try {
+      if (endpoint.kind === "iroh") return [irohAdvertisedEndpoint(endpoint.httpBaseUrl)];
       if (endpoint.kind === "public") {
         return [
           createAdvertisedEndpoint({

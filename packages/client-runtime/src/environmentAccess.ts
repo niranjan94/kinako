@@ -23,7 +23,11 @@ import {
 import type { AuthSessionId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { AdvertisedEndpoint } from "@t3tools/contracts/remoteAccess";
 import type { ServerDirectEndpoint } from "@t3tools/contracts/server";
-import { createAdvertisedEndpoint } from "@t3tools/shared/advertisedEndpoint";
+import {
+  createAdvertisedEndpoint,
+  irohAdvertisedEndpoint,
+} from "@t3tools/shared/advertisedEndpoint";
+import { irohHostKey, isIrohUrl } from "@t3tools/shared/irohAddress";
 import { isLocalLoopbackHost, isWildcardHost } from "@t3tools/shared/hostClassification";
 import { setPairingTokenOnUrl } from "@t3tools/shared/remote";
 import { parseUrl } from "@t3tools/shared/url";
@@ -466,6 +470,10 @@ export function selectPairingEndpoint(
 }
 
 export function resolveDirectPairingUrl(endpointUrl: string, credential: string): string {
+  // Not every URL parser keeps a scheme it does not know intact.
+  if (isIrohUrl(endpointUrl)) {
+    return `${endpointUrl}/pair#${new URLSearchParams([["token", credential]])}`;
+  }
   const url = new URL(endpointUrl);
   url.pathname = "/pair";
   return setPairingTokenOnUrl(url, credential).toString();
@@ -480,7 +488,7 @@ export function resolveHostedPairingUrl(
   credential: string,
   hostedAppUrl: string | null,
 ): string | null {
-  if (hostedAppUrl === null || new URL(endpointUrl).protocol !== "https:") {
+  if (hostedAppUrl === null || !endpointUrl.startsWith("https:")) {
     return null;
   }
   const url = new URL("/pair", hostedAppUrl);
@@ -648,6 +656,11 @@ export function connectedPairingEndpoints(
   );
   const endpoints = new Map<string, AdvertisedEndpoint>();
   for (const { httpBaseUrl, relay } of candidates) {
+    const iroh = irohHostKey(httpBaseUrl);
+    if (iroh !== null) {
+      if (!endpoints.has(iroh)) endpoints.set(iroh, irohAdvertisedEndpoint(httpBaseUrl));
+      continue;
+    }
     const url = parseUrl(httpBaseUrl);
     if (url === null || endpoints.has(url.origin) || !namesThisMachineElsewhere(url)) continue;
     const kind = relay ? "public" : directAddressKind(url.hostname, tailnetOrigins.has(url.origin));

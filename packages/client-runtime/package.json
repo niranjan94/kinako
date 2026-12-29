@@ -350,13 +350,15 @@
     "./agentSessionImport": "./src/agentSessionImport.ts",
     "./agentSessionHistoryImport": "./src/agentSessionHistoryImport.ts",
     "./providerCliResume": "./src/providerCliResume.ts",
+    "./state/irohRoute": "./src/state/irohRoute.ts",
     "./state/publicRoute": "./src/state/publicRoute.ts",
     "./state/conversationSummary": "./src/state/conversationSummary.ts",
     "./state/host-resources": "./src/state/hostResources.ts",
     "./state/turn-recap": "./src/state/turnRecap.ts",
     "./pull-request-auto-fix": "./src/pullRequestAutoFix.ts",
     "./state/database": "./src/state/database.ts",
-    "./issue-handoff": "./src/issueHandoff.ts"
+    "./issue-handoff": "./src/issueHandoff.ts",
+    "./iroh-route-form": "./src/irohRouteForm.ts"
   },
   "dependencies": {
     "@pierre/diffs": "catalog:",

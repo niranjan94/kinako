@@ -7,6 +7,7 @@ import {
 } from "@t3tools/contracts/environment";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import type { ServerSelfUpdateInput, ServerSelfUpdateResult } from "@t3tools/contracts/server";
+import { isIrohUrl } from "@t3tools/shared/irohAddress";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -212,7 +213,8 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
     const pollUrls = [
       prepared.httpBaseUrl,
       ...connectionRoutes(entry).flatMap((route) => routeHttpBaseUrl(route) ?? []),
-    ].filter((url, index, all) => all.indexOf(url) === index);
+      // The proxy behind an iroh route is `prepared`'s own address.
+    ].filter((url, index, all) => !isIrohUrl(url) && all.indexOf(url) === index);
     const resumed = yield* Effect.firstSuccessOf(
       pollUrls.map((httpBaseUrl) =>
         fetchRemoteEnvironmentDescriptor({ httpBaseUrl }).pipe(

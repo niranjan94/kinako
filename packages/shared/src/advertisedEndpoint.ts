@@ -55,6 +55,21 @@ function classifyHostedHttpsCompatibility(
   return fallback === "mixed-content-blocked" ? "unknown" : fallback;
 }
 
+/** A host's iroh address, which only the desktop and mobile apps can open. */
+export function irohAdvertisedEndpoint(address: string): AdvertisedEndpoint {
+  return {
+    id: "server-iroh",
+    label: "iroh",
+    provider: { id: "iroh", label: "iroh", kind: "tunnel", isAddon: false },
+    httpBaseUrl: address,
+    wsBaseUrl: address,
+    reachability: "public",
+    compatibility: { hostedHttpsApp: "unknown", desktopApp: "compatible" },
+    source: "server",
+    status: "available",
+  };
+}
+
 export function createAdvertisedEndpoint(input: CreateAdvertisedEndpointInput): AdvertisedEndpoint {
   const httpBaseUrl = normalizeHttpBaseUrl(input.httpBaseUrl);
   return {

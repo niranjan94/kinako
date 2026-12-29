@@ -48,6 +48,12 @@ export function splitIrohUrl(
     : { address: { endpointId: endpointId!, hints: hints.value }, rest };
 }
 
+/** Names the host alone, so an address whose hints changed is still the same one. */
+export const irohHostKey = (url: string): string | null => {
+  const split = splitIrohUrl(url);
+  return split === null ? null : `iroh://${split.address.endpointId}`;
+};
+
 export const isIrohUrl = (url: string) => url.startsWith("iroh:");
 
 /** Hints can hold a relay token, so only the start of the ID is ever shown. */

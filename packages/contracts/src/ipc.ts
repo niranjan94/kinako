@@ -1334,6 +1334,8 @@ export interface DesktopBridge {
   /** With a version, installs only that downloaded build. */
   installUpdate: (expectedVersion?: string) => Promise<DesktopUpdateActionResult>;
   onUpdateState: (listener: (state: DesktopUpdateState) => void) => () => void;
+  /** A loopback HTTP origin that carries requests to the host at an `iroh://` address. */
+  dialIroh: (url: string) => Promise<string>;
   /** Public routes on the user's Cloudflare account; the account token stays in the main process. */
   cloudflare: {
     getState: () => Promise<DesktopCloudflareState>;

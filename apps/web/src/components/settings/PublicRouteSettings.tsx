@@ -1,7 +1,6 @@
 import { resolveDirectPairingUrl } from "@t3tools/client-runtime/environment-access";
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { AuthStandardClientScopes, AuthTerminalOperateScope } from "@t3tools/contracts/auth";
 import { type DesktopCloudflareTunnel, type DesktopCloudflareZone } from "@t3tools/contracts/ipc";
 import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { type PublicRouteAccess, type PublicRouteStatus } from "@t3tools/contracts/publicRoute";
@@ -15,7 +14,6 @@ import { useEffect, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
 import type { MessageResolver } from "~/i18n/messages";
-import { authEnvironment } from "~/state/auth";
 import {
   desktopCloudflareBridge,
   desktopCloudflareErrorMessage,
@@ -23,21 +21,12 @@ import {
   refreshDesktopCloudflareState,
 } from "~/state/desktopCloudflare";
 import { publicRouteEnvironment } from "~/state/publicRoute";
-import { useEnvironmentSessionScopes } from "~/state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
-import {
-  Dialog,
-  DialogDescription,
-  DialogHeader,
-  DialogPanel,
-  DialogPopup,
-  DialogTitle,
-} from "../ui/dialog";
-import { QRCodeSvg } from "../ui/qr-code";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { useAddToPhone } from "./AddToPhone";
 import { SecretInput } from "./SecretInput";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
@@ -53,9 +42,6 @@ const STATE_LABELS: Record<PublicRouteStatus["state"], string> = {
 
 // A just-created DNS record can take a while to answer, so a failed check is retried.
 const VERIFY_RETRY_MS = 15_000;
-
-// A phone needs the standard permissions, but not a shell on the host.
-const PHONE_SCOPES = AuthStandardClientScopes.filter((scope) => scope !== AuthTerminalOperateScope);
 
 const reportError = (title: string, error: unknown) =>
   toastManager.add(
@@ -111,41 +97,6 @@ function describeStatus(
   return status.access === "webhooks" ? resolve(msg`${{ url }} · webhooks only`) : url;
 }
 
-function AddToPhoneDialog({
-  label,
-  pairing,
-  onOpenChange,
-}: {
-  readonly label: string;
-  readonly pairing: { readonly url: string | null; readonly error: string | null };
-  readonly onOpenChange: (open: boolean) => void;
-}) {
-  const gt = useGT();
-  return (
-    <Dialog open onOpenChange={onOpenChange}>
-      <DialogPopup className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>{gt`Add ${{ label }} to a phone`}</DialogTitle>
-          <DialogDescription>
-            {gt`Scan with the mobile app. The code works once, for five minutes, and does not grant terminal control.`}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogPanel>
-          <div className="flex flex-col items-center gap-3">
-            {pairing.url ? (
-              <QRCodeSvg value={pairing.url} size={196} level="M" title={gt`Pairing QR code`} />
-            ) : pairing.error ? (
-              <p className="text-xs text-destructive">{pairing.error}</p>
-            ) : (
-              <p className="text-xs text-muted-foreground">{gt`Creating a pairing code…`}</p>
-            )}
-          </div>
-        </DialogPanel>
-      </DialogPopup>
-    </Dialog>
-  );
-}
-
 /** The switch, status, and actions for one environment's public route. */
 export function PublicRouteSetting({
   environmentId,
@@ -163,16 +114,9 @@ export function PublicRouteSetting({
   const canWrite = useAtomValue(publicRouteEnvironment.enable.permissionAtom(environmentId));
   const enableRoute = useAtomCommand(publicRouteEnvironment.enable, { reportFailure: false });
   const disableRoute = useAtomCommand(publicRouteEnvironment.disable, { reportFailure: false });
-  const createPairingLink = useAtomCommand(authEnvironment.createPairingCredential, {
-    reportFailure: false,
-  });
-  const grantedScopes = useEnvironmentSessionScopes(environmentId);
   const [busy, setBusy] = useState(false);
   const [nextAccess, setNextAccess] = useState<PublicRouteAccess>("full");
-  const [pairing, setPairing] = useState<{
-    readonly url: string | null;
-    readonly error: string | null;
-  } | null>(null);
+  const { addToPhone, dialog } = useAddToPhone(environmentId, label);
 
   if (status === null) return null;
   const configured = status.state !== "off" && status.state !== "rejected";
@@ -259,27 +203,6 @@ export function PublicRouteSetting({
     );
   };
 
-  // Each opening mints one single-use pairing code on the host.
-  const addToPhone = async (hostname: string) => {
-    setPairing({ url: null, error: null });
-    const result = await createPairingLink({
-      environmentId,
-      input: {
-        // oxlint-disable-next-line t3code/no-untranslated-copy -- credential label stored on the host, not UI copy
-        label: "Phone",
-        scopes: PHONE_SCOPES.filter((scope) => grantedScopes?.includes(scope) ?? false),
-      },
-    });
-    setPairing(
-      result._tag === "Failure"
-        ? { url: null, error: desktopCloudflareErrorMessage(squashAtomCommandFailure(result)) }
-        : {
-            url: resolveDirectPairingUrl(`https://${hostname}`, result.value.credential),
-            error: null,
-          },
-    );
-  };
-
   const description =
     !configured && !zoneReady
       ? gt`Connect a Cloudflare account under Public routes to reach this environment from anywhere.`
@@ -290,7 +213,10 @@ export function PublicRouteSetting({
         <Button
           size="xs"
           variant="outline"
-          onClick={() => status.hostname && void addToPhone(status.hostname)}
+          onClick={() => {
+            const url = `https://${status.hostname}`;
+            void addToPhone((credential) => resolveDirectPairingUrl(url, credential));
+          }}
         >
           {gt`Add to phone`}
         </Button>
@@ -337,10 +263,6 @@ export function PublicRouteSetting({
       aria-label={gt`Public route for ${{ label }}`}
     />
   );
-  const dialog = pairing ? (
-    <AddToPhoneDialog label={label} pairing={pairing} onOpenChange={() => setPairing(null)} />
-  ) : null;
-
   return (
     <>
       <SettingsRow title={gt`Public route`} description={description} control={control}>
