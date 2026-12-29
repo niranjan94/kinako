@@ -96,6 +96,7 @@ function candidate(
       providerSessionId,
       title: "Imported thread",
       model: modelSelection.model,
+      contextTokens: null as number | null,
       createdAt: timestamp,
       updatedAt: timestamp,
       omittedMessageCount: 0,
@@ -612,6 +613,7 @@ it.effect("imports one listed session and imports it again after its thread is d
                 createdAt: "2026-09-01T10:00:00.000Z",
                 updatedAt: "2026-09-01T10:01:00.000Z",
                 omittedMessageCount: 0,
+                contextTokens: null,
                 messages: [{ role: "user", text: "Fix it", createdAt: "2026-09-01T10:00:00.000Z" }],
               },
             })
@@ -840,9 +842,12 @@ it.effect("re-import brings a continued transcript into an import thread with no
       "7a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
       "claudeAgent",
     );
+    first.thread.contextTokens = 100_000;
     const threadId = importId(first);
     yield* (yield* makeImporter([first])).run;
-    expect((yield* projections.getThreadRecords(threadId, ["runs"])).runs).toEqual([]);
+    const imported = yield* projections.getThreadRecords(threadId, ["runs", "providerThreads"]);
+    expect(imported.runs).toEqual([]);
+    expect(imported.providerThreads[0]?.contextUsage?.usedTokens).toBe(100_000);
 
     const continued = candidate(
       CLAUDE_MODEL_SELECTION,
@@ -851,17 +856,24 @@ it.effect("re-import brings a continued transcript into an import thread with no
     );
     continued.source.size = 200;
     continued.source.mtimeMs = 3;
+    continued.thread.contextTokens = 300_000;
     continued.thread.messages.push(
       { role: "user", text: "Continue in the terminal", createdAt: timestamp },
       { role: "assistant", text: "Continued in the terminal", createdAt: timestamp },
     );
 
     expect(yield* (yield* makeImporter([continued])).run).toMatchObject({ skippedCount: 0 });
-    expect(
-      (yield* projections.getThreadRecords(threadId, ["messages"])).messages.map(
-        (message) => message.text,
-      ),
-    ).toEqual(["Fix it", "Fixed", "Continue in the terminal", "Continued in the terminal"]);
+    // The window a client opens the thread with.
+    const { projection: reimported } = yield* projections.getThreadSnapshotWindow(threadId, {
+      rowLimit: 10,
+    });
+    expect(reimported.messages.map((message) => message.text)).toEqual([
+      "Fix it",
+      "Fixed",
+      "Continue in the terminal",
+      "Continued in the terminal",
+    ]);
+    expect(reimported.providerThreads[0]?.contextUsage?.usedTokens).toBe(300_000);
   }).pipe(Effect.scoped, Effect.provide(persistence)),
 );
 

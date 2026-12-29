@@ -20,6 +20,8 @@ set -eu
 repo="niranjan94/kinako"
 base_url="${T3CODE_RELEASE_BASE_URL:-https://github.com/${repo}/releases/download}"
 t3_home="${T3CODE_HOME:-$HOME/.kinako}"
+# A quoted value or a service file leaves `~` for us to expand, as the server does.
+case "$t3_home" in "~" | "~/"*) t3_home="$HOME${t3_home#"~"}" ;; esac
 case "$t3_home" in
   /*) ;;
   *)

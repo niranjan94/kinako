@@ -204,7 +204,7 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       yield* fs.symlink(path.join(root, "bin"), binJunction);
       const otherWinBin = path.join(root, "other-win-bin");
       yield* fs.makeDirectory(otherWinBin);
-      yield* fs.writeFileString(path.join(otherWinBin, "kinako.exe"), "");
+      yield* fs.writeFileString(path.join(otherWinBin, "kinako.EXE"), "");
       const windowsOnPath = (PATH: string) =>
         provide(installCli().pipe(Effect.provideService(HostProcess.Platform, "win32")), { PATH });
       const viaJunction = yield* windowsOnPath(`${binJunction};${otherWinBin}`);
@@ -227,15 +227,15 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       assert.isUndefined(viaJunctionCased.shadowedBy);
       const shadowedWin = yield* windowsOnPath(`${otherWinBin};${binJunction}`);
       assert.isFalse(shadowedWin.onPath);
-      assert.equal(shadowedWin.shadowedBy, path.join(otherWinBin, "kinako.exe"));
+      assert.equal(shadowedWin.shadowedBy, path.join(otherWinBin, "kinako.EXE"));
       // A higher-precedence t3.exe in binDir (direct or junctioned) still shadows t3.cmd.
       const directBinDir = path.join(root, "bin");
-      const sameDirExe = path.join(directBinDir, "kinako.exe");
+      const sameDirExe = path.join(directBinDir, "kinako.EXE");
       yield* fs.writeFileString(sameDirExe, "");
       for (const candidateDir of [binJunction, directBinDir]) {
         const shadowedSameDir = yield* windowsOnPath(`${candidateDir};${otherWinBin}`);
         assert.isFalse(shadowedSameDir.onPath);
-        assert.equal(shadowedSameDir.shadowedBy, path.join(candidateDir, "kinako.exe"));
+        assert.equal(shadowedSameDir.shadowedBy, path.join(candidateDir, "kinako.EXE"));
         const cmdFirst = yield* provide(
           installCli().pipe(Effect.provideService(HostProcess.Platform, "win32")),
           { PATH: `${candidateDir};${otherWinBin}`, PATHEXT: ".CMD;.EXE" },

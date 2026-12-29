@@ -33,6 +33,9 @@ import { isPreviewAvailableFor } from "../../browser/previewRuntime";
 import { resolveDiscoveredServerUrl } from "../../browser/browserTargetResolver";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { cycleThreadTerminal } from "../../lib/cycleThreadTerminal";
+import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
+import { uncoverTerminalDrawer } from "../../lib/revealThreadTerminal";
+import { readRightPanelSheetLayout } from "../../hooks/useRightPanelSheetLayout";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { confirmTerminalClose } from "../../lib/terminalCloseConfirm";
 import { findReusableProjectScriptTerminal } from "../../lib/projectScriptTerminal";
@@ -149,6 +152,20 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     focusActiveDrawerTerminal(activeThreadRef);
   };
   const setTerminalOpenStable = useStableCallback(setTerminalOpen);
+  const uncoverDrawer = () => {
+    if (
+      !activeThreadRef ||
+      !uncoverTerminalDrawer(activeThreadRef, { sheetLayout: readRightPanelSheetLayout(view) })
+    )
+      return false;
+    // A closing sheet hands focus back to the message box, which drops the terminal's own waiting
+    // request while the drawer still loads.
+    requestWorkspaceFocus(
+      { area: "terminal", selector: "[data-active-terminal] textarea" },
+      view.document,
+    );
+    return true;
+  };
   const toggleTerminalVisibility = () => {
     if (!activeThreadRef) return;
     const nextOpen = !terminalUiState.terminalOpen;
@@ -158,6 +175,11 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
       !hasTerminalWriteAccess()
     )
       return;
+    // An open drawer behind the panel is shown, not closed unseen.
+    if (uncoverDrawer() && !nextOpen) {
+      focusActiveDrawerTerminal(activeThreadRef);
+      return;
+    }
     // A shown database tab needs no terminal, and one placed now would start a hidden shell.
     if (
       nextOpen &&
@@ -291,6 +313,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     });
     if (!launched) return;
     showDatabaseTab(appAtomRegistry, activeThreadRef, null);
+    uncoverDrawer();
     const targetTerminalId = launched.terminalId;
     focusTerminal(activeThreadRef, targetTerminalId);
     const reportFailure = (error?: unknown) =>
@@ -433,6 +456,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
   };
   const requestClosePanelTerminalStable = useStableCallback(requestClosePanelTerminal);
   const openTerminalIfClosed = () => {
+    uncoverDrawer();
     if (!terminalUiState.terminalOpen) setTerminalOpen(true);
   };
   // A focused right-panel terminal takes the split/new/close chords; otherwise they act on the drawer.

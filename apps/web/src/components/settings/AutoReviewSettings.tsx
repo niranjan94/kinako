@@ -177,7 +177,7 @@ export function AutoReviewSettingsSection() {
                     instanceEntries={entries}
                     modelOptionsByInstance={modelOptionsByInstance}
                     triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                    triggerAriaLabel={gt`Reviewer model`}
+                    settingLabel={gt`Reviewer model`}
                     {...(mixedModel ? { triggerLabel: gt`Mixed` } : {})}
                     {...(environmentId
                       ? {
