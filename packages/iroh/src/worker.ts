@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- A plain Node process that joins sockets to iroh streams; it loads no Effect runtime.
 import type * as Iroh from "@number0/iroh";
 import { formatIrohAddress, splitIrohUrl, type IrohHints } from "@t3tools/shared/irohAddress";
+import * as NodeModule from "node:module";
 import * as NodeNet from "node:net";
 import * as NodeReadline from "node:readline";
 import * as NodeStream from "node:stream";
@@ -13,6 +14,10 @@ import type {
   IrohWorkerEvent,
   IrohWorkerRequest,
 } from "./protocol.ts";
+
+// A single executable cannot import a package from disk, only require it.
+const requireIroh = NodeModule.createRequire(import.meta.url);
+const loadIroh = () => requireIroh("@number0/iroh") as typeof Iroh;
 
 const ALPN = new TextEncoder().encode("kinako/http/1");
 const DIAL_TIMEOUT_MS = 15_000;
@@ -161,7 +166,7 @@ export function runIrohWorker(): void {
     const split = splitIrohUrl(url);
     if (split === null) throw new Error("That iroh address is not valid.");
     const { endpointId, hints } = split.address;
-    const iroh = await import("@number0/iroh");
+    const iroh = loadIroh();
     // An endpoint has one relay map, and hosts can use different relays.
     const endpoint = await dialerFor(
       iroh,
@@ -230,7 +235,7 @@ export function runIrohWorker(): void {
   const start = async (started: IrohWorkerConfig) => {
     config = started;
     admitted = started.serve?.admitted ? new Set(started.serve.admitted) : null;
-    const iroh = await import("@number0/iroh");
+    const iroh = loadIroh();
     if (started.serve !== undefined) return serve(iroh, started);
     const key = iroh.SecretKey.fromBytes(new Uint8Array(Buffer.from(started.secretKey, "base64")));
     emit({ type: "ready", endpointId: key.public().toString(), address: null });

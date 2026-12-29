@@ -39,7 +39,7 @@ import {
   EnvironmentMachineSymbol,
 } from "../../../components/EnvironmentMachineSymbol";
 import { PermissionTable } from "./PermissionTable";
-import { IrohRow } from "./SettingsIrohRouteScreen";
+import { IrohRow } from "./IrohRow";
 import { AccessSettingsSection } from "./AccessSettings";
 import {
   CLIENT_ICONS,

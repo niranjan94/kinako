@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { AccessEnvironment } from "@t3tools/client-runtime/access-matrix";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   IROH_ADMISSION_HELP,
@@ -23,7 +22,7 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { IrohRouteStatus } from "@t3tools/contracts/irohRoute";
 import { msg } from "gt-i18n";
-import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
+import { useRoute } from "nitro-ui-navigation";
 import { useState } from "react";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
@@ -31,42 +30,11 @@ import type { SettingsRoutes } from "../../routes.ts";
 import { irohRouteEnvironment } from "../../state/irohRoute.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { GroupedSection } from "../../ui/Grouped.tsx";
-import { Icon } from "../../ui/Icon.tsx";
-import { useTheme } from "../../ui/theme.ts";
 import { confirmAlert, showAlert } from "../../ui/uikit.ts";
 import { AccessPage } from "./AccessScreen.tsx";
 import { ActionRow, ChoiceRow, FieldRow, ToggleRow } from "./controls.tsx";
 import { MatrixListRow } from "./EnvironmentMatrix.tsx";
-
-function useIrohStatus(environmentId: EnvironmentId): IrohRouteStatus | null {
-  const result = useAtomValue(irohRouteEnvironment.status({ environmentId, input: {} }));
-  // Hosts from before iroh fail the subscription, so they show nothing.
-  return result._tag === "Success" ? result.value : null;
-}
-
-/** Opens iroh's page for one environment. */
-export function IrohRow(props: {
-  readonly environment: AccessEnvironment;
-  /** Names the environment, when several are listed. */
-  readonly named: boolean;
-}) {
-  const m = useMessages();
-  const theme = useTheme();
-  const navigation = useNavigation<StackNavigationProp<SettingsRoutes>>();
-  const { environmentId, label } = props.environment;
-  const status = useIrohStatus(environmentId);
-  if (status === null) return null;
-  return (
-    <MatrixListRow
-      leading={<Icon name="checkmark.shield" size={22} color={theme.icon} />}
-      title={props.named ? m(msg`iroh · ${{ environment: label }}`) : "iroh"}
-      note={{ tone: "muted", text: irohStatusLine(status, m) }}
-      oneLine
-      chevron
-      onPress={() => navigation.push("Iroh", { environmentId })}
-    />
-  );
-}
+import { useIrohStatus } from "./IrohRow.tsx";
 
 export function IrohScreen() {
   const { environmentId } = useRoute().params as SettingsRoutes["Iroh"];
