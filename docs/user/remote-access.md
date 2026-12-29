@@ -106,7 +106,7 @@ To remove a route, turn off **Public route**. The host stops its connector, and 
 
 [iroh](https://www.iroh.computer) connects the desktop app to an environment directly, encrypted end to end, with no VPN, domain, or account. It works alongside every other route, including a public route. Web browsers cannot use it.
 
-Turn on **iroh** in **Settings → Sharing & access** for the environment. Desktop apps already paired with it learn the address the next time they connect. [Linked environments](#link-another-environment) can use it too: link them while iroh is on, and agents reach the other machine over it. If the linking server sends its requests through a proxy, add `127.0.0.1` to `NO_PROXY` first.
+Turn on **iroh** in **Settings → Sharing & access** for the environment. Desktop apps already paired with it learn the address the next time they connect. [Linked environments](#link-another-environment) can use it too: link them while iroh is on, and agents reach the other machine over it.
 
 **Options** covers the rest:
 

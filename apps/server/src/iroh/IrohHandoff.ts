@@ -8,7 +8,7 @@ import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as NodeNet from "node:net";
 
-import { admitHandedOffSocket } from "../startupAccess.ts";
+import { markHandedOffSocket } from "./handedOffSockets.ts";
 
 export class IrohHandoffError extends Schema.TaggedError<IrohHandoffError>()("IrohHandoffError", {
   cause: Schema.Defect(),
@@ -41,7 +41,7 @@ export const make = Effect.fnUntraced(function* (server: NodeNet.Server) {
     const listener = NodeNet.createServer({ allowHalfOpen: true }, (socket) => {
       sockets.add(socket);
       socket.once("close", () => sockets.delete(socket));
-      admitHandedOffSocket(socket);
+      markHandedOffSocket(socket);
       server.emit("connection", socket);
     });
     yield* Effect.acquireRelease(

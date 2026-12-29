@@ -1,6 +1,8 @@
+import { irohHostKey, shownAddress } from "@t3tools/shared/irohAddress";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useMessages, T, useGT } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
+import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRow } from "../../components/ui/ListRow";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -317,13 +319,21 @@ function PairingForm({
                 pairingConnectionError ? "border-danger-foreground" : "border-transparent",
               )}
             >
-              <PairingInputRow
-                label={gt`Address`}
-                keyboardType="url"
-                placeholder="192.168.1.100:3873"
-                value={hostInput}
-                onChangeText={handleHostChange}
-              />
+              {irohHostKey(hostInput) === null ? (
+                <PairingInputRow
+                  label={gt`Address`}
+                  keyboardType="url"
+                  placeholder="192.168.1.100:3873"
+                  value={hostInput}
+                  onChangeText={handleHostChange}
+                />
+              ) : (
+                <ListActionRow
+                  label={shownAddress(hostInput)}
+                  description={gt`Tap to enter another address`}
+                  onPress={() => handleHostChange("")}
+                />
+              )}
               <View className="ml-4 border-t border-border-subtle" />
               <PairingInputRow
                 label={gt({ context: "pairing code field" })`Code`}

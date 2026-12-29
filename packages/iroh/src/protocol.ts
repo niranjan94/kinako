@@ -23,11 +23,10 @@ export interface IrohWorkerConfig {
 export type IrohWorkerRequest =
   | { readonly type: "start"; readonly config: IrohWorkerConfig }
   | { readonly type: "admit"; readonly admitted: ReadonlyArray<string> | null }
-  | { readonly type: "dial"; readonly id: number; readonly url: string }
-  | { readonly type: "network-changed" };
+  | { readonly type: "dial"; readonly id: number; readonly url: string };
 
 export type IrohWorkerEvent =
-  /** `address` is null when this process only dials. */
+  /** Sent again when the address changes; it is null when this process only dials. */
   | { readonly type: "ready"; readonly endpointId: string; readonly address: string | null }
   | { readonly type: "refused"; readonly endpointId: string }
   | { readonly type: "dialed"; readonly id: number; readonly origin: string }

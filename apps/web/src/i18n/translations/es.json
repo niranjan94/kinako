@@ -7796,6 +7796,7 @@
   "3b10ff2dab001152": ["Ahora se puede acceder a ", ["environment"], " por SSH ", ["host"], "."],
   "21dd63edce4ce9e5": [["host"], " está listo mediante un túnel gestionado por SSH."],
   "1ccb63be368ad475": [["environment"], " tiene ahora otra forma de conectarse."],
+  "d253b9898166cedc": "Change",
   "51b74d20061e5f02": "CÓDIGO",
   "4a3e39e3a6861334": "No se pudo añadir la ruta.",
   "151bdbc3fd1566aa": "Añadir entorno",

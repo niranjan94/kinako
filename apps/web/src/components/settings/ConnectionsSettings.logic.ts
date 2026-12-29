@@ -1,3 +1,4 @@
+import { splitIrohPairingUrl } from "@t3tools/shared/irohAddress";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { mSource, msg } from "gt-react";
@@ -254,6 +255,8 @@ export function parsePairingUrlFields(
 ): { readonly host: string; readonly pairingCode: string } | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
+  const iroh = splitIrohPairingUrl(trimmed);
+  if (iroh !== null) return iroh.code ? { host: iroh.host, pairingCode: iroh.code } : null;
 
   try {
     const urlLikeInput =

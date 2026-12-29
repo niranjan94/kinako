@@ -7848,6 +7848,7 @@
   "3b10ff2dab001152": [["environment"], " est maintenant joignable via SSH ", ["host"], "."],
   "21dd63edce4ce9e5": [["host"], " est prêt via un tunnel géré par SSH."],
   "1ccb63be368ad475": [["environment"], " dispose maintenant d’un autre moyen de connexion."],
+  "d253b9898166cedc": "Change",
   "51b74d20061e5f02": "CODEAPPAIRAGE",
   "4a3e39e3a6861334": "Impossible d’ajouter la route.",
   "151bdbc3fd1566aa": "Ajouter un environnement",

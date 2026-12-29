@@ -41,7 +41,7 @@ import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import * as NodeNet from "node:net";
 import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassification";
-import { formatIrohAddress, irohAddressLabel, splitIrohUrl } from "@t3tools/shared/irohAddress";
+import { formatIrohAddress, shownAddress, splitIrohUrl } from "@t3tools/shared/irohAddress";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -238,9 +238,6 @@ const connectionCode = (cause: unknown) =>
     .map((error) => (Predicate.hasProperty(error, "code") ? error.code : undefined))
     .find(Predicate.isString);
 
-/** An address as told to people and agents, without what an iroh one holds besides the peer's ID. */
-const shownAddress = (url: string) => irohAddressLabel(url) ?? url;
-
 /** What a silent linked peer reads as, wherever it is told. */
 export const didNotAnswer = (peer: {
   readonly label: string;
@@ -261,7 +258,7 @@ export class LinkedPeerSilent extends PeerLinkError.extend<LinkedPeerSilent>("Li
       reason: "unreachable",
       message: didNotAnswer(peer),
       label: peer.label,
-      urls: peer.urls,
+      urls: peer.urls.map(shownAddress),
     });
   }
 }
@@ -344,11 +341,13 @@ const make = Effect.gen(function* () {
     Effect.sync(() => PeerNameLookup.makeFetch(peerNames.lookup)),
     (made) => Effect.promise(() => made.close()),
   );
-  const peerHttpClient = HttpClient.transform(httpClient, (response) =>
-    response.pipe(
-      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
-      Effect.provideService(FetchHttpClient.Fetch, peerFetch.fetch),
-    ),
+  const peerHttpClient = HttpClient.transform(
+    IrohDialer.withDirectLoopback(httpClient),
+    (response) =>
+      response.pipe(
+        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+        Effect.provideService(FetchHttpClient.Fetch, peerFetch.fetch),
+      ),
   );
 
   const iroh = yield* IrohDialer.make;

@@ -10,6 +10,7 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
@@ -90,6 +91,7 @@ export const make = Effect.gen(function* () {
   ): PublicRouteStatus => ({ ...detail, access: null, originPort: config.port });
   const statusRef = yield* SubscriptionRef.make<PublicRouteStatus>(offStatus());
   const mutations = yield* Semaphore.make(1);
+  const serviceScope = yield* Effect.scope;
   const rejectionGraceUntilRef = yield* Ref.make(0);
 
   const computeStatus = Effect.gen(function* () {
@@ -163,29 +165,32 @@ export const make = Effect.gen(function* () {
       connectorToken: Redacted.value(input.connectorToken),
       access: input.access ?? "full",
     };
-    return yield* mutations.withPermits(1)(
-      Effect.gen(function* () {
-        yield* secretStore
-          .set(PUBLIC_ROUTE_SECRET, new TextEncoder().encode(encodeStoredPublicRoute(route)))
-          .pipe(Effect.mapError(storageError("Could not store the tunnel connector.")));
-        const previous = yield* Ref.getAndSet(routeRef, route);
-        // Requests are checked when they arrive, so sockets opened under full access must be cut.
-        if (previous !== null && route.access === "webhooks" && previous.access !== "webhooks") {
-          yield* stopConnector;
-        }
-        yield* Ref.set(
-          rejectionGraceUntilRef,
-          (yield* Clock.currentTimeMillis) + Duration.toMillis(NEW_TUNNEL_REJECTION_GRACE),
-        );
-        yield* startConnector(route);
-        yield* refresh;
-        yield* Effect.logInfo("public route enabled", {
-          hostname: route.hostname,
-          tunnelId: route.tunnelId,
-        });
-        return yield* SubscriptionRef.get(statusRef);
-      }),
-    );
+    // A caller connected through the route loses its connection when this restarts the connector.
+    return yield* mutations
+      .withPermits(1)(
+        Effect.gen(function* () {
+          yield* secretStore
+            .set(PUBLIC_ROUTE_SECRET, new TextEncoder().encode(encodeStoredPublicRoute(route)))
+            .pipe(Effect.mapError(storageError("Could not store the tunnel connector.")));
+          const previous = yield* Ref.getAndSet(routeRef, route);
+          // Requests are checked when they arrive, so sockets opened under full access must be cut.
+          if (previous !== null && route.access === "webhooks" && previous.access !== "webhooks") {
+            yield* stopConnector;
+          }
+          yield* Ref.set(
+            rejectionGraceUntilRef,
+            (yield* Clock.currentTimeMillis) + Duration.toMillis(NEW_TUNNEL_REJECTION_GRACE),
+          );
+          yield* startConnector(route);
+          yield* refresh;
+          yield* Effect.logInfo("public route enabled", {
+            hostname: route.hostname,
+            tunnelId: route.tunnelId,
+          });
+          return yield* SubscriptionRef.get(statusRef);
+        }),
+      )
+      .pipe(Effect.forkIn(serviceScope), Effect.flatMap(Fiber.join));
   });
 
   const clearRoute = Effect.gen(function* () {

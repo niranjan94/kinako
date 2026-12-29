@@ -20,16 +20,21 @@ const statuses = (fullRouteHostname: string | null) =>
       throw new Error("Expected a TCP address.");
     }
     const { port } = server.address;
-    const status = (path: string, host: string) =>
+    const status = (path: string, host: string, headers: Record<string, string> = {}) =>
       Effect.callback<number | undefined>((resume) => {
-        NodeHttp.get({ host: "127.0.0.1", port, path, headers: { host } }, (response) => {
-          response.resume();
-          resume(Effect.succeed(response.statusCode));
-        });
+        NodeHttp.get(
+          { host: "127.0.0.1", port, path, headers: { host, ...headers } },
+          (response) => {
+            response.resume();
+            resume(Effect.succeed(response.statusCode));
+          },
+        );
       });
     return {
       app: yield* status("/app", HOSTNAME),
       upperCaseHost: yield* status("/app", `${HOSTNAME.toUpperCase()}:443`),
+      rootedHost: yield* status("/app", `${HOSTNAME}.:443`),
+      webSocket: yield* status("/app", HOSTNAME, { connection: "Upgrade", upgrade: "websocket" }),
       webhook: yield* status("/api/hooks/task/token?x=1", HOSTNAME),
       traversal: yield* status("/api/hooks/../../app", HOSTNAME),
       local: yield* status("/app", "127.0.0.1"),
@@ -55,6 +60,8 @@ it.effect("serves only webhooks on a public hostname without a full route", () =
     expect(yield* statuses(null)).toEqual({
       app: 404,
       upperCaseHost: 404,
+      rootedHost: 404,
+      webSocket: 404,
       webhook: 200,
       traversal: 404,
       local: 200,

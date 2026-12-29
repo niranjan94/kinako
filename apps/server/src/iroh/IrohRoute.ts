@@ -13,6 +13,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -236,6 +237,13 @@ export const make = Effect.gen(function* () {
     }).message,
   });
 
+  /**
+   * Finishes a change even if the caller goes away, as one connected over iroh does when the
+   * change restarts it.
+   */
+  const settle = <A, E>(change: Effect.Effect<A, E>) =>
+    change.pipe(lock.withPermits(1), Effect.forkIn(serviceScope), Effect.flatMap(Fiber.join));
+
   const save = Effect.fnUntraced(function* (next: StoredSettings) {
     yield* secrets
       .set(SETTINGS_SECRET, new TextEncoder().encode(encodeSettings(next)))
@@ -267,7 +275,7 @@ export const make = Effect.gen(function* () {
     });
     yield* apply;
     return yield* getStatus;
-  }, lock.withPermits(1));
+  }, settle);
 
   const setDevice = Effect.fn("IrohRoute.setDevice")(function* ({
     endpointId,
@@ -294,7 +302,7 @@ export const make = Effect.gen(function* () {
     yield* secrets.remove(HOST_KEY_SECRET).pipe(Effect.mapError(storageError));
     yield* apply;
     return yield* getStatus;
-  }).pipe(lock.withPermits(1), Effect.withSpan("IrohRoute.rotate"));
+  }).pipe(settle, Effect.withSpan("IrohRoute.rotate"));
 
   yield* Stream.fromQueue(events).pipe(
     Stream.runForEach(({ from, event }) => (running?.id === from ? onEvent(event) : Effect.void)),

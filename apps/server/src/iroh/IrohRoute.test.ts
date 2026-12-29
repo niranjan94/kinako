@@ -2,6 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
@@ -15,6 +16,7 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { closeNonPrivateNetworkConnections } from "../startupAccess.ts";
+import { isHandedOffSocket } from "./handedOffSockets.ts";
 import * as IrohDialer from "./IrohDialer.ts";
 import * as IrohHandoff from "./IrohHandoff.ts";
 import * as IrohRoute from "./IrohRoute.ts";
@@ -33,7 +35,7 @@ const statusWhere = (
 
 it.live("lets an approved environment in over iroh and shuts it out again", () => {
   const server = NodeHttp.createServer((request, response) =>
-    response.end(String(request.socket.remoteAddress)),
+    response.end(`${request.socket.remoteAddress} ${isHandedOffSocket(request.socket)}`),
   );
   return Effect.gen(function* () {
     // The private-network guard must not close sockets iroh hands over.
@@ -56,13 +58,16 @@ it.live("lets an approved environment in over iroh and shuts it out again", () =
 
     const approved = yield* route.setDevice({ endpointId, label: "Laptop" });
     expect(approved.refused).toEqual([]);
-    expect(yield* reach).toBe("undefined");
+    expect(yield* reach).toBe("undefined true");
 
     yield* route.setDevice({ endpointId, label: null });
     yield* Effect.flip(reach);
 
     const before = (yield* route.getStatus).endpointId;
-    yield* route.rotate;
+    // A caller connected over iroh is cut off by its own change, which still has to finish.
+    const caller = yield* Effect.forkChild(route.rotate);
+    yield* statusWhere(route, ({ state }) => state === "starting");
+    yield* Fiber.interrupt(caller);
     const rotated = yield* statusWhere(route, ({ state }) => state === "live");
     expect(rotated.endpointId).not.toBe(before);
 

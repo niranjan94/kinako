@@ -14,7 +14,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -23,6 +25,8 @@ import kotlinx.coroutines.withTimeout
 private val ALPN = "kinako/http/1".toByteArray()
 private const val CHUNK_BYTES = 64 * 1024
 private const val DIAL_TIMEOUT_MS = 15_000L
+private const val RELAY_STAGGER_MS = 1_000L
+private const val RELAY_SPREAD_MS = 1_500L
 
 /** What an `iroh://` address says about reaching one host. */
 data class IrohHost(
@@ -58,9 +62,10 @@ class IrohProxy {
 
   // An endpoint has one relay map, and hosts can use different relays.
   private suspend fun endpointFor(secretKey: ByteArray, host: IrohHost): Endpoint {
+    // A host lists the relay it is on first; that must not make another endpoint with this key.
     val key = IrohHost(
       endpointId = "",
-      relayUrls = host.relayUrls,
+      relayUrls = host.relayUrls.sorted(),
       relayToken = host.relayToken,
       addresses = if (host.addresses.isEmpty()) emptyList() else listOf("direct"),
     )
@@ -83,9 +88,7 @@ class IrohProxy {
   }
 
   private fun listen(endpoint: Endpoint, host: IrohHost): ServerSocket {
-    val target =
-      EndpointAddr(EndpointId.fromString(host.endpointId), host.relayUrls.firstOrNull(), host.addresses)
-    val connections = Connections(endpoint, target)
+    val connections = Connections(endpoint, host)
     val listener = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
     scope.launch {
       while (true) {
@@ -108,12 +111,12 @@ class IrohProxy {
     return listener
   }
 
-  private inner class Connections(private val endpoint: Endpoint, private val target: EndpointAddr) {
+  private inner class Connections(private val endpoint: Endpoint, private val host: IrohHost) {
     private val dialing = Mutex()
     private var open: Connection? = null
 
     suspend fun current(): Connection = dialing.withLock {
-      open ?: withTimeout(DIAL_TIMEOUT_MS) { endpoint.connect(target, ALPN) }.also { connection ->
+      open ?: dialAny(endpoint, host).also { connection ->
         open = connection
         scope.launch {
           connection.closed()
@@ -122,6 +125,28 @@ class IrohProxy {
       }
     }
   }
+
+  // The host moves to another of its relays when one goes down, so each joins in turn.
+  private suspend fun dialAny(endpoint: Endpoint, host: IrohHost): Connection =
+    withTimeout(DIAL_TIMEOUT_MS) {
+      coroutineScope {
+        val id = EndpointId.fromString(host.endpointId)
+        val relays = host.relayUrls.ifEmpty { listOf(null) }
+        val stagger = minOf(RELAY_STAGGER_MS, RELAY_SPREAD_MS / maxOf(1, relays.size - 1))
+        val results = Channel<Result<Connection>>(relays.size)
+        val dials = relays.mapIndexed { index, relay ->
+          launch {
+            delay(index * stagger)
+            val target = EndpointAddr(id, relay, host.addresses)
+            results.send(runCatching { endpoint.connect(target, ALPN) })
+          }
+        }
+        var result = results.receive()
+        repeat(relays.size - 1) { if (result.isFailure) result = results.receive() }
+        dials.forEach { it.cancel() }
+        result.getOrThrow()
+      }
+    }
 
   private suspend fun relay(socket: Socket, connection: Connection) = coroutineScope {
     val stream = connection.openBi()

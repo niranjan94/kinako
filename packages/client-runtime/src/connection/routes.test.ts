@@ -176,6 +176,15 @@ describe("iroh routes", () => {
     expect(connectionRouteAddress(moved[1]!)).toBe(`iroh://${HOST.slice(0, 10)}…`);
   });
 
+  it("refreshes a paired iroh route in place when the host's hints change", () => {
+    const paired = direct("paired", `iroh://${HOST}`);
+    const saved = entryWithRoutes(entry, [paired, LAN]);
+    const hinted = formatIrohAddress({ endpointId: HOST, hints: { addresses: ["10.0.0.4:7000"] } });
+    const routes = learn(saved, hinted, true)!;
+    expect(routes.map((route) => connectionRouteId(route.target))).toEqual(["paired", "lan"]);
+    expect(routeHttpBaseUrl(routes[0]!)).toBe(hinted);
+  });
+
   it("does not take the local proxy behind an iroh route for a direct connection", () => {
     const connection = { target: LAN.target, httpBaseUrl: "http://127.0.0.1:41000/" };
     expect(isDirectUploadConnection(connection)).toBe(true);

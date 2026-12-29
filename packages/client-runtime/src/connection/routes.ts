@@ -5,7 +5,7 @@ import {
   isTailnetHost,
   normalizeHostname,
 } from "@t3tools/shared/hostClassification";
-import { irohAddressLabel, irohHostKey, isIrohUrl } from "@t3tools/shared/irohAddress";
+import { irohHostKey, isIrohUrl, shownAddress } from "@t3tools/shared/irohAddress";
 import { parseUrl } from "@t3tools/shared/url";
 import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts/ipc";
 import * as Option from "effect/Option";
@@ -322,7 +322,7 @@ export function connectionRouteAddress(route: ConnectionRoute): string | null {
     return profile?._tag === "SshConnectionProfile" ? profile.target.alias : null;
   }
   const httpBaseUrl = routeHttpBaseUrl(route);
-  return httpBaseUrl === null ? null : (irohAddressLabel(httpBaseUrl) ?? httpBaseUrl);
+  return httpBaseUrl === null ? null : shownAddress(httpBaseUrl);
 }
 
 /** Learned routes alone must not make relay environments manually retryable. */
@@ -391,15 +391,25 @@ export function mergeLearnedRoutes(input: {
     if (endpoint.kind === "tailnet") tailscaleOrigins.add(url.origin);
   }
   const normalized = (url: string) => url.replace(/\/+$/, "");
+  const reportedIroh = new Map(
+    [...reported.keys()].flatMap((url) => {
+      const host = irohHostKey(url);
+      return host === null ? [] : [[host, url] as const];
+    }),
+  );
   const known = new Set(
     saved.flatMap((route) => {
       const url = routeHttpBaseUrl(route);
-      return url === null || isLearned(route) ? [] : [normalized(url)];
+      if (url === null || isLearned(route)) return [];
+      return [reportedIroh.get(irohHostKey(url) ?? "") ?? normalized(url)];
     }),
   );
   const kept = saved.flatMap((route): ReadonlyArray<ConnectionRoute> => {
     const url = routeHttpBaseUrl(route);
     if (!isLearned(route)) {
+      const fresh = url === null ? undefined : reportedIroh.get(irohHostKey(url) ?? "");
+      // The same host with other relays or ports: the route keeps its place and its credential.
+      if (fresh !== undefined && fresh !== url) return [withIrohAddress(route, fresh)];
       return [
         url === null || !reported.has(normalized(url))
           ? route
@@ -505,6 +515,17 @@ export function usableRoutes(entry: ConnectionCatalogEntry): ReadonlyArray<Conne
 export interface ReportedEndpoint {
   readonly httpBaseUrl: string;
   readonly kind?: string;
+}
+
+function withIrohAddress(route: ConnectionRoute, address: string): ConnectionRoute {
+  const profile = Option.getOrNull(route.profile);
+  if (profile?._tag !== "BearerConnectionProfile") return route;
+  return {
+    target: route.target,
+    profile: Option.some(
+      new BearerConnectionProfile({ ...profile, httpBaseUrl: address, wsBaseUrl: address }),
+    ),
+  };
 }
 
 function withNetwork(route: ConnectionRoute, tailscale: boolean): ConnectionRoute {

@@ -31,6 +31,7 @@ import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { linkedSnapshotHash } from "./linkedSnapshotHash.ts";
+import * as IrohDialer from "../iroh/IrohDialer.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 
 /**
@@ -125,7 +126,7 @@ const fromStatus = (status: number, code: string | undefined, label: string) => 
 
 const make = Effect.gen(function* () {
   const links = yield* PeerLinks.PeerLinks;
-  const httpClient = yield* HttpClient.HttpClient;
+  const httpClient = IrohDialer.withDirectLoopback(yield* HttpClient.HttpClient);
 
   /**
    * Asks the linked environment for `route` of the thread. The response stays open until the

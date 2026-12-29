@@ -8449,6 +8449,7 @@
   "3b10ff2dab001152": ["Środowisko ", ["environment"], " jest teraz osiągalne przez SSH ", ["host"], "."],
   "21dd63edce4ce9e5": [["host"], " jest gotowy przez zarządzany tunel SSH."],
   "1ccb63be368ad475": ["Środowisko ", ["environment"], " ma teraz inny sposób połączenia."],
+  "d253b9898166cedc": "Change",
   "51b74d20061e5f02": "PAIRCODE",
   "4a3e39e3a6861334": "Nie udało się dodać trasy.",
   "151bdbc3fd1566aa": "Dodaj środowisko",

@@ -26,4 +26,8 @@ class HybridT3IrohDialer : HybridT3IrohDialerSpec() {
     }
 
   override fun networkChanged() = proxy.networkChanged()
+
+  companion object : HybridT3IrohDialerSpec.Companion {
+    override fun constructor() = HybridT3IrohDialer()
+  }
 }

@@ -19,7 +19,7 @@ export const layerPublicRouteGate = HttpRouter.middleware(
   (httpEffect) =>
     Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
-      const hostname = request.headers.host?.replace(/:\d+$/u, "").toLowerCase();
+      const hostname = request.headers.host?.replace(/\.?(?::\d+)?$/u, "").toLowerCase();
       if (!isPublicRouteHostname(hostname) || WEBHOOK_REQUEST.test(request.url)) {
         return yield* httpEffect;
       }

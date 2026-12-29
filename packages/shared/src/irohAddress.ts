@@ -66,8 +66,8 @@ export function splitIrohPairingUrl(
   return { host: formatIrohAddress(split.address), code: fragment.get("token")?.trim() ?? "" };
 }
 
-/** Hints can hold a relay token, so only the start of the ID is ever shown. */
-export function irohAddressLabel(url: string): string | null {
+/** An address as shown to people and agents: an iroh one can hold a relay token in its hints. */
+export function shownAddress(url: string): string {
   const split = splitIrohUrl(url);
-  return split === null ? null : `iroh://${split.address.endpointId.slice(0, 10)}…`;
+  return split === null ? url : `iroh://${split.address.endpointId.slice(0, 10)}…`;
 }

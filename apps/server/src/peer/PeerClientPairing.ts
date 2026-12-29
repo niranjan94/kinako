@@ -23,6 +23,7 @@ import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as IrohDialer from "../iroh/IrohDialer.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 
 /** Long enough for the client to reach the linked environment and redeem it, and no longer. */
@@ -156,7 +157,7 @@ export const layerIssuer = Layer.effect(PeerClientPairingIssuer, makeIssuer);
 const make = Effect.gen(function* () {
   const links = yield* PeerLinks.PeerLinks;
   const auth = yield* EnvironmentAuth.EnvironmentAuth;
-  const httpClient = yield* HttpClient.HttpClient;
+  const httpClient = IrohDialer.withDirectLoopback(yield* HttpClient.HttpClient);
 
   /** What this environment's Connections calls the client that asked. */
   const clientLabelOf = (sessionId: AuthSessionId) =>

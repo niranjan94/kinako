@@ -10,10 +10,5 @@ Pod::Spec.new do |s|
   s.static_framework = true
   s.dependency 'ExpoModulesCore'
   s.source_files = '*.swift'
-  # The host's iroh is packages/iroh; keep both on one release.
-  spm_dependency(s,
-    url: 'https://github.com/n0-computer/iroh-ffi',
-    requirement: { kind: 'exactVersion', version: '2.0.0' },
-    products: ['IrohLib']
-  )
+  s.dependency 'IrohLib'
 end

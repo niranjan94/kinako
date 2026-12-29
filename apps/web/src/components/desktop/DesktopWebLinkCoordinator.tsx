@@ -1,3 +1,4 @@
+import { isIrohUrl, shownAddress } from "@t3tools/shared/irohAddress";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -133,7 +134,8 @@ export function DesktopWebLinkCoordinator() {
     // The origin keeps the scheme visible, so a plain HTTP backend is not mistaken for HTTPS.
     let origin: string;
     try {
-      origin = new URL(resolveRemotePairingTarget({ pairingUrl }).httpBaseUrl).origin;
+      const { httpBaseUrl } = resolveRemotePairingTarget({ pairingUrl });
+      origin = isIrohUrl(httpBaseUrl) ? shownAddress(httpBaseUrl) : new URL(httpBaseUrl).origin;
     } catch (error) {
       reportPairingFailure(error);
       return;

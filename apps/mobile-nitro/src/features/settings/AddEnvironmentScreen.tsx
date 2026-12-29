@@ -1,3 +1,4 @@
+import { irohHostKey, shownAddress } from "@t3tools/shared/irohAddress";
 import { useAtomValue } from "@effect/atom-react";
 import { hasRelayRoute } from "@t3tools/client-runtime/connection";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
@@ -28,7 +29,7 @@ import { cameraPermission, QrScanner, requestCameraPermission } from "../../ui/Q
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { dismissKeyboard, showAlert } from "../../ui/uikit.ts";
-import { FieldRow } from "./controls.tsx";
+import { ActionRow, FieldRow } from "./controls.tsx";
 import { CloudEnvironmentRows } from "./EnvironmentRows.tsx";
 import { buildPairingUrl, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing.ts";
 import { openAccount } from "./T3ConnectProfilePage.tsx";
@@ -300,13 +301,22 @@ export function AddEnvironmentScreen() {
               cornerRadius: 26,
             }}
           >
-            <FieldRow
-              key={`host:${fieldsKey}`}
-              label={m(msg("Address"))}
-              placeholder={`192.168.1.100:${FORK_DEFAULT_PORT}`}
-              defaultValue={host}
-              onChange={onHostChange}
-            />
+            {irohHostKey(host) === null ? (
+              <FieldRow
+                key={`host:${fieldsKey}`}
+                label={m(msg("Address"))}
+                placeholder={`192.168.1.100:${FORK_DEFAULT_PORT}`}
+                defaultValue={host}
+                onChange={onHostChange}
+              />
+            ) : (
+              <ActionRow
+                icon="xmark.circle"
+                title={shownAddress(host)}
+                line={m(msg("Tap to enter another address"))}
+                onPress={() => fill({ host: "", code })}
+              />
+            )}
             <View layout={{ height: 1, marginLeft: 18 }} style={{ background: theme.separator }} />
             <FieldRow
               key={`code:${fieldsKey}`}

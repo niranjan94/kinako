@@ -45,8 +45,9 @@ actor IrohProxy {
 
   // An endpoint has one relay map, and hosts can use different relays.
   private func endpoint(secretKey: Data, host: IrohHost) async throws -> Endpoint {
+    // A host lists the relay it is on first; that must not make another endpoint with this key.
     let key = IrohHost(
-      endpointId: "", relayUrls: host.relayUrls, relayToken: host.relayToken,
+      endpointId: "", relayUrls: host.relayUrls.sorted(), relayToken: host.relayToken,
       addresses: host.addresses.isEmpty ? [] : ["direct"])
     if let existing = endpoints[key] { return try await existing.value }
     let binding = Task {
@@ -80,6 +81,8 @@ actor IrohProxy {
 actor IrohConnections {
   private static let alpn = Data("kinako/http/1".utf8)
   private static let dialTimeout: UInt64 = 15_000_000_000
+  private static let relayStagger: UInt64 = 1_000_000_000
+  private static let relaySpread: UInt64 = 1_500_000_000
 
   private let endpoint: Endpoint
   private let host: IrohHost
@@ -94,20 +97,7 @@ actor IrohConnections {
     if let open { return try await open.value }
     let endpoint = endpoint
     let host = host
-    let dialing = Task {
-      let target = EndpointAddr(
-        id: try EndpointId.fromString(s: host.endpointId), relayUrl: host.relayUrls.first,
-        addresses: host.addresses)
-      return try await withThrowingTaskGroup(of: Connection.self) { group in
-        group.addTask { try await endpoint.connect(addr: target, alpn: Self.alpn) }
-        group.addTask {
-          try await Task.sleep(nanoseconds: Self.dialTimeout)
-          throw IrohProxyError(errorDescription: "The host did not answer over iroh.")
-        }
-        defer { group.cancelAll() }
-        return try await group.next()!
-      }
-    }
+    let dialing = Task { try await Self.connect(endpoint, to: host) }
     open = dialing
     do {
       let connection = try await dialing.value
@@ -119,6 +109,33 @@ actor IrohConnections {
     } catch {
       forget(dialing)
       throw error
+    }
+  }
+
+  // The host moves to another of its relays when one goes down, so each joins in turn.
+  private static func connect(_ endpoint: Endpoint, to host: IrohHost) async throws -> Connection {
+    let relays: [String?] = host.relayUrls.isEmpty ? [nil] : host.relayUrls
+    let stagger = min(relayStagger, relaySpread / UInt64(max(1, relays.count - 1)))
+    let unanswered = IrohProxyError(errorDescription: "The host did not answer over iroh.")
+    return try await withThrowingTaskGroup(of: Connection?.self) { group in
+      for (index, relay) in relays.enumerated() {
+        group.addTask {
+          try await Task.sleep(nanoseconds: UInt64(index) * stagger)
+          let target = EndpointAddr(
+            id: try EndpointId.fromString(s: host.endpointId), relayUrl: relay,
+            addresses: host.addresses)
+          return try? await endpoint.connect(addr: target, alpn: alpn)
+        }
+      }
+      group.addTask {
+        try await Task.sleep(nanoseconds: dialTimeout)
+        throw unanswered
+      }
+      defer { group.cancelAll() }
+      for _ in relays {
+        if let connection = try await group.next() ?? nil { return connection }
+      }
+      throw unanswered
     }
   }
 

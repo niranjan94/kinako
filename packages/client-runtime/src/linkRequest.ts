@@ -10,6 +10,7 @@ import type {
 } from "@t3tools/contracts/peerLink";
 import { resolveEnvironmentMachineKind, type ServerConfig } from "@t3tools/contracts/server";
 import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
+import { irohHostKey } from "@t3tools/shared/irohAddress";
 import * as Option from "effect/Option";
 
 import {
@@ -101,6 +102,8 @@ const parsedUrl = (url: string) => {
 
 /** The http or https origin of an address: what the server links, and nothing else in it. */
 const originOf = (url: string) => {
+  const iroh = irohHostKey(url);
+  if (iroh !== null) return iroh;
   const parsed = parsedUrl(url);
   return parsed?.protocol === "http:" || parsed?.protocol === "https:" ? parsed.origin : undefined;
 };

@@ -4,6 +4,7 @@ import { formatIrohAddress, splitIrohUrl, type IrohHints } from "@t3tools/shared
 import * as NodeNet from "node:net";
 import * as NodeReadline from "node:readline";
 import * as NodeStream from "node:stream";
+import * as NodeTimersPromises from "node:timers/promises";
 
 import { IrohSocket } from "./IrohSocket.ts";
 import type {
@@ -15,8 +16,14 @@ import type {
 
 const ALPN = new TextEncoder().encode("kinako/http/1");
 const DIAL_TIMEOUT_MS = 15_000;
+const RELAY_STAGGER_MS = 1_000;
+// Every relay has started before a linked environment's three-second check ends.
+const RELAY_SPREAD_MS = 1_500;
 const ONLINE_TIMEOUT_MS = 10_000;
 const ignore = () => undefined;
+
+const relayDelay = (index: number, count: number) =>
+  index * Math.min(RELAY_STAGGER_MS, RELAY_SPREAD_MS / Math.max(1, count - 1));
 
 const emit = (event: IrohWorkerEvent) => process.stdout.write(`${JSON.stringify(event)}\n`);
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -62,6 +69,18 @@ function bindEndpoint(
   return builder.bind();
 }
 
+/** What devices need to dial the host, with the relay it is on now ahead of its others. */
+function hintsFor(relays: IrohRelays, addr: Iroh.EndpointAddr): IrohHints {
+  if (relays.mode === "public") return {};
+  if (relays.mode === "disabled") return { addresses: addr.directAddresses() };
+  const home = addr.relayUrl();
+  const sameRelay = (url: string) => home !== null && new URL(url).href === new URL(home).href;
+  return {
+    relays: [...relays.urls].sort((a, b) => Number(sameRelay(b)) - Number(sameRelay(a))),
+    ...(relays.token === undefined ? {} : { relayToken: relays.token }),
+  };
+}
+
 /**
  * Runs iroh for the process that spawned this one, which it follows: it ends when its input does.
  * It is a process of its own because the addon frees a closed endpoint's port only when collected,
@@ -72,9 +91,9 @@ export function runIrohWorker(): void {
   let config: IrohWorkerConfig | undefined;
   let admitted: ReadonlySet<string> | null = null;
   const connections = new Map<Iroh.Connection, string>();
+  let addressWatch: Iroh.WatchHandle | undefined;
   const dialers = new Map<string, Promise<Iroh.Endpoint>>();
   const proxies = new Map<string, Promise<string>>();
-  const endpoints = new Set<Iroh.Endpoint>();
 
   const refuse = (connection: Iroh.Connection, endpointId: string) => {
     connection.close(1n, new TextEncoder().encode("not admitted"));
@@ -99,21 +118,23 @@ export function runIrohWorker(): void {
   const serve = async (iroh: typeof Iroh, started: IrohWorkerConfig) => {
     const { relays, udpPort, socketPath } = started.serve!;
     const endpoint = await bindEndpoint(iroh, started, relays, udpPort, true);
-    endpoints.add(endpoint);
     if (relays.mode !== "disabled") {
       await within(endpoint.online(), ONLINE_TIMEOUT_MS, "No iroh relay answered.").catch(ignore);
     }
-    const hints: IrohHints =
-      relays.mode === "public"
-        ? {}
-        : relays.mode === "custom"
-          ? {
-              relays: relays.urls,
-              ...(relays.token === undefined ? {} : { relayToken: relays.token }),
-            }
-          : { addresses: endpoint.addr().directAddresses() };
     const endpointId = endpoint.id().toString();
-    emit({ type: "ready", endpointId, address: formatIrohAddress({ endpointId, hints }) });
+    let advertised: string | undefined;
+    const advertise = (addr: Iroh.EndpointAddr) => {
+      const address = formatIrohAddress({ endpointId, hints: hintsFor(relays, addr) });
+      if (address === advertised) return;
+      advertised = address;
+      emit({ type: "ready", endpointId, address });
+    };
+    advertise(endpoint.addr());
+    // Called with an error first, unlike its declared type. It ends when its handle is collected.
+    const onAddress = (_error: unknown, addr?: Iroh.EndpointAddr) => {
+      if (addr !== undefined) advertise(addr);
+    };
+    addressWatch = endpoint.watchAddr(onAddress);
     for (;;) {
       const incoming = await endpoint.acceptNext();
       if (!incoming) throw new Error("iroh stopped accepting connections.");
@@ -123,15 +144,15 @@ export function runIrohWorker(): void {
   };
 
   const dialerFor = (iroh: typeof Iroh, started: IrohWorkerConfig, relays: IrohRelays) => {
-    const key = JSON.stringify(relays);
+    // A host lists the relay it is on first; that must not make another endpoint with this key.
+    const key = JSON.stringify(
+      relays.mode === "custom" ? [[...relays.urls].sort(), relays.token] : relays.mode,
+    );
     const existing = dialers.get(key);
     if (existing !== undefined) return existing;
     const binding = bindEndpoint(iroh, started, relays, undefined, false);
     dialers.set(key, binding);
-    binding.then(
-      (endpoint) => endpoints.add(endpoint),
-      () => dialers.delete(key),
-    );
+    binding.catch(() => dialers.delete(key));
     return binding;
   };
 
@@ -153,19 +174,34 @@ export function runIrohWorker(): void {
           }
         : { mode: hints.addresses === undefined ? "public" : "disabled" },
     );
-    const target = new iroh.EndpointAddr(
-      iroh.EndpointId.fromString(endpointId),
-      hints.relays?.[0],
-      [...(hints.addresses ?? [])],
-    );
+    const id = iroh.EndpointId.fromString(endpointId);
+    const relayUrls = hints.relays?.length ? hints.relays : [undefined];
+    // The host moves to another of its relays when one goes down, so each joins in turn.
+    const reach = () => {
+      const settled = new AbortController();
+      const attempts = relayUrls.map(async (relay, index) => {
+        await NodeTimersPromises.setTimeout(relayDelay(index, relayUrls.length), undefined, {
+          signal: settled.signal,
+        });
+        const addr = new iroh.EndpointAddr(id, relay, [...(hints.addresses ?? [])]);
+        const opened = await endpoint.connect(addr, ALPN);
+        if (settled.signal.aborted) {
+          opened.close(0n, new Uint8Array());
+          throw new Error("The host was reached another way, or too late.");
+        }
+        settled.abort();
+        return opened;
+      });
+      return within(
+        Promise.any(attempts),
+        DIAL_TIMEOUT_MS,
+        "The host did not answer over iroh.",
+      ).finally(() => settled.abort());
+    };
     let current: Promise<Iroh.Connection> | null = null;
     const connect = () => {
       if (current !== null) return current;
-      const dialing = within(
-        endpoint.connect(target, ALPN),
-        DIAL_TIMEOUT_MS,
-        "The host did not answer over iroh.",
-      );
+      const dialing = reach();
       current = dialing;
       const forget = () => {
         if (current === dialing) current = null;
@@ -235,9 +271,10 @@ export function runIrohWorker(): void {
           return;
         case "dial":
           return dial(request.id, request.url);
-        case "network-changed":
-          for (const endpoint of endpoints) endpoint.networkChange().catch(ignore);
       }
     })
-    .on("close", () => process.exit());
+    .on("close", () => {
+      void addressWatch?.stop();
+      process.exit();
+    });
 }

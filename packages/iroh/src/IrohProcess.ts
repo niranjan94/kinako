@@ -109,7 +109,6 @@ export function startIrohProcess(options: {
       if (config.serve !== undefined) config = { ...config, serve: { ...config.serve, admitted } };
       send({ type: "admit", admitted });
     },
-    networkChanged: () => send({ type: "network-changed" }),
     /** Resolves once the process is gone, and with it the UDP port. */
     close: () =>
       new Promise<void>((resolve) => {

@@ -16,6 +16,7 @@ import {
 import * as Mac from "effect/crypto/Mac";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Result from "effect/Result";
+import { isHandedOffSocket } from "../iroh/handedOffSockets.ts";
 
 const SESSION_COOKIE_NAME = "t3_session";
 
@@ -173,6 +174,12 @@ function readRemoteAddressFromSource(source: unknown): string | undefined {
   return normalizeIpAddress(candidate.socket?.remoteAddress ?? candidate.remoteAddress);
 }
 
+const isIrohRequest = ({ source }: HttpServerRequest.HttpServerRequest): boolean =>
+  "socket" in source &&
+  typeof source.socket === "object" &&
+  source.socket !== null &&
+  isHandedOffSocket(source.socket);
+
 const isLoopbackIpAddress = (address: string): boolean =>
   (NodeNet.isIPv4(address) && address.startsWith("127.")) || address === "::1";
 
@@ -222,7 +229,8 @@ export function deriveAuthClientMetadata(input: {
   readonly presented?: AuthClientPresentationMetadata;
 }): AuthClientMetadata {
   const userAgent = normalizeNonEmptyString(input.request.headers["user-agent"]);
-  const ipAddress = resolveClientIpAddress(input.request);
+  // Named, so a session from elsewhere is never taken for one without a client, such as the CLI's.
+  const ipAddress = isIrohRequest(input.request) ? "iroh" : resolveClientIpAddress(input.request);
   const os = input.presented?.os ?? inferOs(userAgent);
   const browser = inferBrowser(userAgent);
   return {

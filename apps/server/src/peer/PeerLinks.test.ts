@@ -922,6 +922,13 @@ it.live("links to a peer at an iroh address, works there, and signs out of it", 
     const b = yield* serveB(box);
     const a = yield* makeA(laptop);
     const url = yield* serveOverIroh(b.url);
+    const undici = loadUndici();
+    const previous = undici.getGlobalDispatcher();
+    // Every link request must skip a proxy, which would look for the peer on its own loopback.
+    undici.setGlobalDispatcher(
+      new undici.EnvHttpProxyAgent({ httpProxy: "http://127.0.0.1:9", noProxy: "" }),
+    );
+    yield* Effect.addFinalizer(() => Effect.sync(() => undici.setGlobalDispatcher(previous)));
     const pairing = yield* b.auth.issuePairingCredential();
 
     const link = yield* a.links.link({ url, pairingCode: pairing.credential, access: "auto" });
