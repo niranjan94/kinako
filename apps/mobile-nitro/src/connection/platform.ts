@@ -4,6 +4,7 @@ import {
   Connectivity,
   Wakeups,
 } from "@t3tools/client-runtime/connection";
+import { makeNativeIrohDialer } from "@t3tools/client-runtime/iroh-dialer";
 import { ClientCapabilities, PlatformConnectionSource } from "@t3tools/client-runtime/platform";
 import { managedRelayAccountChanges, managedRelaySessionAtom } from "@t3tools/client-runtime/relay";
 import * as Clock from "effect/Clock";
@@ -16,7 +17,7 @@ import * as Stream from "effect/Stream";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 
-import type { NetworkPath } from "app-t3platform";
+import { T3IrohDialer, type NetworkPath } from "app-t3platform";
 
 import { m as mNow } from "../i18n/messages.ts";
 import {
@@ -26,6 +27,7 @@ import {
   onAppStateChange,
   onNetworkPathChange,
 } from "../platform/deviceSignals.ts";
+import { t3Platform } from "../platform/native.ts";
 import { appAtomRegistry } from "../state/registry.ts";
 import { resolveNitroApplicationActiveWakeup } from "./appStateWakeups.ts";
 import * as EnvironmentCache from "./cache.ts";
@@ -129,6 +131,28 @@ const layerWakeups = Wakeups.layer({
   ),
 });
 
+let nativeIroh: T3IrohDialer | undefined;
+/** Created with the first iroh address, and told of network changes from then on. */
+function irohModule(): T3IrohDialer {
+  if (nativeIroh !== undefined) return nativeIroh;
+  const created = new T3IrohDialer();
+  nativeIroh = created;
+  onNetworkPathChange(() => created.networkChanged());
+  onAppStateChange((state) => {
+    if (state === "active") created.networkChanged();
+  });
+  return created;
+}
+
+const irohDialer = Effect.runSync(
+  makeNativeIrohDialer({
+    readKey: (name) => Effect.sync(() => t3Platform().getSecureItem(name) ?? null),
+    saveKey: (name, key) => Effect.sync(() => t3Platform().setSecureItem(name, key)),
+    randomBytes: (length) => new Uint8Array(t3Platform().randomBytes(length)),
+    dial: (...address) => irohModule().dial(...address),
+  }),
+);
+
 const layerCapabilities = Layer.succeedContext(
   Context.make(
     ClientCapabilities.CloudSession,
@@ -174,6 +198,7 @@ const layerCapabilities = Layer.succeedContext(
       ClientCapabilities.PrimaryEnvironmentAuth,
       ClientCapabilities.PrimaryEnvironmentAuth.of({ bearerToken: Effect.succeedNone }),
     ),
+    Context.add(ClientCapabilities.IrohDialer, irohDialer),
     Context.add(ClientCapabilities.AnalyticsDevice, { id: Effect.succeedNone }),
     Context.add(
       ClientCapabilities.RelayDeviceIdentity,

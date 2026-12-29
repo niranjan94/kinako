@@ -95,25 +95,30 @@ export class PrimaryEnvironmentAuth extends Context.Service<
   }
 >()("@t3tools/client-runtime/platform/capabilities/PrimaryEnvironmentAuth") {}
 
-/** Reaches `iroh://` addresses, on clients that can run iroh. A plain browser cannot. */
-export class IrohDialer extends Context.Reference<{
+export interface IrohDialing {
   readonly supported: boolean;
   /** A loopback HTTP origin that carries requests to the host at `url`. */
   readonly httpOrigin: (url: string) => Effect.Effect<string, ConnectionAttemptError>;
-}>("@t3tools/client-runtime/platform/capabilities/IrohDialer", {
-  defaultValue: () => ({
-    supported: false,
-    httpOrigin: () =>
-      Effect.fail(
-        new ConnectionBlockedError({
-          reason: "unsupported",
-          ...translatableDetail(
-            msg("iroh connections need the desktop or mobile app. Use another route here."),
-          ),
-        }),
-      ),
-  }),
-}) {}
+}
+
+/** Reaches `iroh://` addresses, on clients that can run iroh. A plain browser cannot. */
+export class IrohDialer extends Context.Reference<IrohDialing>(
+  "@t3tools/client-runtime/platform/capabilities/IrohDialer",
+  {
+    defaultValue: () => ({
+      supported: false,
+      httpOrigin: () =>
+        Effect.fail(
+          new ConnectionBlockedError({
+            reason: "unsupported",
+            ...translatableDetail(
+              msg("iroh connections need the desktop or mobile app. Use another route here."),
+            ),
+          }),
+        ),
+    }),
+  },
+) {}
 
 export class SshEnvironmentGateway extends Context.Service<
   SshEnvironmentGateway,

@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 import { FORK_URL_SCHEME } from "./forkBrand.ts";
 
-import { formatIrohAddress, splitIrohUrl } from "./irohAddress.ts";
+import { splitIrohPairingUrl } from "./irohAddress.ts";
 import { parseUrl } from "./url.ts";
 
 const PAIRING_TOKEN_PARAM = "token";
@@ -210,19 +210,16 @@ export const resolveRemotePairingTarget = (input: {
   readonly pairingCode?: string;
 }): ResolvedRemotePairingTarget => {
   const pairingUrl = input.pairingUrl?.trim() ?? "";
-  const iroh = splitIrohUrl(pairingUrl || (input.host?.trim() ?? ""));
+  const iroh = splitIrohPairingUrl(pairingUrl || (input.host ?? ""));
   if (iroh !== null) {
-    const address = formatIrohAddress(iroh.address);
-    const credential =
-      new URLSearchParams(iroh.rest.split("#")[1] ?? "").get(PAIRING_TOKEN_PARAM)?.trim() ||
-      input.pairingCode?.trim();
+    const credential = iroh.code || input.pairingCode?.trim();
     if (!credential) {
-      const host = `iroh://${iroh.address.endpointId}`;
+      const { host } = iroh;
       throw pairingUrl.length > 0
         ? new RemotePairingTokenMissingError({ host })
         : new RemotePairingCodeMissingError({ host });
     }
-    return { credential, httpBaseUrl: address, wsBaseUrl: address };
+    return { credential, httpBaseUrl: iroh.host, wsBaseUrl: iroh.host };
   }
   if (pairingUrl.length > 0) {
     let url: URL;

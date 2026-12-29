@@ -28,6 +28,7 @@ import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { showAlert } from "../../ui/uikit.ts";
 import { PermissionTable } from "./PermissionTable.tsx";
+import { IrohRow } from "./IrohScreen.tsx";
 import { AccessSettingsSection } from "./AccessSettings.tsx";
 import {
   CLIENT_ICONS,
@@ -75,6 +76,13 @@ export function AccessScreen() {
               chevron
               onPress={() => navigation.push("AccessPermissions")}
             />
+            {online.map((environment) => (
+              <IrohRow
+                key={environment.environmentId}
+                environment={environment}
+                named={online.length > 1}
+              />
+            ))}
           </AccessSettingsSection>
           <RevokeOthers environments={environments} deviceKey={access.deviceKey} />
         </>

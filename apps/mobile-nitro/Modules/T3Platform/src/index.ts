@@ -7,3 +7,4 @@ export {
   type PrefetchedHttpResponse,
 } from "./T3Platform.nitro";
 export { T3WebSocket } from "./T3WebSocket.nitro";
+export { T3IrohDialer } from "./T3IrohDialer.nitro";

@@ -358,7 +358,8 @@
     "./pull-request-auto-fix": "./src/pullRequestAutoFix.ts",
     "./state/database": "./src/state/database.ts",
     "./issue-handoff": "./src/issueHandoff.ts",
-    "./iroh-route-form": "./src/irohRouteForm.ts"
+    "./iroh-route-form": "./src/irohRouteForm.ts",
+    "./iroh-dialer": "./src/connection/iroh.ts"
   },
   "dependencies": {
     "@pierre/diffs": "catalog:",

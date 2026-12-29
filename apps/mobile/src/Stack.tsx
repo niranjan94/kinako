@@ -122,6 +122,7 @@ import { SettingsProviderModelsRouteScreen } from "./features/settings/SettingsP
 import { SettingsProviderRouteScreen } from "./features/settings/SettingsProviderRouteScreen";
 import { SettingsProviderSessionsRouteScreen } from "./features/settings/SettingsProviderSessionsRouteScreen";
 import { AccountRouteScreen, AccountSheetHost } from "./features/layout/account-presentation";
+import { SettingsIrohRouteScreen } from "./features/settings/access/SettingsIrohRouteScreen";
 import { SettingsAccessClientRouteScreen } from "./features/settings/access/SettingsAccessClientRouteScreen";
 import {
   SettingsAccessPermissionsRouteScreen,
@@ -216,6 +217,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsEnvironmentDetail: msg("Environment"),
   SettingsAccess: msg("Sharing & access"),
   SettingsAccessClient: msg("Client"),
+  SettingsIroh: "iroh",
   SettingsAccessPermissions: msg("Your permissions"),
   SettingsPairingLink: msg("New pairing link"),
   SettingsLinkEnvironment: msg("Link an environment"),
@@ -338,6 +340,10 @@ const SETTINGS_SCREENS = {
   }),
   SettingsAccessPermissions: createNativeStackScreen({
     screen: SettingsAccessPermissionsRouteScreen,
+    options: settingsPage(),
+  }),
+  SettingsIroh: createNativeStackScreen({
+    screen: SettingsIrohRouteScreen,
     options: settingsPage(),
   }),
   SettingsPairingLink: createNativeStackScreen({

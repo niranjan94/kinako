@@ -1,3 +1,5 @@
+import { resolveDirectPairingUrl } from "@t3tools/client-runtime/environment-access";
+import { isIrohUrl, splitIrohPairingUrl } from "@t3tools/shared/irohAddress";
 import {
   FORK_DEV_URL_SCHEME,
   FORK_NITRO_DEV_URL_SCHEME,
@@ -40,6 +42,7 @@ export function buildPairingUrl(host: string, code: string): string {
   const c = code.trim();
   if (!h) return "";
   if (!c) return h;
+  if (isIrohUrl(h)) return resolveDirectPairingUrl(h, c);
   try {
     const url = new URL(h.includes("://") ? h : `${isIpLiteral(h) ? "http" : "https"}://${h}`);
     // The code goes to the address shown, so a query cannot name another destination.
@@ -54,6 +57,8 @@ export function buildPairingUrl(host: string, code: string): string {
 export function parsePairingUrl(url: string): { host: string; code: string } {
   const trimmed = url.trim();
   if (!trimmed) return { host: "", code: "" };
+  const iroh = splitIrohPairingUrl(trimmed);
+  if (iroh !== null) return iroh;
   try {
     const parsed = new URL(trimmed);
     const hosted = readHostedPairingRequest(parsed);

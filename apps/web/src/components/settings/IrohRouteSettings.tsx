@@ -1,8 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
 import { resolveDirectPairingUrl } from "@t3tools/client-runtime/environment-access";
 import {
+  IROH_ADMISSION_HELP,
+  IROH_ADMISSION_LABELS,
+  IROH_ADMISSIONS,
+  IROH_PORT_HELP,
+  IROH_RELAY_HELP,
+  IROH_RELAY_LABELS,
+  IROH_RELAY_MODES,
   irohRouteForm,
   irohRouteInput,
+  irohStatusLine,
   shortIrohId,
   type IrohRouteForm,
 } from "@t3tools/client-runtime/iroh-route-form";
@@ -14,7 +22,7 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { IrohAdmission, IrohRelayMode, IrohRouteStatus } from "@t3tools/contracts/irohRoute";
 import type { ServerDirectEndpoint } from "@t3tools/contracts/server";
 import { buildPairingAppLink } from "@t3tools/shared/remote";
-import { msg, useGT, useMessages } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
@@ -41,18 +49,6 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { useAddToPhone } from "./AddToPhone";
 import { SecretInput } from "./SecretInput";
 import { SettingsRow } from "./settingsLayout";
-
-const RELAY_LABELS: Record<IrohRelayMode, string> = {
-  public: msg("iroh's public relays"),
-  custom: msg("My own relays"),
-  disabled: msg("No relay, direct only"),
-};
-const ADMISSION_LABELS: Record<IrohAdmission, string> = {
-  anyone: msg("Any device, then sign-in"),
-  approved: msg("Approved devices only"),
-};
-const RELAY_MODES = ["public", "custom", "disabled"] as const;
-const ADMISSIONS = ["anyone", "approved"] as const;
 
 export const irohAddressOf = (endpoints: ReadonlyArray<ServerDirectEndpoint> | undefined) =>
   endpoints?.find((endpoint) => endpoint.kind === "iroh")?.httpBaseUrl ?? null;
@@ -130,18 +126,11 @@ export function IrohRouteSetting({
     }
   };
 
-  const description = {
-    off: gt`Reach this environment from the desktop and mobile apps, encrypted end to end, with no VPN or domain.`,
-    starting: gt`Starting iroh…`,
-    live: gt`Live · ID ${{ id: shortIrohId(status.endpointId ?? "") }} · ${{ relays: m(RELAY_LABELS[status.relayMode]) }}`,
-    failed: status.detail ?? gt`iroh is not running.`,
-  }[status.state];
-
   return (
     <>
       <SettingsRow
         title="iroh"
-        description={description}
+        description={irohStatusLine(status, m)}
         control={
           <Switch
             checked={enabled}
@@ -295,11 +284,6 @@ function IrohOptionsDialog({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const relayHelp = {
-    public: gt`Relays help devices find each other and carry traffic when no direct path works. They cannot read it, but see addresses, times, and amounts. The public ones are rate-limited.`,
-    custom: gt`Devices get these addresses and the token when they connect or scan the code.`,
-    disabled: gt`Works only where devices can reach this environment's network address, such as with a forwarded UDP port.`,
-  }[form.relayMode];
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogPopup className="max-w-md">
@@ -320,17 +304,17 @@ function IrohOptionsDialog({
                 }}
               >
                 <SelectTrigger aria-label={gt`Relays`}>
-                  <SelectValue>{(value: IrohRelayMode) => m(RELAY_LABELS[value])}</SelectValue>
+                  <SelectValue>{(value: IrohRelayMode) => m(IROH_RELAY_LABELS[value])}</SelectValue>
                 </SelectTrigger>
                 <SelectPopup alignItemWithTrigger={false}>
-                  {RELAY_MODES.map((mode) => (
+                  {IROH_RELAY_MODES.map((mode) => (
                     <SelectItem key={mode} hideIndicator value={mode}>
-                      {m(RELAY_LABELS[mode])}
+                      {m(IROH_RELAY_LABELS[mode])}
                     </SelectItem>
                   ))}
                 </SelectPopup>
               </Select>
-              <p className="text-xs text-muted-foreground">{relayHelp}</p>
+              <p className="text-xs text-muted-foreground">{m(IROH_RELAY_HELP[form.relayMode])}</p>
             </div>
             {form.relayMode === "custom" ? (
               <>
@@ -379,9 +363,7 @@ function IrohOptionsDialog({
                 value={form.udpPort}
                 onChange={(event) => onChange({ ...form, udpPort: event.currentTarget.value })}
               />
-              <p className="text-xs text-muted-foreground">
-                {gt`Set one to forward it on your router, so devices connect directly more often.`}
-              </p>
+              <p className="text-xs text-muted-foreground">{m(IROH_PORT_HELP)}</p>
             </div>
             <div className="flex flex-col gap-1.5">
               <Label>{gt`Who can connect`}</Label>
@@ -392,19 +374,19 @@ function IrohOptionsDialog({
                 }}
               >
                 <SelectTrigger aria-label={gt`Who can connect`}>
-                  <SelectValue>{(value: IrohAdmission) => m(ADMISSION_LABELS[value])}</SelectValue>
+                  <SelectValue>
+                    {(value: IrohAdmission) => m(IROH_ADMISSION_LABELS[value])}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectPopup alignItemWithTrigger={false}>
-                  {ADMISSIONS.map((admission) => (
+                  {IROH_ADMISSIONS.map((admission) => (
                     <SelectItem key={admission} hideIndicator value={admission}>
-                      {m(ADMISSION_LABELS[admission])}
+                      {m(IROH_ADMISSION_LABELS[admission])}
                     </SelectItem>
                   ))}
                 </SelectPopup>
               </Select>
-              <p className="text-xs text-muted-foreground">
-                {gt`Devices always sign in. With approval, a new device is turned away once and then listed here for you to approve.`}
-              </p>
+              <p className="text-xs text-muted-foreground">{m(IROH_ADMISSION_HELP)}</p>
             </div>
           </div>
         </DialogPanel>

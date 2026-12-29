@@ -56,6 +56,16 @@ export const irohHostKey = (url: string): string | null => {
 
 export const isIrohUrl = (url: string) => url.startsWith("iroh:");
 
+/** The address and pairing code of a pairing link for an iroh address, or null for other links. */
+export function splitIrohPairingUrl(
+  url: string,
+): { readonly host: string; readonly code: string } | null {
+  const split = splitIrohUrl(url.trim());
+  if (split === null) return null;
+  const fragment = new URLSearchParams(split.rest.split("#")[1] ?? "");
+  return { host: formatIrohAddress(split.address), code: fragment.get("token")?.trim() ?? "" };
+}
+
 /** Hints can hold a relay token, so only the start of the ID is ever shown. */
 export function irohAddressLabel(url: string): string | null {
   const split = splitIrohUrl(url);
