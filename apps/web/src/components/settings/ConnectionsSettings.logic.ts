@@ -325,7 +325,11 @@ export function isServerNetworkAccessible(input: {
   readonly directEndpoints: ReadonlyArray<ServerDirectEndpoint> | undefined;
 }): boolean {
   if (input.authPolicy === "remote-reachable") return true;
-  return input.authPolicy === "loopback-browser" && (input.directEndpoints?.length ?? 0) > 0;
+  return (
+    input.authPolicy === "loopback-browser" &&
+    // iroh reaches a loopback server without opening it to any network.
+    (input.directEndpoints?.some((endpoint) => endpoint.kind !== "iroh") ?? false)
+  );
 }
 
 /** How a T3 Connect device describes itself. It can say anything, so the code is what to trust. */
