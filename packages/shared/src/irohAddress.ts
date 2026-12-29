@@ -1,0 +1,57 @@
+import * as Base64Url from "effect/encoding/Base64Url";
+import * as Option from "effect/Option";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
+
+/** What a dialer needs beyond the endpoint ID when public discovery cannot find the host. */
+const IrohHints = Schema.Struct({
+  relays: Schema.optionalKey(Schema.Array(Schema.String)),
+  relayToken: Schema.optionalKey(Schema.String),
+  addresses: Schema.optionalKey(Schema.Array(Schema.String)),
+});
+export type IrohHints = typeof IrohHints.Type;
+
+export interface IrohAddress {
+  readonly endpointId: string;
+  readonly hints: IrohHints;
+}
+
+const IrohHintsJson = Schema.fromJsonString(IrohHints);
+const encodeHints = Schema.encodeSync(IrohHintsJson);
+const decodeHints = Schema.decodeUnknownOption(IrohHintsJson);
+const IROH_URL = /^iroh:\/\/(?:([\w-]+)@)?([0-9a-f]{64})(?=[/?]|$)/u;
+
+/**
+ * `iroh://<endpoint id>`, with any hints ahead of the ID so a path can be appended to the address
+ * as to any other base URL.
+ */
+export function formatIrohAddress({ endpointId, hints }: IrohAddress): string {
+  return Object.keys(hints).length === 0
+    ? `iroh://${endpointId}`
+    : `iroh://${Base64Url.encode(encodeHints(hints))}@${endpointId}`;
+}
+
+/** The address a URL starts with and what follows it, or null when it is not an iroh URL. */
+export function splitIrohUrl(
+  url: string,
+): { readonly address: IrohAddress; readonly rest: string } | null {
+  const match = IROH_URL.exec(url);
+  if (match === null) return null;
+  const [prefix, encoded, endpointId] = match;
+  const rest = url.slice(prefix.length);
+  if (encoded === undefined) return { address: { endpointId: endpointId!, hints: {} }, rest };
+  const hints = Result.getSuccess(Base64Url.decodeString(encoded)).pipe(
+    Option.flatMap(decodeHints),
+  );
+  return Option.isNone(hints)
+    ? null
+    : { address: { endpointId: endpointId!, hints: hints.value }, rest };
+}
+
+export const isIrohUrl = (url: string) => url.startsWith("iroh:");
+
+/** Hints can hold a relay token, so only the start of the ID is ever shown. */
+export function irohAddressLabel(url: string): string | null {
+  const split = splitIrohUrl(url);
+  return split === null ? null : `iroh://${split.address.endpointId.slice(0, 10)}…`;
+}

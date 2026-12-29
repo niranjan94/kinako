@@ -226,7 +226,8 @@
     "./turnFoldReplies": "./src/turnFoldReplies.ts",
     "./cloudflarePublicRoute": "./src/cloudflarePublicRoute.ts",
     "./mdnsHostName": "./src/mdnsHostName.ts",
-    "./forkBrand": "./src/forkBrand.ts"
+    "./forkBrand": "./src/forkBrand.ts",
+    "./irohAddress": "./src/irohAddress.ts"
   },
   "dependencies": {
     "@lezer/markdown": "1.8.3",

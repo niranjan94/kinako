@@ -1,0 +1,19 @@
+{
+  "name": "@t3tools/iroh",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./process": "./src/IrohProcess.ts",
+    "./protocol": "./src/protocol.ts",
+    "./worker": "./src/worker.ts"
+  },
+  "dependencies": {
+    "@number0/iroh": "2.0.0",
+    "@t3tools/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}
