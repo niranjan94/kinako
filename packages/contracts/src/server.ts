@@ -1181,8 +1181,9 @@ export function environmentThemeFileHasColors(file: EnvironmentThemeFile): boole
 /**
  * tailnet means this machine's Tailscale interface; other private addresses are lan.
  * public is an HTTPS hostname anyone can reach, such as a Cloudflare tunnel.
+ * iroh is an `iroh://` address, which only clients that can dial it use.
  */
-export const ServerDirectEndpointKind = Schema.Literals(["lan", "tailnet", "public"]);
+export const ServerDirectEndpointKind = Schema.Literals(["lan", "tailnet", "public", "iroh"]);
 export type ServerDirectEndpointKind = typeof ServerDirectEndpointKind.Type;
 
 export const ServerDirectEndpoint = Schema.Struct({

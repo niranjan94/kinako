@@ -1,13 +1,16 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import type * as Undici from "undici";
 import { expect, it } from "@effect/vitest";
+import { startIrohProcess } from "@t3tools/iroh/process";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -22,12 +25,14 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as NodeNet from "node:net";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { loadUndici } from "../outboundHttp.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";
+import { irohCommand } from "../iroh/irohCommand.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
@@ -874,4 +879,57 @@ it.effect(
         ).toMatchObject({ urls: [b.url] });
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+/** An iroh address in front of `url`, reachable without relays. */
+const serveOverIroh = Effect.fnUntraced(function* (url: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "kinako-iroh-" });
+  const socketPath = `${directory}/http.sock`;
+  const listener = NodeNet.createServer({ allowHalfOpen: true }, (socket) => {
+    const upstream = NodeNet.connect({ host: "127.0.0.1", port: Number(new URL(url).port) });
+    socket.pipe(upstream);
+    upstream.pipe(socket);
+    socket.on("error", () => upstream.destroy());
+    upstream.on("error", () => socket.destroy());
+  });
+  yield* Effect.acquireRelease(
+    Effect.promise(() => new Promise<void>((resolve) => listener.listen(socketPath, resolve))),
+    () => Effect.sync(() => listener.close()),
+  );
+  const command = yield* irohCommand;
+  const address = yield* Deferred.make<string>();
+  yield* Effect.acquireRelease(
+    Effect.sync(() =>
+      startIrohProcess({
+        command,
+        config: {
+          secretKey: Buffer.alloc(32, 7).toString("base64"),
+          serve: { relays: { mode: "disabled" }, socketPath, admitted: null },
+        },
+        onEvent: (event) => {
+          if (event.type === "ready") Deferred.doneUnsafe(address, Effect.succeed(event.address!));
+        },
+      }),
+    ),
+    (process) => Effect.promise(process.close),
+  );
+  return yield* Deferred.await(address);
+});
+
+it.live("links to a peer at an iroh address, works there, and signs out of it", () =>
+  Effect.gen(function* () {
+    const b = yield* serveB(box);
+    const a = yield* makeA(laptop);
+    const url = yield* serveOverIroh(b.url);
+    const pairing = yield* b.auth.issuePairingCredential();
+
+    const link = yield* a.links.link({ url, pairingCode: pairing.credential, access: "auto" });
+    expect(link).toMatchObject({ environmentId: "environment-box", urls: [url] });
+    expect((yield* a.links.list)[0]?.status).toBe("reachable");
+    expect((yield* a.links.resolve(link.environmentId)).url).toBe(url);
+    expect(JSON.stringify(yield* probe(a))).toContain("Laptop");
+    expect(yield* a.links.unlink(link.environmentId)).toEqual({ removed: true, endedThere: true });
+    expect(yield* b.linkedSessions).toEqual([]);
+  }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeHttpServer.layerTest, NodeServices.layer))),
 );

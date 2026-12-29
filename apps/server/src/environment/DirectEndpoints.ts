@@ -22,6 +22,7 @@ import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as IrohRoute from "../iroh/IrohRoute.ts";
 import * as PublicRoute from "../publicRoute/PublicRoute.ts";
 import {
   formatHostForUrl,
@@ -52,7 +53,7 @@ export class DirectEndpoints extends Context.Service<
   {
     readonly resolveAvailable: () => Effect.Effect<ReadonlyArray<ServerDirectEndpoint>>;
     readonly resolve: () => Effect.Effect<ReadonlyArray<ServerDirectEndpoint>>;
-    /** Emits each time T3 Connect has opened or closed this server's addresses. */
+    /** Emits each time T3 Connect or iroh has opened or closed one of this server's addresses. */
     readonly subscribeChanges: Effect.Effect<Stream.Stream<void>, never, Scope.Scope>;
   }
 >()("t3/environment/DirectEndpoints") {}
@@ -196,6 +197,7 @@ export const make = Effect.gen(function* () {
   const httpClient = yield* HttpClient.HttpClient;
   const platform = yield* HostProcess.Platform;
   const publicRoute = yield* PublicRoute.PublicRoute;
+  const irohRoute = yield* IrohRoute.IrohRoute;
   const fileSystem = yield* FileSystem.FileSystem;
   const networkInterfaces = yield* HostProcess.NetworkInterfaces;
   const environmentId = yield* (yield* ServerEnvironment.ServerEnvironment).getEnvironmentId;
@@ -267,6 +269,10 @@ export const make = Effect.gen(function* () {
     );
     return endpoints.filter((endpoint) => listening.has(new URL(endpoint.httpBaseUrl).hostname));
   }).pipe(connectLock.withPermits(1));
+  yield* irohRoute.addressChanges.pipe(
+    Stream.runForEach(() => PubSub.publish(changes, undefined)),
+    Effect.forkScoped,
+  );
   if (config.loopbackByDefault) {
     yield* endpointRuntime.tunnelWanted.pipe(
       Stream.runForEach((wanted) => {
@@ -297,6 +303,8 @@ export const make = Effect.gen(function* () {
     if (Option.isSome(servedUrl)) available.push({ kind: "tailnet", httpBaseUrl: servedUrl.value });
     const publicBaseUrl = yield* publicRoute.publicBaseUrl;
     if (publicBaseUrl !== null) available.push({ kind: "public", httpBaseUrl: publicBaseUrl });
+    const irohAddress = yield* irohRoute.address;
+    if (irohAddress !== null) available.push({ kind: "iroh", httpBaseUrl: irohAddress });
     return available;
   });
 

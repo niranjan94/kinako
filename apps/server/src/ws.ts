@@ -284,6 +284,7 @@ import { invalidateSettingsSecrets } from "./sourceControl/sourceControlHostSecr
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 import * as WorktreeSnapshots from "./worktreeSnapshots.ts";
+import * as IrohRoute from "./iroh/IrohRoute.ts";
 import * as PublicRoute from "./publicRoute/PublicRoute.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
 import { makePrepareTerminalLaunch } from "./workspace/restoreMissingWorktree.ts";
@@ -3567,6 +3568,7 @@ const layerWsRpc = (
         const config = yield* ServerConfig.ServerConfig;
         const storageCleanup = yield* StorageCleanup.StorageCleanup;
         const publicRoute = yield* PublicRoute.PublicRoute;
+        const irohRoute = yield* IrohRoute.IrohRoute;
         const databaseStorage = yield* DatabaseStorage.DatabaseStorage;
         const serverSettings = yield* ServerSettings.ServerSettingsService;
         const peerLinks = yield* PeerLinks.PeerLinks;
@@ -4426,6 +4428,10 @@ const layerWsRpc = (
           [WS_METHODS.publicRouteEnable]: (input) => publicRoute.enable(input),
           [WS_METHODS.publicRouteDisable]: () => publicRoute.disable(),
           [WS_METHODS.publicRouteSubscribeStatus]: () => publicRoute.status,
+          [WS_METHODS.irohRouteConfigure]: (input) => irohRoute.configure(input),
+          [WS_METHODS.irohRouteSetDevice]: (input) => irohRoute.setDevice(input),
+          [WS_METHODS.irohRouteRotate]: () => irohRoute.rotate,
+          [WS_METHODS.irohRouteSubscribeStatus]: () => irohRoute.status,
           [WS_METHODS.serverGetDatabaseStorage]: () => databaseStorage.status,
           [WS_METHODS.serverReclaimDatabaseSpace]: () => databaseStorage.requestReclaim,
           [WS_METHODS.peerLinksList]: (_input) =>

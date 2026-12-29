@@ -24,6 +24,7 @@ const CLI_RUNTIME_EXTERNAL_PREFIXES = [
   "commander",
   "wicked-good-xpath",
   "@napi-rs/keyring",
+  "@number0/",
   "@clerk/electron-passkeys",
   "node-gyp-build",
   "node-addon-api",

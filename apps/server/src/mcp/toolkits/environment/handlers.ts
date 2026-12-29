@@ -15,6 +15,7 @@ import * as Option from "effect/Option";
 import * as Environment from "../../../environment/ServerEnvironment.ts";
 import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
 import * as ThreadCommandExecutor from "../../../orchestration-v2/ThreadCommandExecutor.ts";
+import * as IrohRoute from "../../../iroh/IrohRoute.ts";
 import * as PublicRoute from "../../../publicRoute/PublicRoute.ts";
 import * as McpSignIn from "../../../mcpApps/McpSignIn.ts";
 import * as Project from "../../../project/ProjectService.ts";
@@ -319,6 +320,7 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
         platform: descriptor.platform,
         preferences: preferences(current),
         publicRoute: yield* (yield* PublicRoute.PublicRoute).getStatus,
+        irohRoute: yield* (yield* IrohRoute.IrohRoute).getStatus,
         machine: yield* machine,
       };
     }),

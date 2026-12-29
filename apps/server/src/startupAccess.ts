@@ -78,6 +78,11 @@ export const isPrivateNetworkAddress = (address: string): boolean => {
   return NodeNet.isIPv4(ipv4) && !ipv4.startsWith("169.254.") && isPrivateNetworkHost(ipv4);
 };
 
+const handedOffSockets = new WeakSet<object>();
+
+/** Marks a socket this server's own transport passed in, which has no network address to check. */
+export const admitHandedOffSocket = (socket: object) => void handedOffSockets.add(socket);
+
 /**
  * A private-network listener binds every interface but serves only
  * connections that stay on loopback, a LAN, or the tailnet. Both ends must be
@@ -88,6 +93,7 @@ export const acceptsPrivateNetworkConnection = (socket: {
   readonly localAddress?: string | undefined;
   readonly remoteAddress?: string | undefined;
 }): boolean =>
+  handedOffSockets.has(socket) ||
   [socket.localAddress, socket.remoteAddress].every(
     (address) => address !== undefined && isPrivateNetworkAddress(address),
   );

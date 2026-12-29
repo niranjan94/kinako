@@ -145,6 +145,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // Exposes or withdraws this environment on the internet, like the relay tunnel.
   [WS_METHODS.publicRouteEnable]: AuthRelayWriteScope,
   [WS_METHODS.publicRouteDisable]: AuthRelayWriteScope,
+  [WS_METHODS.irohRouteConfigure]: AuthRelayWriteScope,
+  [WS_METHODS.irohRouteSetDevice]: AuthRelayWriteScope,
+  [WS_METHODS.irohRouteRotate]: AuthRelayWriteScope,
 } as const;
 export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;
 

@@ -80,6 +80,7 @@ import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import * as PullRequestProviderRegistry from "../pullRequest/PullRequestProviderRegistry.ts";
 import * as PullRequestReadCache from "../pullRequest/PullRequestReadCache.ts";
 import * as PullRequestReviewGuideService from "../pullRequest/PullRequestReviewGuideService.ts";
+import * as IrohRoute from "../iroh/IrohRoute.ts";
 import * as PublicRoute from "../publicRoute/PublicRoute.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as HostResources from "../resourceTelemetry/HostResources.ts";
@@ -313,7 +314,7 @@ const layerPeersAndHandoff = Layer.mergeAll(
 ).pipe(Layer.provideMerge(layerPeerForwarding));
 
 // A real route starts its own tunnel runtime; registration never reads this.
-const layerPublicRoute = PublicRoute.layerTest();
+const layerPublicRoute = Layer.merge(PublicRoute.layerTest(), IrohRoute.layerTest);
 
 const layerAdvertisedTools = McpHttpServer.layerTools.pipe(
   Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),

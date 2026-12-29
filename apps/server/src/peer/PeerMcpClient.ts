@@ -228,11 +228,11 @@ const make = Effect.gen(function* () {
 
   const openSession = Effect.fn("PeerMcpClient.openSession")(
     function* (
-      { link, url, token }: PeerLinks.ResolvedPeerLink,
+      { link, httpUrl, token }: PeerLinks.ResolvedPeerLink,
       limitHeader: Record<string, string>,
     ) {
       const initialized = yield* post(
-        url,
+        httpUrl,
         token,
         {
           jsonrpc: "2.0",
@@ -262,7 +262,7 @@ const make = Effect.gen(function* () {
       }
       yield* recordLinkExpiry(link, initialized.headers);
       const notified = yield* post(
-        url,
+        httpUrl,
         token,
         { jsonrpc: "2.0", method: "notifications/initialized" },
         { ...limitHeader, "mcp-session-id": sessionId, "mcp-protocol-version": PROTOCOL_VERSION },
@@ -316,7 +316,7 @@ const make = Effect.gen(function* () {
       const sessionKey = `${input.environmentId} ${resolved.url}`;
       const callOnce = (sessionId: string) =>
         post(
-          resolved.url,
+          resolved.httpUrl,
           resolved.token,
           {
             jsonrpc: "2.0",

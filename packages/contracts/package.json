@@ -64,6 +64,7 @@
     "./providerRuntime": "./src/providerRuntime.ts",
     "./providerSetup": "./src/providerSetup.ts",
     "./providerUsageLimits": "./src/providerUsageLimits.ts",
+    "./irohRoute": "./src/irohRoute.ts",
     "./publicRoute": "./src/publicRoute.ts",
     "./pullRequest": "./src/pullRequest.ts",
     "./pullRequestReviewGuide": "./src/pullRequestReviewGuide.ts",

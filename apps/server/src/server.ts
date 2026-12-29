@@ -43,6 +43,8 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as HostPowerMonitor from "./background/HostPowerMonitor.ts";
 import * as KeepAwake from "./background/KeepAwake.ts";
+import * as IrohHandoff from "./iroh/IrohHandoff.ts";
+import * as IrohRoute from "./iroh/IrohRoute.ts";
 import * as PublicRoute from "./publicRoute/PublicRoute.ts";
 import { layerPublicRouteGate } from "./publicRoute/publicRouteGate.ts";
 import * as HostTimeZone from "./scheduling/HostTimeZone.ts";
@@ -480,7 +482,10 @@ const layerHttpServer = Layer.unwrap(
           Layer.provideMerge(layerListen),
         )
       : layerListen;
-    return PrivateNetworkListener.layer(() => httpServer!).pipe(
+    return Layer.merge(
+      PrivateNetworkListener.layer(() => httpServer!),
+      IrohHandoff.layer(() => httpServer!),
+    ).pipe(
       Layer.provideMerge(layerServe),
       Layer.merge(SpawnWorker.layerServer),
       Layer.merge(layerFileSystem),
@@ -705,6 +710,11 @@ const layerPublicRoute = PublicRoute.layer.pipe(
   Layer.provide(ServerSecretStore.layer),
   Layer.provide(layerRelayClient),
   Layer.provide(layerRelayClientLedger),
+  Layer.provide(ManagedPolicy.layer),
+);
+
+const layerIrohRoute = IrohRoute.layer.pipe(
+  Layer.provide(ServerSecretStore.layer),
   Layer.provide(ManagedPolicy.layer),
 );
 
@@ -1032,6 +1042,7 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
       ),
       layerCloudManagedEndpointRuntime,
       layerPublicRoute,
+      layerIrohRoute,
     ),
   ),
 );
@@ -1067,6 +1078,7 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(
     DirectEndpoints.layer.pipe(
       Layer.provide(layerPublicRoute),
+      Layer.provide(layerIrohRoute),
       Layer.provide(layerServerEnvironment),
       Layer.provide(layerCloudManagedEndpointRuntime.pipe(Layer.provide(ManagedPolicy.layer))),
     ),

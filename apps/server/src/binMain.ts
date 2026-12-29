@@ -58,6 +58,9 @@ export async function runCliCommand() {
   } else if (command === "__peer-name-lookup") {
     const { runPeerNameLookupWorker } = await import("./peer/peerNameLookupWorker.ts");
     runPeerNameLookupWorker();
+  } else if (command === "__iroh") {
+    const { runIrohWorker } = await import("@t3tools/iroh/worker");
+    runIrohWorker();
   } else if (command === "__speech-worker") {
     const mode = process.argv[3];
     if (mode === "synthesis") {

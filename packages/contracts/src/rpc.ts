@@ -595,6 +595,12 @@ import {
   SourceControlSignInResult,
 } from "./sourceControl.ts";
 import { VcsError } from "./vcs.ts";
+import {
+  IrohRouteConfigureInput,
+  IrohRouteError,
+  IrohRouteSetDeviceInput,
+  IrohRouteStatus,
+} from "./irohRoute.ts";
 import { PublicRouteEnableInput, PublicRouteError, PublicRouteStatus } from "./publicRoute.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 import {
@@ -915,6 +921,10 @@ export const WS_METHODS = {
   publicRouteEnable: "publicRoute.enable",
   publicRouteDisable: "publicRoute.disable",
   publicRouteSubscribeStatus: "publicRoute.subscribeStatus",
+  irohRouteConfigure: "irohRoute.configure",
+  irohRouteSetDevice: "irohRoute.setDevice",
+  irohRouteRotate: "irohRoute.rotate",
+  irohRouteSubscribeStatus: "irohRoute.subscribeStatus",
   followUpsStart: "followUps.start",
   followUpsSetDismissed: "followUps.setDismissed",
 } as const;
@@ -2959,6 +2969,31 @@ const WsPublicRouteSubscribeStatusRpc = Rpc.make(WS_METHODS.publicRouteSubscribe
   error: EnvironmentAuthorizationError,
 });
 
+const WsIrohRouteConfigureRpc = Rpc.make(WS_METHODS.irohRouteConfigure, {
+  payload: IrohRouteConfigureInput,
+  success: IrohRouteStatus,
+  error: Schema.Union([IrohRouteError, EnvironmentAuthorizationError]),
+});
+
+const WsIrohRouteSetDeviceRpc = Rpc.make(WS_METHODS.irohRouteSetDevice, {
+  payload: IrohRouteSetDeviceInput,
+  success: IrohRouteStatus,
+  error: Schema.Union([IrohRouteError, EnvironmentAuthorizationError]),
+});
+
+const WsIrohRouteRotateRpc = Rpc.make(WS_METHODS.irohRouteRotate, {
+  payload: Schema.Struct({}),
+  success: IrohRouteStatus,
+  error: Schema.Union([IrohRouteError, EnvironmentAuthorizationError]),
+});
+
+const WsIrohRouteSubscribeStatusRpc = Rpc.make(WS_METHODS.irohRouteSubscribeStatus, {
+  payload: Schema.Struct({}),
+  success: IrohRouteStatus,
+  stream: true,
+  error: EnvironmentAuthorizationError,
+});
+
 const DatabaseRpcError = Schema.Union([DatabaseRequestError, EnvironmentAuthorizationError]);
 
 const WsDatabaseListConnectionsRpc = Rpc.make(WS_METHODS.databaseListConnections, {
@@ -3408,4 +3443,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsPublicRouteEnableRpc,
   WsPublicRouteDisableRpc,
   WsPublicRouteSubscribeStatusRpc,
+  WsIrohRouteConfigureRpc,
+  WsIrohRouteSetDeviceRpc,
+  WsIrohRouteRotateRpc,
+  WsIrohRouteSubscribeStatusRpc,
 ).middleware(RpcScopeAuthorization);

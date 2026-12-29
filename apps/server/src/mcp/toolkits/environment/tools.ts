@@ -12,6 +12,7 @@ import {
   ServerSettings,
   ServerSettingsPatch,
 } from "@t3tools/contracts/settings";
+import { IrohRouteStatus } from "@t3tools/contracts/irohRoute";
 import { PublicRouteStatus } from "@t3tools/contracts/publicRoute";
 import * as Schema from "effect/Schema";
 import * as Tool from "effect/ai/Tool";
@@ -21,6 +22,7 @@ import * as McpSignIn from "../../../mcpApps/McpSignIn.ts";
 import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
 import * as ThreadCommandExecutor from "../../../orchestration-v2/ThreadCommandExecutor.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as IrohRoute from "../../../iroh/IrohRoute.ts";
 import * as PublicRoute from "../../../publicRoute/PublicRoute.ts";
 import * as Project from "../../../project/ProjectService.ts";
 import * as SecretRequests from "../../../secrets/SecretRequests.ts";
@@ -50,6 +52,7 @@ const shared = {
     Settings.ServerSettingsService,
     ThreadCommandExecutor.ThreadCommandExecutor,
     PublicRoute.PublicRoute,
+    IrohRoute.IrohRoute,
     HostResources.HostResources,
     McpSignIn.McpSignIn,
   ],
@@ -82,6 +85,8 @@ const EnvironmentReadTool = Tool.make("t3_environment_read", {
     platform: ExecutionEnvironmentDescriptor.fields.platform,
     preferences: Schema.Struct(PreferenceFields),
     publicRoute: PublicRouteStatus,
+    /** Absent from older servers. */
+    irohRoute: Schema.optionalKey(IrohRouteStatus),
     /** Absent from older servers. */
     machine: Schema.optionalKey(Machine),
   }),

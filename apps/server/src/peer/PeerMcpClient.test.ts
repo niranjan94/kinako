@@ -75,6 +75,7 @@ const layerFixedPeerLink = (
             lastError: null,
           },
           url: "https://peer.example",
+          httpUrl: "https://peer.example",
           token: "fixture",
           capabilities: box.capabilities,
         }),

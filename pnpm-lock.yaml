@@ -1192,6 +1192,9 @@ importers:
       '@muse-code/sdk':
         specifier: 1.4.6
         version: 1.4.6(patch_hash=e77dbb28105a39fad317279d9f89343903dcdd4e7048dfc6733338cdb9c234f9)(@types/node@24.12.4)
+      '@number0/iroh':
+        specifier: 2.0.0
+        version: 2.0.0
       '@t3tools/issue-tracker-jira':
         specifier: workspace:*
         version: link:../../packages/issue-tracker-jira
@@ -1355,6 +1358,9 @@ importers:
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@t3tools/iroh':
+        specifier: workspace:*
+        version: link:../../packages/iroh
       '@t3tools/provider-testing':
         specifier: workspace:*
         version: link:../../packages/provider-testing
