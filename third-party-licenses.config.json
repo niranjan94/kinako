@@ -1,6 +1,18 @@
 {
   "customNotices": [
     {
+      "bundles": ["mobile"],
+      "license": "MIT",
+      "name": "iroh",
+      "sourceUrl": "https://github.com/n0-computer/iroh-ffi",
+      "generatedNotices": [
+        {
+          "licenseId": "MIT",
+          "copyrights": ["Copyright 2025 N0, INC."]
+        }
+      ]
+    },
+    {
       "bundles": ["desktop", "mobile"],
       "license": "MIT",
       "name": "Apple Speech engine (adapted from @react-native-ai/apple)",
@@ -237,6 +249,15 @@
     }
   ],
   "packageOverrides": [
+    {
+      "repositoryUrl": "https://github.com/n0-computer/iroh-ffi",
+      "license": "MIT",
+      "sourceUrl": "https://github.com/n0-computer/iroh-ffi",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright 2025 N0, INC."]
+      }
+    },
     {
       "name": "@microsoft/copilot-sdk",
       "version": "2.0.16",
