@@ -81,6 +81,7 @@ The fork's guards, each with a test that fails without it:
 - A global 1 MiB request body cap (`layerUnauthenticatedBodyLimit` in `server.ts`), lifted only after authentication by `withAuthenticatedBodyLimit` in `auth/http.ts`, `http.ts` (OTLP proxy) and `mcp/McpHttpServer.ts`.
 - `/oauth/token` checks a DPoP proof statelessly (`checkRequestDpopProof`) and records its replay marker (`recordDpopProofUse` in `EnvironmentAuth.ts`) only after the bootstrap credential resolves.
 - Session cookies go through `sessionCookieOptions` in `auth/http.ts`, which marks them `Secure` behind a TLS-terminating proxy.
+- A public route limited to webhooks answers only `/api/hooks/*`: the tunnel rule filters paths, and `layerPublicRouteGate` in `server.ts` refuses the rest on the host.
 - The HTTPS redirect and HSTS (`layerForwardedHttps`) apply only to requests through Cloudflare's edge (`cf-ray`), so LAN proxies keep working.
 
 The `surface` and `guards` lists in `.agents/skills/merge-upstream/scripts/scan-upstream.sh` are the authoritative file and guard lists; add a new guard there and here together.

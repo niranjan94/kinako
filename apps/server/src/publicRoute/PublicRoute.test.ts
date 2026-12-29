@@ -128,6 +128,28 @@ describe("PublicRoute", () => {
     }),
   );
 
+  it.effect("limiting a live route to webhooks restarts the connector and hides its address", () =>
+    Effect.gen(function* () {
+      const fixture = yield* makeFixture();
+      yield* Effect.gen(function* () {
+        const publicRoute = yield* PublicRoute.PublicRoute;
+        const route = {
+          hostname: HOSTNAME,
+          tunnelId: "tunnel-1",
+          connectorToken: Redacted.make("connector-token"),
+        };
+        yield* publicRoute.enable(route);
+        const limited = yield* publicRoute.enable({ ...route, access: "webhooks" });
+
+        expect(limited.access).toBe("webhooks");
+        expect(fixture.killed).toEqual([901]);
+        expect(fixture.spawned).toHaveLength(2);
+        expect(yield* publicRoute.publicBaseUrl).toBeNull();
+        expect(yield* publicRoute.webhookBaseUrl).toBe(`https://${HOSTNAME}/`);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
   it.effect("refuses to enable when the managed policy does not allow T3 Connect", () =>
     Effect.gen(function* () {
       const fixture = yield* makeFixture(undefined, {

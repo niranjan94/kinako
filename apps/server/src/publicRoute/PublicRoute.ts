@@ -1,4 +1,5 @@
 import {
+  PublicRouteAccess,
   PublicRouteError,
   PublicRouteHostname,
   type PublicRouteEnableInput,
@@ -36,6 +37,8 @@ const StoredPublicRoute = Schema.Struct({
   hostname: PublicRouteHostname,
   tunnelId: Schema.String,
   connectorToken: Schema.String,
+  /** Absent from routes stored before webhooks-only routes existed. */
+  access: Schema.optionalKey(PublicRouteAccess),
 });
 type StoredPublicRoute = typeof StoredPublicRoute.Type;
 const StoredPublicRouteJson = Schema.fromJsonString(StoredPublicRoute);
@@ -51,8 +54,10 @@ export class PublicRoute extends Context.Service<
     readonly disable: () => Effect.Effect<PublicRouteStatus, PublicRouteError>;
     readonly getStatus: Effect.Effect<PublicRouteStatus>;
     readonly status: Stream.Stream<PublicRouteStatus>;
-    /** The HTTPS base URL clients can learn, while a route is configured and policy allows it. */
+    /** The HTTPS base URL clients can learn, while policy allows a route that serves everything. */
     readonly publicBaseUrl: Effect.Effect<string | null>;
+    /** The HTTPS base URL webhook senders can use, which a webhooks-only route has too. */
+    readonly webhookBaseUrl: Effect.Effect<string | null>;
   }
 >()("t3/publicRoute/PublicRoute") {}
 
@@ -82,7 +87,7 @@ export const make = Effect.gen(function* () {
       tunnelId: null,
       detail: null,
     },
-  ): PublicRouteStatus => ({ ...detail, originPort: config.port });
+  ): PublicRouteStatus => ({ ...detail, access: null, originPort: config.port });
   const statusRef = yield* SubscriptionRef.make<PublicRouteStatus>(offStatus());
   const mutations = yield* Semaphore.make(1);
   const rejectionGraceUntilRef = yield* Ref.make(0);
@@ -93,7 +98,12 @@ export const make = Effect.gen(function* () {
       const current = yield* SubscriptionRef.get(statusRef);
       return current.state === "rejected" ? current : offStatus();
     }
-    const base = { hostname: route.hostname, tunnelId: route.tunnelId, originPort: config.port };
+    const base = {
+      hostname: route.hostname,
+      tunnelId: route.tunnelId,
+      access: route.access ?? "full",
+      originPort: config.port,
+    };
     if (!allowedByPolicy) {
       return { ...base, state: "failed", detail: policyRefusal } satisfies PublicRouteStatus;
     }
@@ -123,6 +133,7 @@ export const make = Effect.gen(function* () {
       next.state !== current.state ||
       next.hostname !== current.hostname ||
       next.tunnelId !== current.tunnelId ||
+      next.access !== current.access ||
       next.detail !== current.detail
     ) {
       yield* SubscriptionRef.set(statusRef, next);
@@ -150,13 +161,18 @@ export const make = Effect.gen(function* () {
       hostname: input.hostname,
       tunnelId: input.tunnelId,
       connectorToken: Redacted.value(input.connectorToken),
+      access: input.access ?? "full",
     };
     return yield* mutations.withPermits(1)(
       Effect.gen(function* () {
         yield* secretStore
           .set(PUBLIC_ROUTE_SECRET, new TextEncoder().encode(encodeStoredPublicRoute(route)))
           .pipe(Effect.mapError(storageError("Could not store the tunnel connector.")));
-        yield* Ref.set(routeRef, route);
+        const previous = yield* Ref.getAndSet(routeRef, route);
+        // Requests are checked when they arrive, so sockets opened under full access must be cut.
+        if (previous !== null && route.access === "webhooks" && previous.access !== "webhooks") {
+          yield* stopConnector;
+        }
         yield* Ref.set(
           rejectionGraceUntilRef,
           (yield* Clock.currentTimeMillis) + Duration.toMillis(NEW_TUNNEL_REJECTION_GRACE),
@@ -202,6 +218,7 @@ export const make = Effect.gen(function* () {
             state: "connecting",
             hostname: route.hostname,
             tunnelId: route.tunnelId,
+            access: route.access ?? "full",
             originPort: config.port,
             detail: "Cloudflare has not accepted the new tunnel yet.",
           });
@@ -256,16 +273,18 @@ export const make = Effect.gen(function* () {
     }),
   );
 
+  const baseUrl = (route: StoredPublicRoute | null) =>
+    route === null || !allowedByPolicy ? null : `https://${route.hostname}/`;
+
   return PublicRoute.of({
     enable,
     disable,
     getStatus: SubscriptionRef.get(statusRef),
     status: SubscriptionRef.changes(statusRef),
     publicBaseUrl: Ref.get(routeRef).pipe(
-      Effect.map((route) =>
-        route === null || !allowedByPolicy ? null : `https://${route.hostname}/`,
-      ),
+      Effect.map((route) => (route?.access === "webhooks" ? null : baseUrl(route))),
     ),
+    webhookBaseUrl: Ref.get(routeRef).pipe(Effect.map(baseUrl)),
   });
 });
 
@@ -288,6 +307,9 @@ export const layerTest = (
       detail: null,
     }),
   );
+  const publicBaseUrl = Effect.map(options.hostname ?? Effect.succeed(null), (hostname) =>
+    hostname === null ? null : `https://${hostname}/`,
+  );
   return Layer.succeed(
     PublicRoute,
     PublicRoute.of({
@@ -295,9 +317,8 @@ export const layerTest = (
       disable: Effect.fn("PublicRoute.disable")(() => getStatus),
       getStatus,
       status: Stream.empty,
-      publicBaseUrl: Effect.map(options.hostname ?? Effect.succeed(null), (hostname) =>
-        hostname === null ? null : `https://${hostname}/`,
-      ),
+      publicBaseUrl,
+      webhookBaseUrl: publicBaseUrl,
     }),
   );
 };

@@ -211,9 +211,13 @@ export function environmentMcpUrl(input: {
  */
 export function localEnvironmentMcpUrl(input: {
   readonly entry: ConnectionCatalogEntry;
-  readonly publicRoute?: Pick<PublicRouteStatus, "state" | "hostname"> | null;
+  readonly publicRoute?: Pick<PublicRouteStatus, "state" | "hostname" | "access"> | null;
 }): string | null {
-  if (input.publicRoute?.state === "live" && input.publicRoute.hostname !== null) {
+  if (
+    input.publicRoute?.state === "live" &&
+    input.publicRoute.hostname !== null &&
+    input.publicRoute.access !== "webhooks"
+  ) {
     const publicMcpUrl = mcpUrlFromBase(`https://${input.publicRoute.hostname}`);
     if (publicMcpUrl !== null) return publicMcpUrl;
   }

@@ -4,7 +4,7 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import { AuthStandardClientScopes, AuthTerminalOperateScope } from "@t3tools/contracts/auth";
 import { type DesktopCloudflareTunnel, type DesktopCloudflareZone } from "@t3tools/contracts/ipc";
 import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { type PublicRouteStatus } from "@t3tools/contracts/publicRoute";
+import { type PublicRouteAccess, type PublicRouteStatus } from "@t3tools/contracts/publicRoute";
 import {
   CLOUDFLARE_TOKEN_PERMISSIONS,
   CLOUDFLARE_TOKEN_TEMPLATE_URL,
@@ -70,6 +70,7 @@ export function usePublicRouteStatus(environmentId: EnvironmentId): PublicRouteS
 /** Whether the hostname answers as this environment, checked from the desktop once the host says it is live. */
 function useRouteVerified(environmentId: EnvironmentId, status: PublicRouteStatus | null) {
   const hostname = status?.state === "live" ? status.hostname : null;
+  const access = status?.access ?? "full";
   const [verified, setVerified] = useState<{ hostname: string; ok: boolean } | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the desktop to fetch the public hostname once it goes live
   useEffect(() => {
@@ -78,7 +79,7 @@ function useRouteVerified(environmentId: EnvironmentId, status: PublicRouteStatu
     let cancelled = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const check = () =>
-      void bridge.verify({ hostname, environmentId }).then((ok) => {
+      void bridge.verify({ hostname, environmentId, access }).then((ok) => {
         if (cancelled) return;
         setVerified({ hostname, ok });
         if (!ok) retry = setTimeout(check, VERIFY_RETRY_MS);
@@ -88,7 +89,7 @@ function useRouteVerified(environmentId: EnvironmentId, status: PublicRouteStatu
       cancelled = true;
       clearTimeout(retry);
     };
-  }, [environmentId, hostname]);
+  }, [environmentId, hostname, access]);
   return verified !== null && verified.hostname === hostname ? verified.ok : null;
 }
 
@@ -106,7 +107,8 @@ function describeStatus(
     return resolve(
       msg`${{ url: `https://${status.hostname}` }} is not answering as this environment yet.`,
     );
-  return `https://${status.hostname}`;
+  const url = `https://${status.hostname}`;
+  return status.access === "webhooks" ? resolve(msg`${{ url }} · webhooks only`) : url;
 }
 
 function AddToPhoneDialog({
@@ -166,6 +168,7 @@ export function PublicRouteSetting({
   });
   const grantedScopes = useEnvironmentSessionScopes(environmentId);
   const [busy, setBusy] = useState(false);
+  const [nextAccess, setNextAccess] = useState<PublicRouteAccess>("full");
   const [pairing, setPairing] = useState<{
     readonly url: string | null;
     readonly error: string | null;
@@ -174,10 +177,14 @@ export function PublicRouteSetting({
   if (status === null) return null;
   const configured = status.state !== "off" && status.state !== "rejected";
   const zoneReady = cloudflare._tag === "Success" && cloudflare.value.zone !== null;
+  // An older host would serve everything on a route it was asked to limit.
+  const canLimit = status.access !== undefined;
+  const access = canLimit ? (configured ? (status.access ?? "full") : nextAccess) : "full";
   // Without the desktop, only an existing route is shown.
   if (!bridge && !configured) return null;
 
   const handOver = async (
+    routeAccess: PublicRouteAccess,
     provision: () => Promise<{
       readonly hostname: string;
       readonly tunnelId: string;
@@ -191,6 +198,7 @@ export function PublicRouteSetting({
         hostname: route.hostname,
         tunnelId: route.tunnelId,
         connectorToken: Redacted.make(route.connectorToken),
+        access: routeAccess,
       },
     });
     if (result._tag === "Failure") throw squashAtomCommandFailure(result);
@@ -205,8 +213,26 @@ export function PublicRouteSetting({
 
   const turnOn = () =>
     run(gt`Could not turn on the public route`, () =>
-      handOver(() => bridge!.provision({ environmentId, originPort: status.originPort })),
+      handOver(access, () =>
+        bridge!.provision({ environmentId, originPort: status.originPort, access }),
+      ),
     );
+
+  const changeAccess = async (next: PublicRouteAccess) => {
+    if (next === access) return;
+    if (!configured) return setNextAccess(next);
+    const confirmed = await requestConfirmDialog(
+      next === "webhooks"
+        ? gt`Limit the public route for ${{ label }} to webhooks?\nDevices, guest links, and apps using it lose their connection.`
+        : gt`Open the public route for ${{ label }} to everything?\nAnyone who learns the address reaches its sign-in.`,
+    );
+    if (confirmed !== true) return;
+    await run(gt`Could not change the public route`, () =>
+      handOver(next, () =>
+        bridge!.provision({ environmentId, originPort: status.originPort, access: next }),
+      ),
+    );
+  };
 
   const turnOff = async () => {
     const confirmed = await requestConfirmDialog(
@@ -227,7 +253,9 @@ export function PublicRouteSetting({
     );
     if (confirmed !== true) return;
     await run(gt`Could not rotate the address`, () =>
-      handOver(() => bridge!.rotate({ environmentId, originPort: status.originPort })),
+      handOver(access, () =>
+        bridge!.rotate({ environmentId, originPort: status.originPort, access }),
+      ),
     );
   };
 
@@ -256,24 +284,50 @@ export function PublicRouteSetting({
     !configured && !zoneReady
       ? gt`Connect a Cloudflare account under Public routes to reach this environment from anywhere.`
       : describeStatus(status, verified, m);
+  const routeActions = (
+    <>
+      {status.state === "live" && status.hostname && access === "full" ? (
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() => status.hostname && void addToPhone(status.hostname)}
+        >
+          {gt`Add to phone`}
+        </Button>
+      ) : null}
+      {zoneReady ? (
+        <Button size="xs" variant="ghost" disabled={busy} onClick={() => void rotate()}>
+          {gt`Rotate address`}
+        </Button>
+      ) : null}
+    </>
+  );
   const actions =
-    bridge && configured && canWrite ? (
+    bridge && zoneReady && canWrite && canLimit ? (
       <div className="flex flex-wrap gap-1">
-        {status.state === "live" && status.hostname ? (
-          <Button
-            size="xs"
-            variant="outline"
-            onClick={() => status.hostname && void addToPhone(status.hostname)}
-          >
-            {gt`Add to phone`}
-          </Button>
-        ) : null}
-        {zoneReady ? (
-          <Button size="xs" variant="ghost" disabled={busy} onClick={() => void rotate()}>
-            {gt`Rotate address`}
-          </Button>
-        ) : null}
+        <Select
+          value={access}
+          disabled={busy}
+          onValueChange={(value) => {
+            if (value === "full" || value === "webhooks") void changeAccess(value);
+          }}
+        >
+          <SelectTrigger size="xs" aria-label={gt`What the public route serves`}>
+            <SelectValue>
+              {(value: PublicRouteAccess) =>
+                value === "webhooks" ? gt`Webhooks only` : gt`Everything`
+              }
+            </SelectValue>
+          </SelectTrigger>
+          <SelectPopup align="start" alignItemWithTrigger={false}>
+            <SelectItem hideIndicator value="full">{gt`Everything`}</SelectItem>
+            <SelectItem hideIndicator value="webhooks">{gt`Webhooks only`}</SelectItem>
+          </SelectPopup>
+        </Select>
+        {configured ? routeActions : null}
       </div>
+    ) : bridge && configured && canWrite ? (
+      <div className="flex flex-wrap gap-1">{routeActions}</div>
     ) : null;
   const control = (
     <Switch

@@ -148,7 +148,11 @@ function PublicRouteWizard({
       ? undefined
       : serverConfig.environment.capabilities.mcpApprovalCodes === true;
   const mcpUrl =
-    connected && approvalCodes === true && status?.state === "live" && status.hostname !== null
+    connected &&
+    approvalCodes === true &&
+    status?.state === "live" &&
+    status.hostname !== null &&
+    status.access !== "webhooks"
       ? `https://${status.hostname}/mcp`
       : null;
   const name = environment.label;
@@ -180,6 +184,13 @@ function PublicRouteWizard({
           </GateMessage>
         ) : status?.state === "connecting" || status?.state === "cloudflared-missing" ? (
           <GateMessage title={gt`${{ environment: name }}'s public route is connecting`}>
+            <ManageAccessButton environment={environment} label={gt`Open Sharing & access`} />
+          </GateMessage>
+        ) : status?.state === "live" && status.access === "webhooks" ? (
+          <GateMessage
+            title={gt`${{ environment: name }}'s public route serves webhooks only`}
+            lines={[gt`Apps can't reach it until the public route serves everything.`]}
+          >
             <ManageAccessButton environment={environment} label={gt`Open Sharing & access`} />
           </GateMessage>
         ) : (

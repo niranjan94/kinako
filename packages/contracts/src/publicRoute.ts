@@ -14,11 +14,17 @@ export const PublicRouteHostname = TrimmedNonEmptyString.check(
 );
 export type PublicRouteHostname = typeof PublicRouteHostname.Type;
 
+/** `webhooks` serves only the webhook paths on the public hostname. */
+export const PublicRouteAccess = Schema.Literals(["full", "webhooks"]);
+export type PublicRouteAccess = typeof PublicRouteAccess.Type;
+
 export const PublicRouteEnableInput = Schema.Struct({
   hostname: PublicRouteHostname,
   tunnelId: TrimmedNonEmptyString,
   /** Runs this one tunnel only; the Cloudflare account token never leaves the desktop. */
   connectorToken: Schema.RedactedFromValue(TrimmedNonEmptyString),
+  /** Absent from older clients, which only make full routes. */
+  access: Schema.optionalKey(PublicRouteAccess),
 });
 export type PublicRouteEnableInput = typeof PublicRouteEnableInput.Type;
 
@@ -37,6 +43,8 @@ export const PublicRouteStatus = Schema.Struct({
   state: PublicRouteState,
   hostname: Schema.NullOr(TrimmedNonEmptyString),
   tunnelId: Schema.NullOr(TrimmedNonEmptyString),
+  /** Absent from hosts that cannot limit a route to webhooks; null while no route is configured. */
+  access: Schema.optionalKey(Schema.NullOr(PublicRouteAccess)),
   /** The loopback port the tunnel's ingress must point at. */
   originPort: PositiveInt,
   detail: Schema.NullOr(Schema.String),

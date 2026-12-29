@@ -44,6 +44,7 @@ import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as HostPowerMonitor from "./background/HostPowerMonitor.ts";
 import * as KeepAwake from "./background/KeepAwake.ts";
 import * as PublicRoute from "./publicRoute/PublicRoute.ts";
+import { layerPublicRouteGate } from "./publicRoute/publicRouteGate.ts";
 import * as HostTimeZone from "./scheduling/HostTimeZone.ts";
 import * as ServerConfig from "./config.ts";
 import { withRootRequestSpans, withUntracedRequests } from "./http.ts";
@@ -725,7 +726,7 @@ const layerScheduledTaskWebhookOrigin = Layer.effect(
         hookBaseUrl: webhookBaseUrl({
           relayUrl: linked ? new TextDecoder().decode(relayUrl.value) : null,
           tunnelName: Option.isSome(config) ? config.value.tunnelName : undefined,
-          publicBaseUrl: yield* publicRoute.publicBaseUrl,
+          publicBaseUrl: yield* publicRoute.webhookBaseUrl,
         }),
       };
     });
@@ -1221,7 +1222,12 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(ServerHttp.layerBrowserApiCors),
   Layer.provide(ServerHttp.layerHttpCompression),
   Layer.provide(HttpBodyLimit.layerUnauthenticatedBodyLimit),
-  Layer.provide(HttpForwardedProto.layerForwardedHttps),
+  Layer.provide(
+    Layer.merge(
+      HttpForwardedProto.layerForwardedHttps,
+      layerPublicRouteGate.pipe(Layer.provide(layerPublicRoute)),
+    ),
+  ),
 );
 
 /** `serverStartup.ts` provides the ownership and prepares the environment these services copy. */
