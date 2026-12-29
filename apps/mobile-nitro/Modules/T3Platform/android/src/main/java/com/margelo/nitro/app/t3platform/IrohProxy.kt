@@ -33,7 +33,7 @@ data class IrohHost(
   val endpointId: String,
   val relayUrls: List<String>,
   val relayToken: String?,
-  val addresses: List<String>,
+  val addresses: List<String>
 )
 
 /**
@@ -162,6 +162,7 @@ class IrohProxy {
       }
       send.finish()
     }
+    var finished = false
     try {
       val output = socket.getOutputStream()
       while (true) {
@@ -170,10 +171,10 @@ class IrohProxy {
         output.write(chunk)
       }
       socket.shutdownOutput()
-    } catch (error: Exception) {
+      finished = true
+    } finally {
       // Ends the read above, which cancellation cannot interrupt.
-      socket.close()
-      throw error
+      if (!finished) socket.close()
     }
   }
 }

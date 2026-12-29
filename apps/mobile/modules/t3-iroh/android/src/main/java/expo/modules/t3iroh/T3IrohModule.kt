@@ -17,6 +17,7 @@ class T3IrohModule : Module() {
       context.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(
         object : ConnectivityManager.NetworkCallback() {
           override fun onAvailable(network: Network) = created.networkChanged()
+
           override fun onLost(network: Network) = created.networkChanged()
         },
       )
@@ -32,7 +33,7 @@ class T3IrohModule : Module() {
           endpointId: String,
           relayUrls: List<String>,
           relayToken: String?,
-          addresses: List<String>,
+          addresses: List<String>
         ->
         proxy.dial(
           Base64.decode(secretKey, Base64.DEFAULT),
