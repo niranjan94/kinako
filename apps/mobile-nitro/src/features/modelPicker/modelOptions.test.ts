@@ -2,7 +2,7 @@ import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ServerConfig } from "@t3tools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildModelOptions, groupByProvider } from "./modelOptions.ts";
+import { buildModelOptions, groupByProvider, withModelDefaults } from "./modelOptions.ts";
 
 const makeConfig = (hiddenModels: ReadonlyArray<string>) =>
   ({
@@ -44,6 +44,37 @@ describe("buildModelOptions", () => {
       "codex:c",
     ]);
     expect(keys(buildModelOptions(config, select("b"), null))).toEqual(["codex:a", "codex:b"]);
+  });
+
+  it("starts a model on its default effort without overriding a picked one", () => {
+    const capabilities = {
+      optionDescriptors: [
+        {
+          id: "effort",
+          label: "Reasoning",
+          type: "select" as const,
+          options: ["low", "high", "max"].map((id) => ({ id, label: id })),
+        },
+      ],
+    };
+    const base = makeConfig([]);
+    const config = {
+      ...base,
+      providers: base.providers.map((provider) => ({
+        ...provider,
+        models: provider.models.map((model) => ({ ...model, capabilities })),
+      })),
+      settings: {
+        ...base.settings,
+        providerModelPreferences: {
+          codex: { defaultEfforts: { a: { id: "effort", value: "high" } } },
+        },
+      },
+    } as unknown as ServerConfig;
+    const [option] = buildModelOptions(config, null, null);
+    expect(option?.selection.options).toEqual([{ id: "effort", value: "high" }]);
+    const picked = { ...select("a"), options: [{ id: "effort", value: "low" }] };
+    expect(withModelDefaults(config, option!, picked)).toEqual(picked);
   });
 
   it("preserves official ACP provider icon URLs on options and groups", () => {

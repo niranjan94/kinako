@@ -369,7 +369,6 @@ vi.mock("../features/threads/TurnRecapCard", () => ({ TurnRecapCard: () => null 
 vi.mock("../features/threads/WorkflowRunCard", () => ({ WorkflowRunCard: () => null }));
 vi.mock("../features/threads/thread-conversation-summary", () => ({
   ConversationSummaryDivider: () => null,
-  conversationSummaryItem: () => null,
   UserMessageSummarizeButton: () => null,
 }));
 vi.mock("../features/threads/useFileChipShare", () => ({ useFileChipShare: () => vi.fn() }));

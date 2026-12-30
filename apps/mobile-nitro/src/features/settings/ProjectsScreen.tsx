@@ -266,7 +266,19 @@ function failureText(result: AtomCommandResult<unknown, unknown>): string | null
 export function ProjectScreen() {
   const { groupKey } = useRoute().params as SettingsRoutes["Project"];
   const m = useMessages();
-  const group = useAtomValue(projectGroupsAtom).find((entry) => entry.key === groupKey);
+  const groups = useAtomValue(projectGroupsAtom);
+  const keyed = groups.find((entry) => entry.key === groupKey);
+  const [opened] = useState(() => keyed?.members.map(({ project }) => project) ?? []);
+  // A project without a repository is keyed by its folder, so changing that folder moves the group.
+  const group =
+    keyed ??
+    groups.find((entry) =>
+      entry.members.some(({ project }) =>
+        opened.some(
+          ({ environmentId, id }) => environmentId === project.environmentId && id === project.id,
+        ),
+      ),
+    );
   if (group === undefined) {
     return (
       <SettingsPage lazy>
@@ -274,10 +286,68 @@ export function ProjectScreen() {
       </SettingsPage>
     );
   }
-  return <ProjectOverview key={group.key} group={group} />;
+  return <ProjectOverview key={group.key} group={group} routeGroupKey={groupKey} />;
 }
 
-function ProjectOverview(props: { readonly group: ProjectGroup<EnvironmentProject> }) {
+/** apps/mobile's CheckoutPathEditor: points a checkout at another folder, keeping its threads. */
+function CheckoutPathRows(props: {
+  readonly path: string;
+  readonly busy: boolean;
+  readonly disabled: boolean;
+  /** Resolves to whether the path was saved. */
+  readonly onSave: (path: string) => Promise<boolean>;
+}) {
+  const m = useMessages();
+  const [draft, setDraft] = useState<string | null>(null);
+  if (draft === null) {
+    return (
+      <ActionRow
+        icon="folder"
+        title={m(msg("Change path"))}
+        disabled={props.disabled}
+        onPress={() => setDraft(props.path)}
+      />
+    );
+  }
+  const next = draft.trim();
+  return (
+    <>
+      <TextBlock
+        lines={[
+          m(
+            msg(
+              "Folder on the machine running the server. Nothing is moved on disk; stop running turns first.",
+            ),
+          ),
+        ]}
+      />
+      <FieldRow
+        placeholder={m(msg("Project folder path"))}
+        defaultValue={props.path}
+        verbatim
+        disabled={props.busy}
+        onChange={setDraft}
+      />
+      <ActionRow
+        icon="checkmark.circle"
+        title={m(msg("Save"))}
+        busy={props.busy}
+        disabled={props.disabled || next === "" || next === props.path}
+        onPress={() =>
+          void props.onSave(next).then((saved) => {
+            if (saved) setDraft(null);
+          })
+        }
+      />
+      <ActionRow icon="xmark" title={m(msg("Cancel"))} onPress={() => setDraft(null)} />
+    </>
+  );
+}
+
+function ProjectOverview(props: {
+  readonly group: ProjectGroup<EnvironmentProject>;
+  readonly routeGroupKey: string;
+}) {
   const navigation = useNavigation<Navigation>();
   const m = useMessages();
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
@@ -348,7 +418,7 @@ function ProjectOverview(props: { readonly group: ProjectGroup<EnvironmentProjec
             const top = navigation.getState().routes.at(-1);
             if (top?.name !== "Project") return;
             const { groupKey } = top.params as SettingsRoutes["Project"];
-            if (groupKey === props.group.key) navigation.goBack();
+            if (groupKey === props.routeGroupKey) navigation.goBack();
           },
         );
       },
@@ -399,6 +469,20 @@ function ProjectOverview(props: { readonly group: ProjectGroup<EnvironmentProjec
             key={`${member.environmentId}:${member.id}`}
             title={labelOf(member) ?? m(msg("Environment"))}
             lines={[member.workspaceRoot]}
+          />,
+          <CheckoutPathRows
+            key={`${member.environmentId}:${member.id}:path`}
+            path={member.workspaceRoot}
+            busy={pending}
+            disabled={pending || !connected(member)}
+            onSave={(workspaceRoot) =>
+              runAll([member], () =>
+                runAtomCommand(appAtomRegistry, projectEnvironment.update, {
+                  environmentId: member.environmentId,
+                  input: { projectId: member.id, workspaceRoot },
+                }),
+              )
+            }
           />,
           ...(members.length > 1
             ? [

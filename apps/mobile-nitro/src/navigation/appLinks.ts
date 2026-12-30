@@ -43,6 +43,7 @@ export type AppLink =
       readonly threadId: string;
       readonly terminalId?: string;
     }
+  | { readonly kind: "thread-database"; readonly environmentId: string; readonly threadId: string }
   | { readonly kind: "thread-files"; readonly environmentId: string; readonly threadId: string }
   | {
       readonly kind: "thread-file";
@@ -325,6 +326,9 @@ export function parseAppLink(href: string): AppLink | null {
         return terminalId
           ? { kind: "thread-terminal", environmentId, threadId, terminalId }
           : { kind: "thread-terminal", environmentId, threadId };
+      }
+      if (sub === "database" && segments.length === 4) {
+        return { kind: "thread-database", environmentId, threadId };
       }
       if ((sub === "device" || sub === "devices") && segments.length === 4) {
         const deviceKey = query.get("deviceKey");

@@ -8,12 +8,18 @@ import {
   isReasoningSelect,
   selectableProviderOptionChoices,
 } from "@t3tools/client-runtime/model-traits";
+import {
+  compatibleRuntimeModeForChoices,
+  resolveNewThreadRuntimeMode,
+  type RuntimeModeChoice,
+  runtimeModeChoicesForSupportedModes,
+  withManagedRuntimeModeLimits,
+} from "@t3tools/client-runtime/runtime-mode-choices";
 import { textGenerationConfig } from "@t3tools/client-runtime/settings-models";
 import { pinnedQueuedEditModel } from "@t3tools/client-runtime/queued-run-edit";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { managedRuntimeModeDenial } from "@t3tools/contracts/managedPolicy";
 import type { ProviderOptionDescriptor } from "@t3tools/contracts/model";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
@@ -22,7 +28,6 @@ import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import {
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
-  normalizeSelectionOptions,
 } from "@t3tools/shared/model";
 import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import {
@@ -58,12 +63,14 @@ import {
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { useViewControllerSize } from "../../navigation/createSheetStackNavigator.tsx";
 import type { Preferences } from "../../state/preferences.logic.ts";
+import { syncModelSettings } from "../../state/modelSettingsSync.ts";
 import { preferencesAtom, readPreferences } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import {
   defaultNewThreadModel,
   defaultNewThreadRuntimeMode,
   newChatDraftAtom,
+  newThreadModel,
   rememberModelPick,
 } from "../../state/newChat.ts";
 import { serverEnvironment } from "../../state/server.ts";
@@ -92,6 +99,7 @@ import {
   groupByProvider,
   type ModelOption,
   optionDescriptors,
+  withModelDefaults,
   withOption,
 } from "./modelOptions.ts";
 import { ProviderIcon, ProviderInstanceIcon } from "./ProviderIcon.tsx";
@@ -124,17 +132,6 @@ function isDraftTarget(target: PickerTarget | null): target is DraftModelPickerT
   return target !== null && "kind" in target && target.kind === "draft";
 }
 
-// apps/mobile's RUNTIME_MODE_CHOICES labels.
-export const RUNTIME_MODE_CHOICES: ReadonlyArray<{
-  readonly mode: RuntimeMode;
-  readonly label: string;
-}> = [
-  { mode: "approval-required", label: msg("Supervised") },
-  { mode: "auto-accept-edits", label: msg("Auto-accept edits") },
-  { mode: "auto", label: msg("Auto") },
-  { mode: "full-access", label: msg("Full access") },
-];
-
 // The picker is one native sheet, reused: these say which thread or draft it edits and what it shows.
 const targetAtom = Atom.make<PickerTarget | null>(null).pipe(Atom.keepAlive);
 const queryAtom = Atom.make("").pipe(Atom.keepAlive);
@@ -162,16 +159,17 @@ export function useThreadPicks(ref: ThreadRef | null) {
       ? environmentProjects.projectAtom({ environmentId: ref.environmentId, projectId })
       : NO_PROJECT,
   );
-  const selection: ModelSelection | null =
-    (queuedEdit
-      ? (pinnedQueuedEditModel(queuedEdit) ?? shell?.modelSelection ?? queuedEdit.modelSelection)
-      : settings.modelSelection) ??
-    (shell
-      ? resolveUnstartedThreadModelSelection(shell, config?.providers ?? [], () =>
-          defaultNewThreadModel(config, project, null),
-        )
-      : null) ??
-    (draftProjectId ? defaultNewThreadModel(config, project, lastModel) : null);
+  const pickedSelection = queuedEdit
+    ? (pinnedQueuedEditModel(queuedEdit) ?? shell?.modelSelection ?? queuedEdit.modelSelection)
+    : settings.modelSelection;
+  const selection: ModelSelection | null = draftProjectId
+    ? newThreadModel(config, project, pickedSelection, lastModel)
+    : (pickedSelection ??
+      (shell
+        ? resolveUnstartedThreadModelSelection(shell, config?.providers ?? [], () =>
+            defaultNewThreadModel(config, project, null),
+          )
+        : null));
   const options = buildModelOptions(config, selection, projectId);
   const current = findModelOption(config, options, selection);
   return {
@@ -182,10 +180,13 @@ export function useThreadPicks(ref: ThreadRef | null) {
     /** The model saved on the thread, whatever the composer has picked since. */
     stored: shell?.modelSelection ?? null,
     current,
-    runtimeMode:
-      settings.runtimeMode ??
-      shell?.runtimeMode ??
-      (draftProjectId ? defaultNewThreadRuntimeMode(config, project) : "full-access"),
+    runtimeMode: draftProjectId
+      ? resolveNewThreadRuntimeMode(
+          settings.runtimeMode,
+          defaultNewThreadRuntimeMode(config, project),
+          config?.managedPolicy,
+        )
+      : (settings.runtimeMode ?? shell?.runtimeMode ?? "full-access"),
   };
 }
 const lastModelSelectionOf = (preferences: Preferences) => preferences.lastModelSelection;
@@ -267,7 +268,7 @@ type OptionsState = {
   readonly descriptors: ReadonlyArray<ProviderOptionDescriptor>;
   readonly selection: ModelSelection | null;
   readonly runtimeMode: RuntimeMode | undefined;
-  readonly runtimeModes: ReadonlyArray<{ readonly mode: RuntimeMode; readonly label: string }>;
+  readonly runtimeModes: ReadonlyArray<RuntimeModeChoice>;
   readonly currentModelLabel: string | null;
   readonly showModelSubtitle: boolean;
 };
@@ -556,6 +557,8 @@ function OptionMenuRow(props: {
   readonly items: ReadonlyArray<{
     readonly id: string;
     readonly title: string;
+    readonly subtitle?: string;
+    readonly disabled?: boolean;
     readonly on: boolean;
   }>;
   readonly onSelect: (id: string) => void;
@@ -646,7 +649,7 @@ function OptionsCardView(props: { readonly state: OptionsState; readonly bottomI
   const { state } = props;
 
   const hairline = themeColorWithAlpha(theme.foreground, theme.appearance === "dark" ? 0.1 : 0.08);
-  const runtimeLabel = RUNTIME_MODE_CHOICES.find(
+  const runtimeLabel = state.runtimeModes.find(
     (choice) => choice.mode === state.runtimeMode,
   )?.label;
   const runtimeTitle = m(msg({ context: "agent permission mode setting" })`Runtime`);
@@ -698,6 +701,8 @@ function OptionsCardView(props: { readonly state: OptionsState; readonly bottomI
           items={state.runtimeModes.map((choice) => ({
             id: choice.mode,
             title: m(choice.label),
+            subtitle: choice.disabledReason ?? m(choice.description),
+            disabled: choice.disabledReason !== undefined,
             on: choice.mode === state.runtimeMode,
           }))}
           onSelect={(id) => {
@@ -864,13 +869,13 @@ function ModelPickerContent() {
     : filtered;
 
   const descriptors = optionDescriptors(current, selection);
-  const runtimeModes = RUNTIME_MODE_CHOICES.filter(
-    (choice) =>
-      (current?.supportedRuntimeModes === undefined ||
-        current.supportedRuntimeModes.includes(choice.mode)) &&
-      (managedRuntimeModeDenial(config?.managedPolicy, choice.mode) === undefined ||
-        choice.mode === runtimeMode),
+  const runtimeModes = withManagedRuntimeModeLimits(
+    runtimeModeChoicesForSupportedModes(current?.supportedRuntimeModes),
+    [config?.managedPolicy],
+    m,
   );
+  const compatibleRuntimeMode =
+    runtimeMode && compatibleRuntimeModeForChoices(runtimeMode, runtimeModes);
 
   const actionsRef = useRef<PickerActions>({
     selectRail: () => {},
@@ -882,23 +887,43 @@ function ModelPickerContent() {
     setRuntimeMode: () => {},
   });
   useLayoutEffect(() => {
+    const updateDraft = (
+      patch: Partial<Pick<DraftModelPickerTarget, "runtimeMode" | "selection">>,
+    ) =>
+      appAtomRegistry.update(targetAtom, (shown) =>
+        isDraftTarget(shown) ? { ...shown, ...patch } : shown,
+      );
     const applySelection = (next: ModelSelection) => {
       if (target === null) return;
       if (isDraftTarget(target)) {
-        appAtomRegistry.set(targetAtom, { ...target, selection: next });
+        updateDraft({ selection: next });
         target.onSelectModel(next);
       } else {
         rememberModelPick(target.threadId, next);
         selectComposerModel(target, next);
       }
     };
-    const restoreOptions = ({ selection: pick, driver, capabilities }: ModelOption) => {
-      const remembered = withRememberedModelOptions(readPreferences().modelOptionMemory, pick);
+    const applyRuntimeMode = (mode: RuntimeMode) => {
+      if (target === null) return;
+      if (isDraftTarget(target)) {
+        updateDraft({ runtimeMode: mode });
+        target.onUpdateRuntimeMode?.(mode);
+      } else {
+        setComposerRuntimeMode(target, mode);
+      }
+    };
+    const restoreOptions = (option: ModelOption) => {
+      // Without the default effort, which would hide the options the thread was saved with.
+      const { instanceId, model } = option.selection;
+      const remembered = withRememberedModelOptions(readPreferences().modelOptionMemory, {
+        instanceId,
+        model,
+      });
       const { stored } = threadPicks;
-      return normalizeSelectionOptions(
+      return withModelDefaults(
+        config,
+        option,
         stored ? withStoredModelOptions(remembered, stored) : remembered,
-        driver,
-        capabilities,
       );
     };
     actionsRef.current = {
@@ -909,6 +934,13 @@ function ModelPickerContent() {
         if (!isDraftTarget(target) && isQueuedRunEditSaving(target)) return;
         if (key !== current?.key) {
           applySelection(isDraftTarget(target) ? option.selection : restoreOptions(option));
+          if (runtimeMode !== undefined) {
+            const mode = compatibleRuntimeModeForChoices(
+              runtimeMode,
+              runtimeModeChoicesForSupportedModes(option.supportedRuntimeModes),
+            );
+            if (mode !== runtimeMode) applyRuntimeMode(mode);
+          }
         }
         uikit().dismissSheet();
       },
@@ -924,34 +956,30 @@ function ModelPickerContent() {
       toggleFavorite: (option) => {
         const settings = config?.settings;
         if (target === null || !settings) return;
+        const { environmentId } = target;
+        const setModelFavorites = modelFavoriteChanges(
+          providers,
+          favorites,
+          { provider: option.selection.instanceId, model: option.selection.model },
+          !favoriteKeys.has(option.key),
+        );
         void runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
-          environmentId: target.environmentId,
+          environmentId,
           input: {
             patch: {
-              setModelFavorites: modelFavoriteChanges(
-                providers,
-                favorites,
-                { provider: option.selection.instanceId, model: option.selection.model },
-                !favoriteKeys.has(option.key),
-              ),
+              setModelFavorites,
               // A first write claims the list, as apps/mobile's migration does.
               ...(settings.favorites === null ? { migrateModelPreferences: { favorites } } : {}),
             },
           },
+        }).then((result) => {
+          if (result._tag === "Success") syncModelSettings(environmentId, { setModelFavorites });
         });
       },
       setOption: (id, value) => {
         if (selection) applySelection(withOption(selection, id, value));
       },
-      setRuntimeMode: (mode) => {
-        if (target === null) return;
-        if (isDraftTarget(target)) {
-          appAtomRegistry.set(targetAtom, { ...target, runtimeMode: mode });
-          target.onUpdateRuntimeMode?.(mode);
-          return;
-        }
-        setComposerRuntimeMode(target, mode);
-      },
+      setRuntimeMode: applyRuntimeMode,
     };
   });
 
@@ -1011,7 +1039,7 @@ function ModelPickerContent() {
   const optionsSignature = [
     current?.key ?? "",
     currentInVisibleRail ? "1" : "0",
-    runtimeMode,
+    compatibleRuntimeMode,
     runtimeModes.map((choice) => choice.mode).join(","),
     descriptors
       .map((item) => `${item.id}=${String(getProviderOptionCurrentValue(item, selection) ?? "")}`)
@@ -1026,7 +1054,7 @@ function ModelPickerContent() {
   const optionsState: OptionsState = {
     descriptors,
     selection,
-    runtimeMode,
+    runtimeMode: compatibleRuntimeMode,
     runtimeModes,
     currentModelLabel: current?.shortName ?? selection?.model ?? null,
     showModelSubtitle: !currentInVisibleRail,

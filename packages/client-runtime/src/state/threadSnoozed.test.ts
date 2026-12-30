@@ -9,6 +9,7 @@ import {
   effectiveSnoozed,
   hasNewSnoozeWake,
   hasUnseenRunFailure,
+  newlyWokenThreads,
   resolveSnoozePresets,
   threadWokeAt,
   isThreadWokeUnseen,
@@ -296,6 +297,28 @@ describe("durable snooze wake transitions", () => {
     expect(hasNewSnoozeWake(null, first)).toBe(true);
     expect(hasNewSnoozeWake(first, DateTime.makeUnsafe("2026-10-19T09:00:00.000Z"))).toBe(false);
     expect(hasNewSnoozeWake(first, second)).toBe(true);
+  });
+
+  it("finds only listed threads that woke since they were last seen", () => {
+    const wokeAt = DateTime.makeUnsafe("2026-10-19T09:00:00Z");
+    const thread = (
+      id: string,
+      over: Partial<Parameters<typeof newlyWokenThreads>[1][number]> = {},
+    ) => ({
+      id: ThreadId.make(id),
+      archivedAt: null,
+      deletedAt: null,
+      snoozeWakeNotifiedAt: wokeAt,
+      ...over,
+    });
+    const previous = new Map(
+      ["woke", "archived"].map((id) => {
+        const before = thread(id, { snoozeWakeNotifiedAt: null });
+        return [before.id, before] as const;
+      }),
+    );
+    const threads = [thread("woke"), thread("archived", { archivedAt: wokeAt }), thread("unseen")];
+    expect(newlyWokenThreads(previous, threads).map(({ id }) => id)).toEqual(["woke"]);
   });
 });
 

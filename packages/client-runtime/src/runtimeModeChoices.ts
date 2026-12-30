@@ -1,14 +1,10 @@
-import {
-  managedRuntimeModeDenial,
-  providerRuntimeModeLimitMessage,
-} from "@t3tools/client-runtime/contract-labels";
 import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
 import { runtimeModeRank, type RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { ProviderRuntimeModeLimit } from "@t3tools/contracts/server";
 import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
-import { mSource, msg, type Msg } from "gt-react-native";
+import { type M, mSource, msg, type Msg } from "gt-i18n";
 
-import type { MessageResolver } from "../../i18n/messages";
+import { managedRuntimeModeDenial, providerRuntimeModeLimitMessage } from "./contractLabels.ts";
 
 export const RUNTIME_MODE_CHOICES: ReadonlyArray<
   | { readonly mode: "host-auto"; readonly label: string | Msg; readonly description: string | Msg }
@@ -65,7 +61,7 @@ export type RuntimeModeChoice = (typeof RUNTIME_MODE_CHOICES)[number] & {
 export function withManagedRuntimeModeLimits(
   choices: ReadonlyArray<RuntimeModeChoice>,
   policies: ReadonlyArray<ManagedPolicySummary | undefined>,
-  resolve: MessageResolver = mSource,
+  resolve: M = mSource,
 ): ReadonlyArray<RuntimeModeChoice> {
   return choices.map((choice) => {
     const reason = policies
@@ -82,7 +78,7 @@ export function withManagedRuntimeModeLimits(
 export function withProviderRuntimeModeLimits(
   choices: ReadonlyArray<RuntimeModeChoice>,
   limits: ReadonlyArray<ProviderRuntimeModeLimit> | undefined,
-  resolve: MessageResolver = mSource,
+  resolve: M = mSource,
 ): ReadonlyArray<RuntimeModeChoice> {
   if (limits === undefined || limits.length === 0) return choices;
   return choices.map((choice) => {
@@ -118,5 +114,3 @@ export function compatibleRuntimeModeForChoices(
     runtimeMode
   );
 }
-
-export { selectableProviderOptionChoices as selectableChoices } from "@t3tools/client-runtime/model-traits";

@@ -188,6 +188,7 @@ import {
   openAssistantCitationSheet,
 } from "./AssistantCitationSheet.tsx";
 import { CompactBeforeSendControl, useCompactBeforeSend } from "./CompactBeforeSend.tsx";
+import { ComposerContextWindowMeter } from "./ComposerContextWindowMeter.tsx";
 import { composerChips } from "./composerChips.ts";
 import { nextComposerTextSize } from "./composerTextSize.logic.ts";
 import {
@@ -1868,6 +1869,9 @@ export const Composer = memo(function Composer(props: {
       {/* The expanded row spells out the model, as apps/mobile's expanded toolbar does. */}
       <ModelChip threadRef={props.threadRef} compact={!expanded} summary={summary} />
       {expanded ? <View layout={{ flex: 1 }} /> : null}
+      {props.run !== undefined && phase === "idle" ? (
+        <ComposerContextWindowMeter threadRef={props.threadRef} />
+      ) : null}
       {dictation.isAvailable || dictating ? (
         <RoundButton
           icon={phase === "recording" ? "stop.fill" : "mic"}

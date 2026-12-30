@@ -72,6 +72,10 @@ export type DetailRoutes = AddProjectRoutes & {
   NewChatRepositories: undefined;
   NewChatProject: undefined;
   NewChatEnvironment: undefined;
+  /** Continues a Claude Code or Codex terminal session of one project as a thread. */
+  ImportCliSession: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId };
+  /** Imports the terminal sessions of every folder on an environment. */
+  ImportCliHistory: { readonly environmentId: EnvironmentId };
   Thread: {
     readonly environmentId: EnvironmentId;
     readonly threadId: ThreadId;
@@ -141,6 +145,15 @@ export type DetailRoutes = AddProjectRoutes & {
     readonly environmentId: EnvironmentId;
     readonly threadId: ThreadId;
     readonly terminalId?: string;
+  };
+  /** The databases of the thread's project, read-only. */
+  ThreadDatabase: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
+  /** One result cell's whole text. */
+  ThreadDatabaseValue: {
+    readonly environmentId: EnvironmentId;
+    readonly threadId: ThreadId;
+    readonly column: string;
+    readonly text: string;
   };
   /** apps/mobile's TerminalContextSheet: picks lines of captured output to attach to the draft. */
   ThreadTerminalOutput: {

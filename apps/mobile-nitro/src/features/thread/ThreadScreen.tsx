@@ -1,9 +1,12 @@
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import { cutOffRun } from "@t3tools/client-runtime/state/thread-history-merge";
 import { hasPendingMergeBack } from "@t3tools/client-runtime/state/thread-workflows";
+import { deriveTurnRecap, type TurnRecap } from "@t3tools/client-runtime/state/turn-recap";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
   resolveThreadWorkingStartedAt,
+  type ThreadRunSummary,
+  type ThreadRuntimeSummary,
   type ThreadStructure,
   threadRuntimeCanArchive,
 } from "@t3tools/client-runtime/state/models";
@@ -59,16 +62,18 @@ import {
   isContextCompactionActivityGroup,
   terminalAnswerIds,
   type ThreadFeedEntry,
-  type ThreadFeedLatestRun,
   type WorkRowCopyCoordinator,
   threadFeedRunIsUnsettled,
 } from "@t3tools/client-runtime/work-log/thread-feed";
 import { resolveUserMessageGrouping } from "@t3tools/client-runtime/user-message";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { MessageId, RunId } from "@t3tools/contracts/baseSchemas";
+import type { MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ThreadGuestMessage } from "@t3tools/contracts/guestShare";
-import { isProviderNativeSubagentThread } from "@t3tools/contracts/orchestrationV2";
+import {
+  isProviderNativeSubagentThread,
+  type OrchestrationV2Subagent,
+} from "@t3tools/contracts/orchestrationV2";
 import { markdownWithCodexArtifactTemplateNames } from "@t3tools/shared/codexArtifactTemplatesMarkdown";
 import { imageMimeType } from "@t3tools/shared/image";
 import { formatModelSlugName } from "@t3tools/shared/model";
@@ -170,6 +175,7 @@ import { ThreadTerminalScreen } from "../terminal/ThreadTerminalScreen.tsx";
 import { useThreadTerminalMenu } from "../terminal/useThreadTerminalMenu.ts";
 import { ChildThreadApprovals } from "./ChildThreadApprovals.tsx";
 import { Composer, insertComposerCitation, useComposerQuoteLocked } from "./Composer.tsx";
+import { ComposerTasks } from "./ComposerTasks.tsx";
 import { useThreadContentInsets, useTimelineEmbedWidth } from "./embedWidth.ts";
 import { GitOverviewScreen } from "./git/GitOverviewScreen.tsx";
 import { useThreadGitMenu } from "./git/useThreadGitMenu.ts";
@@ -221,7 +227,10 @@ import {
   TimelineEntry,
   type TimelineRow,
 } from "./Timeline.tsx";
+import { TurnRecapCard } from "./TurnRecapCard.tsx";
 import { UsageLimitRecoveryCard } from "./UsageLimitRecoveryCard.tsx";
+import { ConversationSummaryContext, useConversationSummary } from "./useConversationSummary.ts";
+import { useWorkflowCoordinator, WorkflowRunCard } from "./WorkflowRunCard.tsx";
 import {
   syncWorktreeSetupDetails,
   useWorktreeSetup,
@@ -282,6 +291,11 @@ type Rows = { [Type in EntryCellType]: TimelineRow } & {
   history: { readonly loading: boolean; readonly error: string | null; readonly hasMore: boolean };
   worktreeSetup: { readonly setup: WorktreeSetupCardProps | null; readonly chipCarried: boolean };
   pendingGuest: { readonly guestName: string; readonly message: ThreadGuestMessage };
+  workflowRun: {
+    readonly threadRef: ScopedThreadRef;
+    readonly coordinator: OrchestrationV2Subagent;
+  };
+  turnRecap: TurnRecap;
   mergeBack: null;
   lifecycle: { readonly threadRef: ScopedThreadRef; readonly lifecycle: ThreadLifecycle };
 };
@@ -341,6 +355,15 @@ const renderers = {
     ),
   pendingGuest: ({ item }: { readonly item: { readonly data: Rows["pendingGuest"] } }) => (
     <PendingGuestMessageRow guestName={item.data.guestName} message={item.data.message} />
+  ),
+  workflowRun: ({ item }: { readonly item: { readonly data: Rows["workflowRun"] } }) => (
+    <WorkflowRunCard
+      environmentId={item.data.threadRef.environmentId}
+      coordinator={item.data.coordinator}
+    />
+  ),
+  turnRecap: ({ item }: { readonly item: { readonly data: Rows["turnRecap"] } }) => (
+    <TurnRecapCard recap={item.data} />
   ),
   mergeBack: () => <PendingMergeBackRow />,
   lifecycle: ({ item }: { readonly item: { readonly data: Rows["lifecycle"] } }) => (
@@ -1221,6 +1244,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           latestRun: null,
           runlessWorkStartedAt: null,
           activeWorkStartedAt: null,
+          lastErrorClass: null,
           providerSubagentStatus: null,
         };
       }
@@ -1232,13 +1256,20 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
         runlessWorkStartedAt,
         activeWorkStartedAt:
           resolveThreadWorkingStartedAt({ latestRun, runtime }) ?? runlessWorkStartedAt,
+        lastErrorClass: runtime?.lastErrorClass ?? null,
         providerSubagentStatus: deriveProviderSubagentStatus(projection),
       };
     },
     [providers],
   );
-  const { latestRun, runlessWorkStartedAt, activeWorkStartedAt, providerSubagentStatus } =
-    useAtomValue(environmentThreadDetails.structureValueAtom(threadRef, selectActivity));
+  const {
+    latestRun,
+    runlessWorkStartedAt,
+    activeWorkStartedAt,
+    lastErrorClass,
+    providerSubagentStatus,
+  } = useAtomValue(environmentThreadDetails.structureValueAtom(threadRef, selectActivity));
+  const taskRunId = runControls.busy ? (latestRun?.runId ?? null) : null;
 
   const providerSubagentProvider =
     isProviderSubagent && shell
@@ -1315,6 +1346,9 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const composerAccessory = useMemo(
     () => (
       <>
+        {taskRunId === null ? null : (
+          <ComposerTasks key={taskRunId} threadRef={threadRef} runId={taskRunId} />
+        )}
         {shell && missingWorkspace ? (
           <MissingWorkspaceCard thread={shell} workspace={missingWorkspace} />
         ) : null}
@@ -1377,6 +1411,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       runControls.queuedCount,
       shell,
       sideChatsShown,
+      taskRunId,
       threadRef,
       toggleAgentsInspector,
     ],
@@ -1459,6 +1494,12 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           latestRun={latestRun}
           runlessWorkStartedAt={runlessWorkStartedAt}
           activeWorkStartedAt={activeWorkStartedAt}
+          lastErrorClass={lastErrorClass}
+          workflowParentThreadId={
+            isProviderSubagent ? (shell?.lineage.parentThreadId ?? null) : null
+          }
+          busy={runControls.busy}
+          canOperate={canOperate}
           hasSubagents={hasSubagents}
           cwd={cwd}
           canQuoteBase={hasComposer && canOperate}
@@ -1552,9 +1593,14 @@ interface ThreadTimelinePaneProps {
   readonly shellPreparing: boolean;
   readonly hasWorktree: boolean;
   readonly syncingMessages: boolean;
-  readonly latestRun: ThreadFeedLatestRun | null;
+  readonly latestRun: ThreadRunSummary | null;
   readonly runlessWorkStartedAt: string | null;
   readonly activeWorkStartedAt: string | null;
+  readonly lastErrorClass: ThreadRuntimeSummary["lastErrorClass"] | null;
+  /** The parent of a provider's own subagent thread, whose workflow this may be. */
+  readonly workflowParentThreadId: ThreadId | null;
+  readonly busy: boolean;
+  readonly canOperate: boolean;
   readonly hasSubagents: boolean;
   readonly cwd: string | null;
   readonly canQuoteBase: boolean;
@@ -1579,6 +1625,10 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     latestRun,
     runlessWorkStartedAt,
     activeWorkStartedAt,
+    lastErrorClass,
+    workflowParentThreadId,
+    busy,
+    canOperate,
     hasSubagents,
     cwd,
     canQuoteBase,
@@ -1679,6 +1729,8 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
           history: sameHistoryRow,
           worktreeSetup: sameWorktreeSetupRow,
           pendingGuest: samePendingGuestRow,
+          workflowRun: (left, right) => left.data.coordinator === right.data.coordinator,
+          turnRecap: (left, right) => left.data === right.data,
           mergeBack: () => true,
           lifecycle: (left, right) => left.data.lifecycle === right.data.lifecycle,
         },
@@ -1694,6 +1746,46 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     pendingMessage === null &&
     sendsInFlight === 0 &&
     hasPendingMergeBack(threadId, projection?.contextTransfers);
+  const pendingRequests = useAtomValue(environmentThreadDetails.pendingRequestsAtom(threadRef));
+  const checkpoints = useAtomValue(environmentThreadDetails.checkpointSummariesAtom(threadRef));
+  const pendingBackgroundTasks = useAtomValue(
+    environmentThreadShells.quietThreadShellAtom(threadRef),
+    (shell) => shell?.pendingBackgroundTasks,
+  );
+  const threadLoaded = projection !== null;
+  const turnRecap = useMemo(
+    () =>
+      threadLoaded
+        ? deriveTurnRecap({
+            working: activeWorkStartedAt !== null || sendsInFlight > 0,
+            latestRun,
+            runtime: lastErrorClass === null ? null : { lastErrorClass },
+            pendingRequests,
+            ...(pendingBackgroundTasks === undefined ? {} : { pendingBackgroundTasks }),
+            checkpoints,
+          })
+        : null,
+    [
+      activeWorkStartedAt,
+      checkpoints,
+      lastErrorClass,
+      latestRun,
+      pendingBackgroundTasks,
+      pendingRequests,
+      sendsInFlight,
+      threadLoaded,
+    ],
+  );
+  const workflowCoordinator = useWorkflowCoordinator(
+    environmentId,
+    workflowParentThreadId,
+    threadId,
+  );
+  const conversationSummary = useConversationSummary({
+    threadRef,
+    enabled: canOperate,
+    threadBusy: busy,
+  });
   const outboxEntry = useMemo(
     () => (pendingMessage === null ? null : pendingMessageEntry(pendingMessage)),
     [pendingMessage],
@@ -1903,6 +1995,13 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         });
       }
     }
+    if (workflowCoordinator !== null) {
+      listed.unshift({
+        type: "workflowRun",
+        key: `workflow-run:${threadId}`,
+        data: { threadRef, coordinator: workflowCoordinator },
+      });
+    }
     if (hasMoreHistory || historyError !== null) {
       listed.unshift({
         type: "history",
@@ -1913,6 +2012,9 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
           hasMore: hasMoreHistory,
         },
       });
+    }
+    if (turnRecap !== null) {
+      listed.push({ type: "turnRecap", key: `turn-recap:${threadId}`, data: turnRecap });
     }
     if (mergeBackPending) {
       listed.push({ type: "mergeBack", key: `merge-back:${threadId}`, data: null });
@@ -2074,6 +2176,20 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
             !samePendingGuestRow(previous, item)
           );
         }
+        if (previous.type === "workflowRun" || item.type === "workflowRun") {
+          return (
+            previous.type !== "workflowRun" ||
+            item.type !== "workflowRun" ||
+            previous.data.coordinator !== item.data.coordinator
+          );
+        }
+        if (previous.type === "turnRecap" || item.type === "turnRecap") {
+          return (
+            previous.type !== "turnRecap" ||
+            item.type !== "turnRecap" ||
+            previous.data !== item.data
+          );
+        }
         if (previous.type === "mergeBack" || item.type === "mergeBack") return false;
         if (previous.type === "lifecycle" || item.type === "lifecycle") {
           return (
@@ -2146,8 +2262,10 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     threadRef,
     toolCallVisibility,
     foldBackgroundUpdates,
+    turnRecap,
     windowsDrivePaths,
     windowsHost,
+    workflowCoordinator,
     worktreeSetupProps,
   ]);
 
@@ -2237,6 +2355,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
   const showEmptyPlaceholder =
     projection !== null &&
     items.length === 0 &&
+    workflowCoordinator === null &&
     !preparingWorktree &&
     worktreeSetupProps === null &&
     activeWorkStartedAt === null &&
@@ -2247,7 +2366,9 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
 
   return (
     <TimelineContext.Provider value={actions}>
-      {timeline}
+      <ConversationSummaryContext.Provider value={conversationSummary}>
+        {timeline}
+      </ConversationSummaryContext.Provider>
       {loadError !== null && pendingEntry === null ? (
         <ThreadPlaceholder
           title={m(msg("Could not load conversation"))}

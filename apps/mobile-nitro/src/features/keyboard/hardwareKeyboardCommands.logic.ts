@@ -17,6 +17,7 @@ export type HardwareKeyboardCommand =
   | "agents"
   | "files"
   | "terminal"
+  | "database"
   | "review"
   | "copyThreadReference"
   | "toggleSidebar"

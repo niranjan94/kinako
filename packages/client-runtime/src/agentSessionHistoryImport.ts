@@ -228,6 +228,33 @@ export function summarizeAgentSessionImport(progress: AgentSessionImportProgress
   return { imported, alreadyImported, failed };
 }
 
+/** What failed, for the result list: folders that could not be read, then sessions. */
+export function agentSessionImportFailures(
+  progress: AgentSessionImportProgress,
+  resolve: M = mSource,
+): ReadonlyArray<{ readonly key: string; readonly label: string; readonly reason: string }> {
+  return [
+    ...[...progress.failedFolders.values()].map(({ folder, reason }) => ({
+      key: `folder:${folder.path}`,
+      label: folder.title,
+      reason,
+    })),
+    ...[...progress.sessions.values()].flatMap(({ folder, session, result }) =>
+      result.status === "failed"
+        ? [
+            {
+              key: agentSessionKey(session),
+              label: resolve(
+                msg`${{ title: session.title.trim() || resolve(msg("Untitled session")) }} (${{ folder: folder.title }})`,
+              ),
+              reason: result.reason,
+            },
+          ]
+        : [],
+    ),
+  ];
+}
+
 /** The folders and sessions that failed, as a plan that imports only those again. */
 export function agentSessionImportRetryPlan(
   progress: AgentSessionImportProgress,

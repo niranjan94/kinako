@@ -87,9 +87,9 @@ import {
   ThreadModelSwitchNote,
 } from "./thread-handoff-row";
 import { TurnRecapCard } from "./TurnRecapCard";
+import { conversationSummaryItem } from "@t3tools/client-runtime/state/conversationSummary";
 import {
   ConversationSummaryDivider,
-  conversationSummaryItem,
   UserMessageSummarizeButton,
 } from "./thread-conversation-summary";
 import type { ConversationSummaryFeedControls } from "./use-conversation-summary";

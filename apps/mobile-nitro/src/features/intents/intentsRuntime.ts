@@ -16,7 +16,7 @@ import { m } from "../../i18n/messages.ts";
 import { openAppLink } from "../../navigation/rootNavigation.ts";
 import { randomUUID, t3Platform } from "../../platform/native.ts";
 import { environmentPresentations } from "../../state/environments.ts";
-import { startNewChat } from "../../state/newChat.ts";
+import { defaultWorkspaceModeAtom, startNewChat } from "../../state/newChat.ts";
 import { readThreadCanSteer } from "../../state/threadRun.ts";
 import { waitForProject } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -212,6 +212,13 @@ async function perform(request: IntentRequest, expiresAt: number | undefined): P
           ),
         };
       }
+      // The project's file may still replace the environment's default.
+      const workspaceMode = await waitForValue(
+        Atom.map(
+          defaultWorkspaceModeAtom(request.environmentId)(request.projectId),
+          ({ mode, settled }) => (settled ? mode : null),
+        ),
+      );
       if (expired()) return expiredReply();
       const threadId = ThreadId.make(randomUUID());
       const started = await startNewChat({
@@ -219,7 +226,7 @@ async function perform(request: IntentRequest, expiresAt: number | undefined): P
           threadId,
           environmentId: request.environmentId,
           projectId: request.projectId,
-          workspaceMode: null,
+          workspaceMode,
           baseBranch: null,
           startFromOrigin: null,
           repositories: null,

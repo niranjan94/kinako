@@ -1,4 +1,5 @@
 import { ConnectionOnboarding } from "@t3tools/client-runtime/connection";
+import { addRouteOverConnection as addRouteOverConnectionEffect } from "@t3tools/client-runtime/state/auth";
 import { createEnvironmentPresentationAtoms } from "@t3tools/client-runtime/state/presentation";
 import { createRuntimeCommand } from "@t3tools/client-runtime/state/runtime";
 import {
@@ -62,6 +63,17 @@ export const connectExpectedPairingUrl = createRuntimeCommand(connectionAtomRunt
     ConnectionOnboarding.ConnectionOnboarding.pipe(
       Effect.flatMap((onboarding) => onboarding.registerPairing(input)),
     ),
+});
+
+/** Adds a route to a connected environment, which issues the pairing code itself. */
+export const addRouteOverConnection = createRuntimeCommand(connectionAtomRuntime, {
+  label: "nitro:connection:add-route-over-connection",
+  concurrency: {
+    mode: "singleFlight",
+    key: (input: Parameters<typeof addRouteOverConnectionEffect>[0]) =>
+      JSON.stringify([input.environmentId, input.host]),
+  },
+  execute: addRouteOverConnectionEffect,
 });
 
 export const reachesEnvironment = createRuntimeCommand(connectionAtomRuntime, {

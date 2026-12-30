@@ -162,6 +162,8 @@ describe("decodePreferences", () => {
       resizeImageAttachments: false,
       openThreadsAtLastUserMessage: true,
       usageLimitsShowUsed: true,
+      contextWindowIndicatorEnabled: false,
+      machineSampleIntervalMs: 5_000,
     } as const;
     expect(decodePreferences(encodePreferences(preferences))).toEqual(preferences);
   });

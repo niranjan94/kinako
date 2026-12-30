@@ -33,6 +33,10 @@ import {
   atomCommandFailureMessage,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
+import {
+  compatibleRuntimeModeForChoices,
+  runtimeModeChoicesForSupportedModes,
+} from "@t3tools/client-runtime/runtime-mode-choices";
 import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { ProjectId, trimAsciiWhitespace, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -76,7 +80,7 @@ import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
 import { Switch } from "../../ui/Switch.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { copyText, pickDate, showAlert } from "../../ui/uikit.ts";
-import { openModelPickerForDraft, RUNTIME_MODE_CHOICES } from "../modelPicker/ModelPicker.tsx";
+import { openModelPickerForDraft } from "../modelPicker/ModelPicker.tsx";
 import { buildModelOptions, findModelOption } from "../modelPicker/modelOptions.ts";
 import { ActionRow, Note, SettingsPage, TextBlock, ValueRow } from "./controls.tsx";
 import { EllipsisMenu } from "./EllipsisMenu.tsx";
@@ -566,20 +570,25 @@ function ScheduledTaskEditor(props: {
   const shownSelection =
     draft.threadId === null ? draft.modelSelection : (boundThread?.modelSelection ?? null);
   const modelOptions = buildModelOptions(config, shownSelection, draft.projectId);
+  const modelOption = findModelOption(config, modelOptions, shownSelection);
   const modelLabel =
-    findModelOption(config, modelOptions, shownSelection)?.label ??
+    modelOption?.label ??
     shownSelection?.model ??
     (modelOptions.length > 0 ? m(msg("Choose model")) : m(msg("No models available")));
 
-  const allowedRuntimeModes = RUNTIME_MODE_CHOICES.filter(
+  const allowedRuntimeModes = runtimeModeChoicesForSupportedModes(
+    modelOption?.supportedRuntimeModes,
+  ).filter(
     (choice) =>
       managedRuntimeModeDenial(config?.managedPolicy, choice.mode) === undefined ||
       choice.mode === draft.runtimeMode,
   );
-  const effectiveRuntimeMode =
-    clampManagedRuntimeMode(config?.managedPolicy, draft.runtimeMode) ?? draft.runtimeMode;
+  const effectiveRuntimeMode = compatibleRuntimeModeForChoices(
+    clampManagedRuntimeMode(config?.managedPolicy, draft.runtimeMode) ?? draft.runtimeMode,
+    allowedRuntimeModes,
+  );
   const runtimeModeLabel =
-    RUNTIME_MODE_CHOICES.find((choice) => choice.mode === effectiveRuntimeMode)?.label ??
+    allowedRuntimeModes.find((choice) => choice.mode === effectiveRuntimeMode)?.label ??
     effectiveRuntimeMode;
 
   // Bumped when the form replaces text programmatically (e.g. webhook prompt or project switch).

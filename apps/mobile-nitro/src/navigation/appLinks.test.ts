@@ -117,6 +117,11 @@ describe("parseAppLink", () => {
       threadId: "thread-1",
       tabId: "tab-2",
     });
+    expect(parseAppLink(`${FORK_URL_SCHEME}://threads/env-1/thread-1/database`)).toEqual({
+      kind: "thread-database",
+      environmentId: "env-1",
+      threadId: "thread-1",
+    });
     expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://threads/env-1/thread-1/git`)).toEqual({
       kind: "thread-git",
       environmentId: "env-1",

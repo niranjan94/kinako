@@ -1,23 +1,16 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { databaseCacheKey, releaseDatabaseResources } from "@t3tools/client-runtime/state/database";
+import { databaseCacheKey } from "@t3tools/client-runtime/state/database";
 import {
-  runAtomCommand,
-  squashAtomCommandFailure,
-  type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
-import {
-  DatabaseQueryId,
-  type DatabaseConnection,
-  type DatabaseIntrospectResult,
-  type DatabaseIntrospectScope,
-  type DatabaseExecuteResult,
-  type DatabaseCell,
-} from "@t3tools/contracts/database";
+  createDatabaseBrowser,
+  databaseCellText,
+  databaseConnectionLabel,
+  databaseParentScope,
+  databaseResultSummary,
+} from "@t3tools/client-runtime/state/database-browser";
 import { type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { plural, part, msg, useGT, useMessages } from "gt-react-native";
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useGT, useMessages } from "gt-react-native";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { LegendList } from "@legendapp/list/react-native";
 import { Modal, Pressable, ScrollView, View } from "react-native";
 import { AppBar } from "../../components/ui/AppBar";
@@ -30,30 +23,6 @@ import { useThreadSelection } from "../../state/use-thread-selection";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { uuidv4 } from "../../lib/uuid";
 
-function value<A, E>(result: AtomCommandResult<A, E>): A {
-  if (AsyncResult.isSuccess(result)) return result.value;
-  const error = squashAtomCommandFailure(result);
-  throw error instanceof Error ? error : new Error(String(error));
-}
-const errorMessage = (error: unknown) =>
-  error instanceof Error
-    ? error.message
-    : typeof error === "object" && error !== null && "message" in error
-      ? String(error.message)
-      : String(error);
-const cellText = (cell: DatabaseCell, gt: ReturnType<typeof useGT>) =>
-  cell === null
-    ? "NULL"
-    : typeof cell === "object"
-      ? gt`${{ truncated: cell.truncated }}… (${{ length: cell.length }} characters)`
-      : String(cell);
-
-const LEVEL_LABELS = {
-  project: msg("This project"),
-  environment: msg("This environment"),
-  global: msg("All environments"),
-} as const;
-
 type Props = StaticScreenProps<{ environmentId: string; threadId: string }>;
 export function ThreadDatabaseRouteScreen(_props: Props) {
   const navigation = useNavigation();
@@ -64,6 +33,7 @@ export function ThreadDatabaseRouteScreen(_props: Props) {
       <AppBar title={gt`Database`} onBack={() => navigation.goBack()} />
       {selectedThread ? (
         <DatabaseScreen
+          key={`${selectedThread.environmentId}:${selectedThread.projectId}`}
           environmentId={selectedThread.environmentId}
           projectId={selectedThread.projectId}
         />
@@ -93,212 +63,23 @@ function DatabaseScreen({
   );
   const { presentation } = useEnvironmentPresentation(environmentId);
   const status = presentation?.connection.phase;
-  const [connection, setConnection] = useState<DatabaseConnection | null>(null);
-  const [metadata, setMetadata] = useState<DatabaseIntrospectResult | null>(null);
-  const [databaseName, setDatabaseName] = useState<string | undefined>(undefined);
-  const [scope, setScope] = useState<DatabaseIntrospectScope>({ kind: "schemas" });
+  const [browser] = useState(() =>
+    createDatabaseBrowser(databaseState, registry, { environmentId, projectId }, uuidv4),
+  );
+  const view = useAtomValue(browser.view);
+  const { connection, databaseName, metadata, scope, result, busy, error } = view;
   const [sql, setSql] = useState("SELECT 1");
-  const [result, setResult] = useState<DatabaseExecuteResult | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [viewer, setViewer] = useState<string | null>(null);
-  const [listed, setListed] = useState<string | null>(null);
-  const queryId = useRef<DatabaseQueryId | undefined>(undefined);
-  const mounted = useRef(true);
-  const running = useRef(false);
-  const [tablePage, setTablePage] = useState<{
-    schema: string;
-    object: string;
-    offset: number;
-    after: readonly (string | number | boolean | null)[] | null;
-  } | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases this screen's server-side database query on unmount
+  useEffect(() => browser.mount(), [browser]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lists saved database connections from the server while connected
   useEffect(() => {
     if (!allowed || status !== "connected") return;
-    const key = `${environmentId}:${projectId}:${revision}`;
-    void runAtomCommand(registry, databaseState.listConnections, {
-      environmentId,
-      input: { projectId },
-    }).then((result) => {
-      try {
-        value(result);
-        if (registry.get(databaseState.revision(environmentId)) !== revision) return;
-      } catch (error) {
-        if (mounted.current) setError(errorMessage(error));
-      } finally {
-        if (mounted.current) setListed(key);
-      }
-    });
-  }, [allowed, environmentId, projectId, registry, revision, status]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases this screen's server-side database session and query on unmount
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      void releaseDatabaseResources(
-        databaseState,
-        registry,
-        { environmentId, projectId },
-        queryId.current ? { queryId: queryId.current } : {},
-      );
-    };
-  }, [environmentId, projectId, registry]);
-  const describe = async (
-    next: DatabaseIntrospectScope,
-    nextConnection = connection,
-    nextDatabase = nextConnection?.id === connection?.id ? databaseName : undefined,
-  ) => {
-    if (!nextConnection || running.current) return;
-    running.current = true;
-    setBusy(true);
-    setError(null);
-    setScope(next);
-    setMetadata(null);
-    if (next.kind === "databases") {
-      nextDatabase = undefined;
-      setDatabaseName(undefined);
-      setResult(null);
-      setTablePage(null);
-    } else setDatabaseName(nextDatabase);
-    try {
-      if (next.kind === "databases") await closeResult();
-      const data = value(
-        await runAtomCommand(registry, databaseState.introspect, {
-          environmentId,
-          input: {
-            projectId,
-            connectionId: nextConnection.id,
-            ...(nextDatabase !== undefined ? { database: nextDatabase } : {}),
-            scope: next,
-          },
-        }),
-      );
-      if (mounted.current) setMetadata(data);
-    } catch (error) {
-      if (mounted.current) setError(errorMessage(error));
-    } finally {
-      running.current = false;
-      if (mounted.current) setBusy(false);
-    }
-  };
-  const closeResult = async () => {
-    if (queryId.current)
-      await releaseDatabaseResources(
-        databaseState,
-        registry,
-        { environmentId, projectId },
-        { queryId: queryId.current },
-      );
-    queryId.current = undefined;
-  };
-  const execute = async () => {
-    if (!connection || running.current || !sql.trim() || scope.kind === "databases") return;
-    running.current = true;
-    setBusy(true);
-    setError(null);
-    setTablePage(null);
-    try {
-      await closeResult();
-      const id = DatabaseQueryId.make(uuidv4());
-      queryId.current = id;
-      const data = value(
-        await runAtomCommand(registry, databaseState.execute, {
-          environmentId,
-          input: {
-            projectId,
-            connectionId: connection.id,
-            ...(databaseName !== undefined ? { database: databaseName } : {}),
-            queryId: id,
-            sql,
-            forceReadOnly: true,
-          },
-        }),
-      );
-      if (mounted.current) setResult(data);
-      else await closeResult();
-    } catch (error) {
-      if (mounted.current) setError(errorMessage(error));
-    } finally {
-      running.current = false;
-      if (mounted.current) setBusy(false);
-    }
-  };
-  const browse = async (schema: string, object: string, more = false) => {
-    if (!connection || running.current) return;
-    running.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      await closeResult();
-      const data = value(
-        await runAtomCommand(registry, databaseState.browseTable, {
-          environmentId,
-          input: {
-            projectId,
-            connectionId: connection.id,
-            ...(databaseName !== undefined ? { database: databaseName } : {}),
-            schema,
-            object,
-            offset: more ? (tablePage?.offset ?? 0) : 0,
-            ...(more && tablePage?.after ? { after: tablePage.after } : {}),
-          },
-        }),
-      );
-      if (mounted.current) {
-        setTablePage({ schema, object, offset: data.nextOffset, after: data.nextAfter });
-        setResult({
-          kind: "rows",
-          rows: [...(more && result?.kind === "rows" ? result.rows : []), ...data.rows],
-          columns: data.columns,
-          hasMore: data.hasMore,
-          durationMs: 0,
-        });
-      }
-    } catch (error) {
-      if (mounted.current) setError(errorMessage(error));
-    } finally {
-      running.current = false;
-      if (mounted.current) setBusy(false);
-    }
-  };
-  const more = async () => {
-    if (tablePage) {
-      await browse(tablePage.schema, tablePage.object, true);
-      return;
-    }
-    if (!queryId.current || result?.kind !== "rows" || running.current) return;
-    running.current = true;
-    setBusy(true);
-    try {
-      const data = value(
-        await runAtomCommand(registry, databaseState.fetchPage, {
-          environmentId,
-          input: { projectId, queryId: queryId.current },
-        }),
-      );
-      if (mounted.current)
-        setResult({ ...result, rows: [...result.rows, ...data.rows], hasMore: data.hasMore });
-    } catch (error) {
-      if (mounted.current) setError(errorMessage(error));
-    } finally {
-      running.current = false;
-      if (mounted.current) setBusy(false);
-    }
-  };
-  const listing = status === "connected" && listed !== `${environmentId}:${projectId}:${revision}`;
-  const parent =
-    scope.kind === "objects"
-      ? { label: gt`All schemas`, scope: { kind: "schemas" } as const }
-      : scope.kind === "columns"
-        ? {
-            label: scope.schema,
-            scope: { kind: "objects", schema: scope.schema } as const,
-          }
-        : scope.kind === "schemas" &&
-            connection?.target.engine === "postgres" &&
-            connection.target.databaseSelection
-          ? { label: gt`All databases`, scope: { kind: "databases" } as const }
-          : null;
+    void browser.listConnections(revision);
+  }, [allowed, browser, revision, status]);
+  const listing = status === "connected" && view.listedRevision !== revision;
+  const parent = databaseParentScope(view, resolve);
+  const summary = databaseResultSummary(view, resolve);
   const resultColumns = useMemo(
     () =>
       result?.kind === "rows"
@@ -326,26 +107,8 @@ function DatabaseScreen({
               <DatabaseRow
                 key={item.id}
                 busy={busy}
-                label={
-                  item.readOnly
-                    ? gt`${{ name: item.name }} · ${{ level: resolve(LEVEL_LABELS[item.level]) }} · Read-only`
-                    : gt`${{ name: item.name }} · ${{ level: resolve(LEVEL_LABELS[item.level]) }}`
-                }
-                onPress={() => {
-                  setConnection(item);
-                  setResult(null);
-                  setDatabaseName(undefined);
-                  void describe(
-                    {
-                      kind:
-                        item.target.engine === "postgres" && item.target.databaseSelection
-                          ? "databases"
-                          : "schemas",
-                    },
-                    item,
-                    undefined,
-                  );
-                }}
+                label={databaseConnectionLabel(item, resolve)}
+                onPress={() => void browser.open(item)}
               />
             ))}
             {connections.length === 0 &&
@@ -369,12 +132,7 @@ function DatabaseScreen({
                 label={gt`Connections`}
                 tone="text"
                 disabled={busy}
-                onPress={() => {
-                  void closeResult();
-                  setConnection(null);
-                  setResult(null);
-                  setMetadata(null);
-                }}
+                onPress={browser.showConnections}
               />
               <AppText className="self-center font-t3-medium">
                 {gt`${{ name: `${connection.name}${databaseName ? ` · ${databaseName}` : ""}` }} · Read-only`}
@@ -386,7 +144,7 @@ function DatabaseScreen({
                   busy={busy}
                   label={`‹ ${parent.label}`}
                   accessibilityLabel={gt`Back to ${{ label: parent.label }}`}
-                  onPress={() => void describe(parent.scope)}
+                  onPress={() => void browser.describe(parent.scope)}
                 />
               )}
               {metadata?.kind === "databases" &&
@@ -395,7 +153,7 @@ function DatabaseScreen({
                     key={item.name}
                     busy={busy}
                     label={item.name}
-                    onPress={() => void describe({ kind: "schemas" }, connection, item.name)}
+                    onPress={() => void browser.describe({ kind: "schemas" }, item.name)}
                   />
                 ))}
               {metadata?.kind === "databases" && metadata.databases.length === 0 && (
@@ -407,7 +165,7 @@ function DatabaseScreen({
                     key={schema.name}
                     busy={busy}
                     label={schema.name}
-                    onPress={() => void describe({ kind: "objects", schema: schema.name })}
+                    onPress={() => void browser.describe({ kind: "objects", schema: schema.name })}
                   />
                 ))}
               {metadata?.kind === "objects" &&
@@ -418,7 +176,11 @@ function DatabaseScreen({
                     busy={busy}
                     label={`${object.name} · ${object.type}`}
                     onPress={() =>
-                      void describe({ kind: "columns", schema: scope.schema, object: object.name })
+                      void browser.describe({
+                        kind: "columns",
+                        schema: scope.schema,
+                        object: object.name,
+                      })
                     }
                   />
                 ))}
@@ -434,7 +196,7 @@ function DatabaseScreen({
                 <DatabaseRow
                   busy={busy}
                   label={gt`Browse ${{ name: `${scope.schema}.${scope.object}` }}`}
-                  onPress={() => void browse(scope.schema, scope.object)}
+                  onPress={() => void browser.browse(scope.schema, scope.object)}
                 />
               )}
             </ScrollView>
@@ -453,20 +215,9 @@ function DatabaseScreen({
                   label={gt`Run read-only query`}
                   loading={busy}
                   disabled={!allowed || !sql.trim() || scope.kind === "databases"}
-                  onPress={() => void execute()}
+                  onPress={() => void browser.execute(sql)}
                 />
-                <Button
-                  label={gt`Cancel`}
-                  tone="text"
-                  disabled={!busy}
-                  onPress={() => {
-                    if (queryId.current)
-                      void runAtomCommand(registry, databaseState.cancelQuery, {
-                        environmentId,
-                        input: { projectId, queryId: queryId.current },
-                      });
-                  }}
-                />
+                <Button label={gt`Cancel`} tone="text" disabled={!busy} onPress={browser.cancel} />
               </View>
             </View>
             {error && (
@@ -476,21 +227,13 @@ function DatabaseScreen({
             )}
             {result?.kind === "failed" ? (
               <AppText accessibilityRole="alert" className="p-3">
-                {gt`${{ detail: `${result.message}${result.code ? ` · ${result.code}` : ""}` }} · ${{ duration: result.durationMs }} ms`}
+                {summary}
               </AppText>
             ) : result?.kind === "command" ? (
-              <AppText className="p-3">
-                {result.affectedRows !== null
-                  ? gt`${{ command: result.command }} · ${plural({ count: result.affectedRows }, { one: part`${{ count: result.affectedRows }} row`, other: part`${{ count: result.affectedRows }} rows` })} · ${{ duration: result.durationMs }} ms`
-                  : gt`${{ command: result.command }} · ${{ duration: result.durationMs }} ms`}
-              </AppText>
+              <AppText className="p-3">{summary}</AppText>
             ) : result?.kind === "rows" ? (
               <>
-                <AppText className="px-3 py-1 text-xs">
-                  {result.hasMore && !tablePage
-                    ? gt`${{ count: result.rows.length }} rows · ${{ duration: result.durationMs }} ms · Unread results expire after 60 seconds`
-                    : gt`${{ count: result.rows.length }} rows · ${{ duration: result.durationMs }} ms`}
-                </AppText>
+                <AppText className="px-3 py-1 text-xs">{summary}</AppText>
                 <ScrollView horizontal style={{ flex: 1 }}>
                   <View style={{ width: Math.max(1, result.columns.length) * 160, flex: 1 }}>
                     <View className="flex-row border-b border-border">
@@ -512,7 +255,7 @@ function DatabaseScreen({
                       estimatedItemSize={40}
                       extraData={resultColumns}
                       onEndReached={() => {
-                        if (result.hasMore && !busy) void more();
+                        if (result.hasMore && !busy) void browser.loadMore();
                       }}
                       onEndReachedThreshold={0.4}
                       renderItem={({ item }) => (
@@ -523,7 +266,7 @@ function DatabaseScreen({
                               <Pressable
                                 key={column.key}
                                 accessibilityRole="button"
-                                onPress={() => setViewer(cellText(cell, gt))}
+                                onPress={() => setViewer(databaseCellText(cell, resolve))}
                                 style={{ width: 160 }}
                                 className="justify-center px-2"
                               >
@@ -531,7 +274,7 @@ function DatabaseScreen({
                                   numberOfLines={1}
                                   className={cell === null ? "text-foreground-muted italic" : ""}
                                 >
-                                  {cellText(cell, gt)}
+                                  {databaseCellText(cell, resolve)}
                                 </AppText>
                               </Pressable>
                             );
@@ -543,7 +286,11 @@ function DatabaseScreen({
                 </ScrollView>
                 {result.hasMore && (
                   <View className="p-2">
-                    <Button label={gt`Load more`} disabled={busy} onPress={() => void more()} />
+                    <Button
+                      label={gt`Load more`}
+                      disabled={busy}
+                      onPress={() => void browser.loadMore()}
+                    />
                   </View>
                 )}
               </>

@@ -1,3 +1,4 @@
+import { deriveRunTasks } from "@t3tools/client-runtime/state/run-tasks";
 import type { RunId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react-native";
@@ -12,28 +13,15 @@ export function ComposerTasks(props: { readonly target: ScopedThreadRef; readonl
   const gt = useGT();
   const items = useThreadVisibleTurnItems(props.target);
   const [expanded, setExpanded] = useState(false);
-  const plan = items.findLast(
-    ({ item }) => item.type === "todo_list" && item.runId === props.runId,
-  )?.item;
-  if (plan?.type !== "todo_list" || plan.steps.length === 0) return null;
-
-  const completed = plan.steps.filter((step) => step.status === "completed").length;
-  const current =
-    plan.steps.find((step) => step.status === "running") ??
-    plan.steps.find((step) => step.status === "pending") ??
-    plan.steps.at(-1)!;
-  const occurrences = new Map<string, number>();
-  const keyedSteps = plan.steps.map((step) => {
-    const occurrence = occurrences.get(step.text) ?? 0;
-    occurrences.set(step.text, occurrence + 1);
-    return { key: `${step.text}:${occurrence}`, step };
-  });
+  const tasks = deriveRunTasks(items, props.runId);
+  if (tasks === null) return null;
+  const { completed, current, steps } = tasks;
 
   return (
     <View className="mx-4 mb-2 overflow-hidden rounded-2xl border border-border bg-card">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt`Tasks: ${{ completed }} of ${{ total: plan.steps.length }} complete. Current task: ${{ task: current.text }}`}
+        accessibilityLabel={gt`Tasks: ${{ completed }} of ${{ total: steps.length }} complete. Current task: ${{ task: current.text }}`}
         accessibilityState={{ expanded }}
         onPress={() => setExpanded((value) => !value)}
         className="min-h-11 flex-row items-center gap-2 px-3 py-2 active:opacity-70"
@@ -43,7 +31,7 @@ export function ComposerTasks(props: { readonly target: ScopedThreadRef; readonl
           {current.text}
         </Text>
         <Text className="text-xs tabular-nums text-foreground-muted">
-          {completed}/{plan.steps.length}
+          {completed}/{steps.length}
         </Text>
         <SymbolView
           name={expanded ? "chevron.up" : "chevron.down"}
@@ -57,7 +45,7 @@ export function ComposerTasks(props: { readonly target: ScopedThreadRef; readonl
           contentContainerClassName="gap-3 px-3 pb-3"
           nestedScrollEnabled
         >
-          {keyedSteps.map(({ key, step }) => (
+          {steps.map(({ key, step }) => (
             <View key={key} className="flex-row items-start gap-2">
               <SymbolView
                 name={

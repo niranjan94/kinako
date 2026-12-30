@@ -47,6 +47,7 @@
     "./composer-shortcut-context": "./src/composerShortcutContext.ts",
     "./composer-model-mentions": "./src/composerModelMentions.ts",
     "./contract-labels": "./src/contractLabels.ts",
+    "./runtime-mode-choices": "./src/runtimeModeChoices.ts",
     "./mcp-server-form": "./src/mcpServerForm.ts",
     "./typed-text": "./src/typedText.ts",
     "./argument-rows": "./src/argumentRows.ts",
@@ -356,8 +357,10 @@
     "./state/conversationSummary": "./src/state/conversationSummary.ts",
     "./state/host-resources": "./src/state/hostResources.ts",
     "./state/turn-recap": "./src/state/turnRecap.ts",
+    "./state/run-tasks": "./src/state/runTasks.ts",
     "./pull-request-auto-fix": "./src/pullRequestAutoFix.ts",
     "./state/database": "./src/state/database.ts",
+    "./state/database-browser": "./src/state/databaseBrowser.ts",
     "./issue-handoff": "./src/issueHandoff.ts",
     "./iroh-route-form": "./src/irohRouteForm.ts",
     "./iroh-dialer": "./src/connection/iroh.ts"

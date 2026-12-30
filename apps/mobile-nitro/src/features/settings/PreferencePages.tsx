@@ -254,6 +254,24 @@ export function ChatScreen() {
           onChange={(streamingHapticsEnabled) => void savePreferences({ streamingHapticsEnabled })}
         />
       </GroupedSection>
+      <GroupedSection
+        title={m(msg("Composer"))}
+        footer={m(
+          msg(
+            "Show how full the thread's context window is in the composer. Tap it for a breakdown of what fills the window.",
+          ),
+        )}
+      >
+        <ToggleRow
+          icon="chart.bar.xaxis"
+          title={m(msg("Context window indicator"))}
+          value={preferences.contextWindowIndicatorEnabled}
+          disabled={!preferencesLoaded}
+          onChange={(contextWindowIndicatorEnabled) =>
+            void savePreferences({ contextWindowIndicatorEnabled })
+          }
+        />
+      </GroupedSection>
     </SettingsPage>
   );
 }

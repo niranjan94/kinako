@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   appendPullRequestAgentPrompt,
+  pullRequestAgentActions,
   pullRequestAgentThread,
   pullRequestComposerContext,
   type PullRequestAgentTask,
@@ -22,7 +23,7 @@ import * as Atom from "effect/reactivity/Atom";
 import { msg, select } from "gt-i18n";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 
-import { m as mNow, type MessageResolver, useMessages } from "../../i18n/messages.ts";
+import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { randomUUID } from "../../platform/native.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import { pullRequests } from "../../state/forge.ts";
@@ -39,51 +40,6 @@ import { usePullRequestConnected } from "./pullRequestPermissions.ts";
 export type LinkedThread = PullRequestLinkedThreadsResult["threads"][number];
 
 const NO_THREADS = Atom.make(AsyncResult.initial<PullRequestLinkedThreadsResult, never>(false));
-
-/** apps/mobile's pullRequestAgentActions. */
-export function pullRequestAgentActions(
-  pr: PullRequestDetail,
-  canWatch: boolean,
-  resolve: MessageResolver,
-) {
-  const term = changeRequestTermKind(changeRequestTerm(pr.provider));
-  return [
-    {
-      task: "ask",
-      title: resolve(msg("Ask a question")),
-      icon: "bubble.left.and.text.bubble.right",
-      disabled: false,
-    },
-    {
-      task: "explain",
-      title: resolve(
-        msg`Explain this ${select({ term }, { mr: "MR", cr: "change request", other: "PR" })}`,
-      ),
-      icon: "book",
-      disabled: false,
-    },
-    {
-      task: "feedback",
-      title: resolve(msg("Address feedback")),
-      icon: "wrench.and.screwdriver",
-      disabled: pr.state !== "open",
-    },
-    {
-      task: "conflicts",
-      title: resolve(msg("Resolve conflicts")),
-      icon: "arrow.triangle.branch",
-      disabled: pr.state !== "open" || pr.mergeability !== "conflicting",
-    },
-    {
-      task: "watch",
-      title: resolve(
-        msg`Watch ${select({ term }, { mr: "MR", cr: "change request", other: "PR" })}`,
-      ),
-      icon: "eye",
-      disabled: pr.state !== "open" || !canWatch,
-    },
-  ] as const;
-}
 
 /**
  * apps/mobile's usePullRequestThreads and usePullRequestAgentActions: the threads linked to the
@@ -124,9 +80,10 @@ export function usePullRequestAgent(params: PullRequestParams, pr: PullRequestDe
   const canCheckout = useEnvironmentScope(params.environmentId, AuthSourceControlWriteScope);
   const canAsk = !connected || canOperate;
   const canWatch = capabilities?.threadPullRequestWatch === true;
+  const canAutoFix = capabilities?.threadPullRequestAutoFix === true;
   const loading = connected && relations.waiting && threads.length === 0;
   const disabled = pr === null || loading;
-  const actions = pr ? pullRequestAgentActions(pr, canWatch, m) : [];
+  const actions = pr ? pullRequestAgentActions(pr, canWatch, canAutoFix, m) : [];
 
   const openThread = (thread: LinkedThread) =>
     navigation.push("Thread", {

@@ -1,6 +1,11 @@
 import { type AppLink, parseAppLink } from "./appLinks.ts";
 import { isPresentedRoute } from "./routePresentations.ts";
 
+/** The path the relay names a thread by in a notification's `deepLink`. */
+export function threadDeepLink(environmentId: string, threadId: string): string {
+  return `/threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(threadId)}`;
+}
+
 /**
  * The thread a tapped notification opens, from the relay's `{ environmentId, threadId, deepLink }`
  * body (apps/mobile's extractAgentNotificationDeepLink). Only thread links are followed.
@@ -39,6 +44,6 @@ export function threadDeepLinkOnScreen(
   const page = routes.findLast((route) => !isPresentedRoute(route.name));
   const { environmentId, threadId } = (page?.params ?? {}) as Readonly<Record<string, unknown>>;
   return typeof environmentId === "string" && typeof threadId === "string"
-    ? `/threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(threadId)}`
+    ? threadDeepLink(environmentId, threadId)
     : undefined;
 }

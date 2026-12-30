@@ -19,7 +19,7 @@ import {
   resolveNewThreadRuntimeMode,
   runtimeModeChoicesForSupportedModes,
   withManagedRuntimeModeLimits,
-} from "./thread-settings-options";
+} from "@t3tools/client-runtime/runtime-mode-choices";
 
 const policy = (
   organization: string,

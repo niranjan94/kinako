@@ -18,6 +18,7 @@ import { msg } from "gt-i18n";
 import { useState } from "react";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
+import { syncModelSettings } from "../../state/modelSettingsSync.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
 import { alert } from "../../ui/uikit.ts";
@@ -72,7 +73,10 @@ export function useProviderModels(
       setWrites((current) =>
         settleModelWrite(current, patch, result._tag === "Success" ? (latest ?? settings) : null),
       );
-      if (result._tag === "Success") return;
+      if (result._tag === "Success") {
+        syncModelSettings(environmentId, patch);
+        return;
+      }
       alert(
         mNow(msg("Model preferences not saved")),
         providerInstanceFailureText(result, mNow) ??

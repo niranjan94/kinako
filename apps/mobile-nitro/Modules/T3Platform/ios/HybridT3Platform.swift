@@ -349,6 +349,15 @@ final class HybridT3Platform: HybridT3PlatformSpec {
     T3AppEvents.shared.setNotificationResponseListener(listener)
   }
 
+  func showLocalNotification(title: String, message: String, bodyJson: String) throws {
+    let content = UNMutableNotificationContent()
+    content.title = title
+    content.body = message
+    content.userInfo = ["body": try JSONSerialization.jsonObject(with: Data(bodyJson.utf8))]
+    UNUserNotificationCenter.current().add(
+      UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+  }
+
   func setForegroundSuppressedDeepLink(deepLink: String?) throws {
     T3AppEvents.shared.setForegroundSuppressedDeepLink(deepLink)
   }

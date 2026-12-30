@@ -33,7 +33,7 @@ const NO_RESULT = Atom.make(AsyncResult.initial<never>()).pipe(
   Atom.withLabel("nitro:new-chat:none"),
 );
 
-const NO_PROJECT_WORKSPACE_MODE = Atom.make("local" as const).pipe(
+const NO_PROJECT_WORKSPACE_MODE = Atom.make({ mode: "local" as const, settled: true }).pipe(
   Atom.withLabel("nitro:new-chat:no-project-workspace-mode"),
 );
 
@@ -179,9 +179,14 @@ export function useNewChatContext(draft: NewChatDraft) {
       ? NO_PROJECT_WORKSPACE_MODE
       : defaultWorkspaceModeAtom(project.environmentId)(project.id),
   );
-  const workspaceMode = canWorktree ? (draft.workspaceMode ?? defaultWorkspaceMode) : "local";
-  // A new worktree starts from the default branch, as apps/mobile's fillNewTaskWorkspaceBranch.
-  const baseBranch = draft.baseBranch ?? defaultBranch ?? currentBranch;
+  const workspaceMode = canWorktree ? (draft.workspaceMode ?? defaultWorkspaceMode.mode) : "local";
+  // A new worktree starts from the default branch, as apps/mobile's fillNewTaskWorkspaceBranch:
+  // not before the project's file is read, which may choose the current checkout instead.
+  const baseBranch =
+    draft.baseBranch ??
+    (draft.workspaceMode !== null || defaultWorkspaceMode.settled
+      ? (defaultBranch ?? currentBranch)
+      : null);
   const startFromOrigin =
     isGitRepo &&
     (draft.startFromOrigin ?? projectSettingsOf(config, project).newWorktreesStartFromOrigin);

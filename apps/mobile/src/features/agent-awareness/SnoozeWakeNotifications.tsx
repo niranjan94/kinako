@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { hasNewSnoozeWake } from "@t3tools/client-runtime/state/thread-settled";
+import { newlyWokenThreads } from "@t3tools/client-runtime/state/thread-settled";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import * as Option from "effect/Option";
@@ -32,15 +32,7 @@ function EnvironmentSnoozeWakeNotifications({ environmentId }: { environmentId: 
     const prior = previous.current;
     previous.current = new Map(threads.map((thread) => [thread.id, thread]));
     if (AppState.currentState !== "active") return;
-    for (const thread of threads) {
-      const before = prior.get(thread.id);
-      if (
-        !before ||
-        thread.archivedAt !== null ||
-        thread.deletedAt !== null ||
-        !hasNewSnoozeWake(before.snoozeWakeNotifiedAt, thread.snoozeWakeNotifiedAt)
-      )
-        continue;
+    for (const thread of newlyWokenThreads(prior, threads)) {
       // Local delivery uses the same foreground suppression and tap navigation
       // as relay notifications, and respects device notification permission.
       void getMessages()

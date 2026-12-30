@@ -39,7 +39,7 @@ class T3FirebaseMessagingService : FirebaseMessagingService() {
       ?: message.data["subtitle"]
       ?: ""
 
-    showNotification(title, text, bodyJson?.toString())
+    showNotification(this, title, text, bodyJson?.toString())
   }
 
   private fun extractBodyJson(data: Map<String, String>): JSONObject? {
@@ -57,53 +57,53 @@ class T3FirebaseMessagingService : FirebaseMessagingService() {
     }
   }
 
-  private fun showNotification(title: String, text: String, bodyJson: String?) {
-    ensureChannel()
-    val launchIntent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
-      flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-      if (!bodyJson.isNullOrEmpty()) {
-        putExtra(HybridT3Platform.EXTRA_NOTIFICATION_BODY, bodyJson)
-      }
-    }
-    val pendingIntent = launchIntent?.let {
-      PendingIntent.getActivity(
-        this,
-        (bodyJson?.hashCode() ?: System.currentTimeMillis().toInt()),
-        it,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-      )
-    }
-    val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-      .setSmallIcon(applicationInfo.icon)
-      .setContentTitle(title)
-      .setContentText(text)
-      .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-      .setPriority(NotificationCompat.PRIORITY_HIGH)
-      .setAutoCancel(true)
-    if (pendingIntent != null) builder.setContentIntent(pendingIntent)
-
-    runCatching {
-      NotificationManagerCompat.from(this).notify(
-        (bodyJson?.hashCode() ?: System.currentTimeMillis().toInt()),
-        builder.build(),
-      )
-    }
-  }
-
-  private fun ensureChannel() {
-    val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-    if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-    val channel = NotificationChannel(
-      CHANNEL_ID,
-      "Agent updates",
-      NotificationManager.IMPORTANCE_HIGH,
-    ).apply {
-      description = "Notifications when coding agents need input, approval, or finish a task."
-    }
-    manager.createNotificationChannel(channel)
-  }
-
   companion object {
     const val CHANNEL_ID = "t3_agent_updates"
+
+    fun showNotification(context: Context, title: String, text: String, bodyJson: String?) {
+      ensureChannel(context)
+      val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+        flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        if (!bodyJson.isNullOrEmpty()) {
+          putExtra(HybridT3Platform.EXTRA_NOTIFICATION_BODY, bodyJson)
+        }
+      }
+      val pendingIntent = launchIntent?.let {
+        PendingIntent.getActivity(
+          context,
+          (bodyJson?.hashCode() ?: System.currentTimeMillis().toInt()),
+          it,
+          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+      }
+      val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+        .setSmallIcon(context.applicationInfo.icon)
+        .setContentTitle(title)
+        .setContentText(text)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+        .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .setAutoCancel(true)
+      if (pendingIntent != null) builder.setContentIntent(pendingIntent)
+
+      runCatching {
+        NotificationManagerCompat.from(context).notify(
+          (bodyJson?.hashCode() ?: System.currentTimeMillis().toInt()),
+          builder.build(),
+        )
+      }
+    }
+
+    private fun ensureChannel(context: Context) {
+      val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+      if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+      val channel = NotificationChannel(
+        CHANNEL_ID,
+        "Agent updates",
+        NotificationManager.IMPORTANCE_HIGH,
+      ).apply {
+        description = "Notifications when coding agents need input, approval, or finish a task."
+      }
+      manager.createNotificationChannel(channel)
+    }
   }
 }

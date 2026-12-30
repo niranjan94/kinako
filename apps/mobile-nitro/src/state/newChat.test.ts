@@ -1,6 +1,7 @@
 import { pullRequestComposerContext } from "@t3tools/client-runtime/pull-request-agent-tasks";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
@@ -79,6 +80,15 @@ vi.mock("./preferences.ts", () => ({
 vi.mock("./server.ts", () => ({
   serverEnvironment: { configValueAtom: () => Atom.make(() => saved.config) },
 }));
+vi.mock("./filesystem.ts", () => ({
+  filesystemReadAccessAtom: () => Atom.make(() => () => ({ canReadFiles: true, isPending: false })),
+}));
+vi.mock("./projects.ts", () => ({
+  projectEnvironment: {
+    readFile: ({ input }: { readonly input: { readonly relativePath: string } }) =>
+      input.relativePath === "kinako.json" ? forkFile : upstreamFile,
+  },
+}));
 vi.mock("./threadOutbox.ts", () => ({
   enqueueNewChat,
   pendingTasksAtom: Atom.make([]),
@@ -108,6 +118,7 @@ vi.mock("./threads.ts", () => ({
 import * as drafts from "./composerDrafts.ts";
 import {
   beginNewChatFromPullRequest,
+  defaultWorkspaceModeAtom,
   moveUnsentNewChats,
   newChatDraftAtom,
   newChatSent,
@@ -129,6 +140,13 @@ const lastUsed = {
 };
 const unsentSettings = Atom.make<object>({}).pipe(Atom.keepAlive);
 const queued = Atom.make<object | null>({}).pipe(Atom.keepAlive);
+const absentFile = AsyncResult.success({ exists: false });
+const projectFile = (contents: object) =>
+  AsyncResult.success({ contents: JSON.stringify(contents) });
+const forkFile = Atom.make<AsyncResult.AsyncResult<object, Error>>(absentFile).pipe(Atom.keepAlive);
+const upstreamFile = Atom.make<AsyncResult.AsyncResult<object, Error>>(absentFile).pipe(
+  Atom.keepAlive,
+);
 const projectHasThreads = Atom.make(false).pipe(Atom.keepAlive);
 const outboxReady = Promise.withResolvers<boolean>();
 
@@ -251,6 +269,7 @@ it("starts a new project's first thread in its folder and later ones in a worktr
   saved.config = {
     settings: { ...DEFAULT_SERVER_SETTINGS, defaultThreadEnvMode: "worktree" },
     newProjectsRoot: "/projects",
+    providers: [],
   };
   updateNewChat({ workspaceMode: null });
   await send();
@@ -261,6 +280,26 @@ it("starts a new project's first thread in its folder and later ones in a worktr
     "worktree",
   ]);
   saved.config = null;
+});
+
+it("takes the workspace default from kinako.json, else from t3.json, and waits for either", () => {
+  const read = () =>
+    appAtomRegistry.get(
+      defaultWorkspaceModeAtom(EnvironmentId.make("env"))(ProjectId.make("project")),
+    );
+  const worktree = projectFile({ defaultThreadEnvMode: "worktree" });
+  appAtomRegistry.set(upstreamFile, worktree);
+  appAtomRegistry.set(forkFile, AsyncResult.initial(true));
+  expect(read()).toEqual({ mode: "local", settled: false });
+  appAtomRegistry.set(forkFile, projectFile({}));
+  expect(read()).toEqual({ mode: "local", settled: true });
+  // An older server fails the read of an absent file.
+  appAtomRegistry.set(forkFile, AsyncResult.fail(new Error("ENOENT")));
+  expect(read()).toEqual({ mode: "worktree", settled: true });
+  appAtomRegistry.set(forkFile, absentFile);
+  appAtomRegistry.set(upstreamFile, AsyncResult.waiting(absentFile));
+  expect(read()).toEqual({ mode: "local", settled: false });
+  appAtomRegistry.set(upstreamFile, absentFile);
 });
 
 it("keeps the pull request chip for retry when the outbox could not be read", async () => {

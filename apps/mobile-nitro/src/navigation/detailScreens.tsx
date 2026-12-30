@@ -4,6 +4,12 @@ import { createStackNavigator } from "nitro-ui-navigation";
 import { BrowserPreviewScreen } from "../features/browser/BrowserPreviewScreen.tsx";
 import { LocalPreviewScreen } from "../features/browser/LocalPreviewScreen.tsx";
 import { DevicePreviewScreen } from "../features/devices/DevicePreviewScreen.tsx";
+import { ImportCliHistoryScreen } from "../features/cliImport/ImportCliHistoryScreen.tsx";
+import { ImportCliSessionScreen } from "../features/cliImport/ImportCliSessionScreen.tsx";
+import {
+  ThreadDatabaseScreen,
+  ThreadDatabaseValueScreen,
+} from "../features/database/ThreadDatabaseScreen.tsx";
 import { ThreadGroupEditSheet } from "../features/home/ThreadGroupEditSheet.tsx";
 import { ThreadArrangementSheet } from "../features/home/ThreadArrangementSheet.tsx";
 import { ThreadAttachmentScreen } from "../features/files/AttachmentScreen.tsx";
@@ -99,6 +105,16 @@ export function detailScreens(m: MessageResolver) {
         options={{ title: m(msg("Environment")) }}
       />
       <DetailStack.Screen
+        name="ImportCliSession"
+        component={ImportCliSessionScreen}
+        options={{ title: m(msg("Import CLI session")) }}
+      />
+      <DetailStack.Screen
+        name="ImportCliHistory"
+        component={ImportCliHistoryScreen}
+        options={{ title: m(msg("Import CLI history")) }}
+      />
+      <DetailStack.Screen
         name="Wrapped"
         component={WrappedScreen}
         getId={() => "wrapped"}
@@ -185,6 +201,16 @@ export function detailScreens(m: MessageResolver) {
         name="ThreadTerminal"
         component={ThreadTerminalScreen}
         options={{ title: m(msg("Terminal")) }}
+      />
+      <DetailStack.Screen
+        name="ThreadDatabase"
+        component={ThreadDatabaseScreen}
+        options={{ title: m(msg("Database")) }}
+      />
+      <DetailStack.Screen
+        name="ThreadDatabaseValue"
+        component={ThreadDatabaseValueScreen}
+        options={({ route }) => ({ title: route.params.column })}
       />
       <DetailStack.Screen
         name="ThreadTerminalOutput"

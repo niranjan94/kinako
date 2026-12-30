@@ -1,4 +1,10 @@
+import {
+  COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
+  ComposerContextId,
+  type ReviewCommentContextRecord,
+} from "@t3tools/contracts/composerContext";
 import type { IssueSummary } from "@t3tools/contracts/issue";
+import { sanitizeComposerContextLabel } from "@t3tools/shared/composerContextReferences";
 
 /**
  * How web and mobile hand an issue to an agent. Both seed the same words, so an issue sent from
@@ -30,6 +36,19 @@ export function askAboutIssueContext(issue: HandoffIssue) {
     rangeLabel: field(issue.title),
     text: askAboutIssueContextText(issue),
     diff: "",
+  };
+}
+
+/** The composer context chip for a question about an issue. */
+export function issueComposerContext(issue: HandoffIssue, id: string): ReviewCommentContextRecord {
+  const fields = askAboutIssueContext(issue);
+  return {
+    version: 1,
+    kind: "review-comment",
+    contextId: ComposerContextId.make(id),
+    label: sanitizeComposerContextLabel(issue.displayKey, "issue"),
+    ...fields,
+    text: fields.text.slice(0, COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS),
   };
 }
 

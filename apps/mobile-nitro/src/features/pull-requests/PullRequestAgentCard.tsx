@@ -31,7 +31,7 @@ export function PullRequestAgentCard(props: {
                 ? m(msg("Continue thread"))
                 : m(msg("Work on this in a thread"))
             }
-            icon="bubble.left.and.text.bubble.right"
+            icon="bubble.left.and.bubble.right"
             {...(agent.disabled ? { detail: m(msg("Loading linked threads…")) } : {})}
             onPress={() => void agent.choose("ask")}
           />

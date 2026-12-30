@@ -3,6 +3,7 @@ import {
   conversationSummaryFromHereMessageIds,
   conversationSummaryMarkerIds,
   conversationSummaryOutcome,
+  conversationSummaryUnavailableReason,
   conversationSummaryUpToHereMessageIds,
 } from "@t3tools/client-runtime/state/conversationSummary";
 import {
@@ -33,9 +34,11 @@ export interface ConversationSummaryFeedControls {
     direction: OrchestrationV2ConversationSummaryDirection,
   ) => void;
   readonly restore: (turnItemId: TurnItemId) => void;
-  /** Why "from here" is unavailable for a message, or null when it is offered. A `msg()` string the caller resolves. */
-  readonly fromHereUnavailableReason: (messageId: MessageId) => string | null;
-  readonly upToHereUnavailableReason: (messageId: MessageId) => string | null;
+  /** Why a direction is unavailable for a message, or null when it is offered. A `msg()` string the caller resolves. */
+  readonly unavailableReason: (
+    messageId: MessageId,
+    direction: OrchestrationV2ConversationSummaryDirection,
+  ) => string | null;
   readonly activeProviderThreadId: string | null;
   readonly busy: boolean;
 }
@@ -232,19 +235,16 @@ export function useConversationSummary(input: {
     [input.environmentId, input.threadId, m, restoreSummary],
   );
 
-  const fromHereUnavailableReason = useCallback(
-    (messageId: MessageId) =>
-      !canRewind
-        ? msg("This provider cannot rewind its conversation.")
-        : fromHere.has(messageId)
-          ? null
-          : msg("There is no checkpoint before this message."),
-    [canRewind, fromHere],
-  );
-  const upToHereUnavailableReason = useCallback(
-    (messageId: MessageId) =>
-      upToHere.has(messageId) ? null : msg("There is nothing before this message to summarize."),
-    [upToHere],
+  const unavailableReason = useCallback(
+    (messageId: MessageId, direction: OrchestrationV2ConversationSummaryDirection) =>
+      conversationSummaryUnavailableReason({
+        direction,
+        messageId,
+        canRewind,
+        fromHereMessageIds: fromHere,
+        upToHereMessageIds: upToHere,
+      }),
+    [canRewind, fromHere, upToHere],
   );
 
   const busy = input.threadBusy || summarizing || pending !== null;
@@ -257,20 +257,10 @@ export function useConversationSummary(input: {
         : {
             summarize,
             restore,
-            fromHereUnavailableReason,
-            upToHereUnavailableReason,
+            unavailableReason,
             activeProviderThreadId,
             busy,
           },
-    [
-      activeProviderThreadId,
-      busy,
-      fromHereUnavailableReason,
-      input.enabled,
-      loaded,
-      restore,
-      summarize,
-      upToHereUnavailableReason,
-    ],
+    [activeProviderThreadId, busy, input.enabled, loaded, restore, summarize, unavailableReason],
   );
 }
