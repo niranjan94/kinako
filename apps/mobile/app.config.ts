@@ -459,7 +459,7 @@ const config: ExpoConfig = {
           extraPods: [
             { name: "GoogleUtilities", modular_headers: true },
             { name: "RecaptchaInterop", modular_headers: true },
-            { name: "IrohLib", podspec: "../deps/IrohLib.podspec" },
+            { name: "IrohLib", podspec: "../podspecs/IrohLib.podspec" },
           ],
         },
       },
