@@ -3590,6 +3590,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
             toolName,
             patterns: data.resources,
             metadata: data.metadata,
+            command: stringField(tool?.input, "command"),
           }),
           options: [
             { decision: "cancel", label: "Cancel" },

@@ -98,8 +98,14 @@ describe("evaluateRules", () => {
       },
     ],
     ["an inspection chain", { command: "git status && git diff --stat | head -20" }],
+    ["one command per line", { command: "ls src | grep test\nwc -l src/a.ts" }],
     ["a test run", { command: "vp test run src/a.test.ts 2>&1" }],
     ["a typecheck", { command: "pnpm exec tsc --noEmit" }],
+    ["a search with a quoted pattern", { command: `rg "foo(.*){bar}" src | sort -u` }],
+    ["a one-line git log", { command: "git log --oneline -5" }],
+    ["a folder named like a system one", { command: "ls etc src/*.ts" }],
+    ["a build into the workspace", { command: "go build -C svc -o /work/repo/bin/x ./cmd" }],
+    ["a read outside by command", { command: "head -5 /tmp/scratch/notes.txt" }],
     ["an env-prefixed test", { command: "CI=1 pnpm test" }],
   ])("approves %s by rule over a raw request", (_name, overrides) => {
     expect(evaluateRules(subject(overrides)).type).toBe("allow");
@@ -109,6 +115,26 @@ describe("evaluateRules", () => {
     ["a command substitution", { command: "echo $(cat secrets)" }],
     ["a redirect into a file", { command: "echo hi > notes.txt" }],
     ["an unknown tool", { command: "make deploy" }],
+    ["an unknown tool on a later line", { command: "ls\nmake deploy" }],
+    ["lines hidden by a quote in a comment", { command: 'ls # "\nmake deploy\n# "' }],
+    ["a quoted find action", { command: 'find . "-delete"' }],
+    ["a find action after a quoted newline", { command: 'find . -name "a\nb" -delete' }],
+    ["a find action built by brace expansion", { command: "find . -{print,delete}" }],
+    ["an output file joined to its flag", { command: "sort -oout.txt a.txt" }],
+    ["a program joined to its flag", { command: "git grep -O./run.sh foo" }],
+    ["an env file spelled in fragments", { command: 'cat .e"nv"' }],
+    ["a home credential spelled in fragments", { command: 'cat ~/.s"sh"/id_ed25519' }],
+    ["a safe command redefined as a function", { command: "ls () (rm -rf src); ls" }],
+    ["a Go test runner override", { command: "go test -exec ./run.sh ./pkg" }],
+    ["a Cargo runner override", { command: "cargo test --config runner.toml" }],
+    ["a build written outside the workspace", { command: "go build -o /usr/local/bin/x ./cmd" }],
+    ["a build written beside the workspace", { command: "go build -o /work/repo=x ./cmd" }],
+    ["a crate outside the workspace", { command: "cargo test --manifest-path=~/x/Cargo.toml" }],
+    ["linking a folder into the workspace", { command: "ln -s /usr/local/bin out" }],
+    ["a prompt that reads like a command", { command: "ls", commandIsPrompt: true }],
+    ["a glob over dotfiles", { command: "cat .en*" }],
+    ["printing an env file", { command: "cat .env" }],
+    ["printing a nested env file", { command: "grep KEY apps/web/.env.local" }],
     ["find with -exec", { command: "find . -name '*.log' -exec rm {} ;" }],
     ["sort writing a file", { command: "sort -o ../notes.txt a.txt" }],
     ["a git diff writing a file", { command: "git diff --output=/tmp/x.patch" }],
@@ -139,6 +165,8 @@ describe("evaluateRules", () => {
 describe("splitSimpleCommand", () => {
   it("keeps quoted separators and rejects what it cannot follow", () => {
     expect(splitSimpleCommand(`grep "a|b" file && ls`)).toEqual([`grep "a|b" file`, "ls"]);
+    expect(splitSimpleCommand(`ls a#b\ngrep "#" file`)).toEqual(["ls a#b", `grep "#" file`]);
+    expect(splitSimpleCommand("ls # all")).toBeUndefined();
     expect(splitSimpleCommand("sleep 1 & ls")).toBeUndefined();
     expect(splitSimpleCommand("echo `id`")).toBeUndefined();
     expect(splitSimpleCommand("ls &&")).toBeUndefined();

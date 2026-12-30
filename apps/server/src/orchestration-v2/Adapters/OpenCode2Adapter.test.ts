@@ -2385,6 +2385,52 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       }),
   );
 
+  it.effect("shows the reviewer the shell command OpenCode will run, not its parts", () =>
+    Effect.gen(function* () {
+      const command = "cat a.txt | grep hi > out.txt; wc -l a.txt";
+      const t = toolOf(SESSION, "call_1");
+      const { thread } = yield* openResumed(
+        [
+          ...promptSeq(),
+          ev("session.tool.input.started", { ...t, name: "shell" }),
+          ev("session.tool.called", { ...t, name: "shell", input: { command }, executed: false }),
+          ev("permission.asked", {
+            ...shellAsk,
+            resources: ["cat a.txt", "grep hi > out.txt", "wc -l a.txt"],
+          }),
+          ...permReply(shellAsk.id),
+          ev("permission.asked", {
+            ...shellAsk,
+            id: "per_unknown",
+            source: { ...shellAsk.source, id: "call_unknown" },
+          }),
+          ...permReply("per_unknown"),
+          ev("permission.asked", {
+            ...shellAsk,
+            id: "per_search",
+            action: "grep",
+            resources: ["src/a.ts"],
+          }),
+          ...permReply("per_search"),
+          execOk(),
+        ],
+        { supervised: true },
+      );
+      const turn = yield* thread.startTurn("hi", { runtimePolicy: policy("approval-required") });
+      const known = yield* turn.awaitRequest();
+      assert.equal(known.inspection?.command, command);
+      assert.isUndefined(known.inspection?.truncated);
+      yield* turn.respond({ requestId: known.id, decision: "accept" });
+      const unknown = yield* turn.awaitRequest((r) => r.id !== known.id);
+      assert.isTrue(unknown.inspection?.truncated);
+      yield* turn.respond({ requestId: unknown.id, decision: "accept" });
+      const search = yield* turn.awaitRequest((r) => r.nativeRequestRef?.nativeId === "per_search");
+      assert.isUndefined(search.inspection?.paths);
+      yield* turn.respond({ requestId: search.id, decision: "accept" });
+      yield* turn.awaitTerminal();
+    }),
+  );
+
   it.effect("reads own attachments without asking and keeps asking for another thread's", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
