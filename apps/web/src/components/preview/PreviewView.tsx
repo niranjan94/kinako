@@ -533,9 +533,9 @@ export function PreviewView({
   const handleOpenInBrowser = () => {
     if (!localApi || !url) return;
     // With no connection, or a proxied one whose address is this machine's, nothing here says where
-    // the environment's localhost is.
+    // the environment's localhost is. Only the desktop app connects through a proxy.
     const connection = readPreparedConnection(threadRef.environmentId);
-    if (!connection || connection.proxied !== undefined) {
+    if (isElectron && (!connection || connection.proxied !== undefined)) {
       void openInSystemBrowser(url).catch((error: unknown) => {
         toastManager.add({
           type: "error",
