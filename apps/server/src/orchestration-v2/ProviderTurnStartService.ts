@@ -1964,6 +1964,23 @@ export const layer: Layer.Layer<
       }
       const session = sessionResult.success;
       if (!(yield* isCurrentAttemptInStatus("starting"))) return;
+      // Dispatch refuses to enable security mode on, or switch onto, a provider that cannot enforce
+      // it, but a persisted thread can reach a turn on a now-unsupported provider after an upgrade,
+      // a delegated or queued run, or a restart replay. Refuse the turn before any command can run.
+      if (
+        projection.thread.securityMode != null &&
+        session.providerSession.capabilities.tools.supportsSecurityMode !== true
+      ) {
+        yield* settleStartFailure({
+          signal: "security-mode-unsupported-provider",
+          title: "Security mode is not available on this provider",
+          error: new ProviderTurnStartError({
+            runId,
+            cause: `Provider ${run.providerInstanceId} does not sandbox native execution, so it cannot run this security engagement. Switch to a supported provider or turn security mode off.`,
+          }),
+        });
+        return;
+      }
       // A compaction carries no inline history, so with a full summary still pending the native
       // session holds none of the conversation: compacting it would summarize nothing.
       if (

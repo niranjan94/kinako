@@ -58,6 +58,9 @@ export const FORK_LINUX_APP_ID = "io.niranjan.Kinako";
 /** systemd unit, launchd label stem, and agent slice name for the background service. */
 export const FORK_SERVICE_NAME = "kinako";
 
+/** Docker image name for the security engagement sandbox box; versioned by the box's BoxManager. */
+export const FORK_SECURITY_BOX_IMAGE_NAME = "kinako-security-box";
+
 /**
  * Origin of copied thread links. GitHub Pages serves it from the `gh-pages` branch: a page that
  * opens the thread in the apps, and the applinks entry that lets iOS open them directly.

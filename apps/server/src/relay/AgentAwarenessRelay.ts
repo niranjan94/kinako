@@ -117,6 +117,7 @@ function shouldPublishAgentAwarenessEvent(
     case "thread.marked-unread":
     case "thread.runtime-mode-updated":
     case "thread.interaction-mode-updated":
+    case "thread.security-mode-updated":
     case "run.recap-updated":
     case "run.background-work-cancelled":
     case "run.output-submitted":
@@ -141,6 +142,8 @@ function shouldPublishAgentAwarenessEvent(
     case "context-handoff.updated":
     case "context-transfer.created":
     case "context-transfer.updated":
+    case "finding.added":
+    case "finding.updated":
       return false;
   }
 }

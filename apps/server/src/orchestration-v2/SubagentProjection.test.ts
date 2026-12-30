@@ -103,6 +103,7 @@ function taskFixture() {
 it("starts a subagent child with none of the parent's issue links", () => {
   const parent: OrchestrationV2AppThread = {
     ...makeParentThread(),
+    securityMode: { engagementDir: "engagements/lightnet/2026-12-lightremit-platform" },
     issues: [
       {
         tracker: IssueTrackerKind.make("github"),
@@ -131,6 +132,7 @@ it("starts a subagent child with none of the parent's issue links", () => {
     creationSource: "mcp",
   });
   assert.deepStrictEqual(child.issues ?? [], []);
+  assert.deepStrictEqual(child.securityMode, parent.securityMode);
 });
 
 it("truncates long subagent titles at a grapheme boundary", () => {

@@ -350,6 +350,7 @@ function makeThreadCreatedEvent(input: {
   readonly projectId?: ProjectId;
   readonly delegatedBy?: ThreadId;
   readonly toolOverrides?: ThreadToolOverrides;
+  readonly securityMode?: boolean;
 }) {
   return Effect.gen(function* () {
     const projectId =
@@ -391,6 +392,9 @@ function makeThreadCreatedEvent(input: {
       lastVisitedAt: null,
       deletedAt: null,
       ...(input.toolOverrides === undefined ? {} : { toolOverrides: input.toolOverrides }),
+      ...(input.securityMode === true
+        ? { securityMode: { engagementDir: "engagements/acme/2026-audit" } }
+        : {}),
     };
     return {
       id: yield* input.idAllocator.allocate.event({ threadId: input.threadId }),
@@ -1010,6 +1014,7 @@ function runBrowserAccessScenario(input: {
   readonly mcpServers?: ServerSettingsType["mcpServers"];
   readonly projectMcpServers?: McpServerProjectOverrides;
   readonly disabledAgentMcpServers?: ReadonlyArray<string>;
+  readonly securityMode?: boolean;
 }) {
   return Effect.gen(function* () {
     const state = yield* Ref.make(emptyState);
@@ -1041,6 +1046,7 @@ function runBrowserAccessScenario(input: {
               projectId,
               ...(input.delegatedBy === undefined ? {} : { delegatedBy: input.delegatedBy }),
               ...(input.toolOverrides === undefined ? {} : { toolOverrides: input.toolOverrides }),
+              ...(input.securityMode === undefined ? {} : { securityMode: input.securityMode }),
             }),
           ],
         });
@@ -3414,6 +3420,45 @@ it.effect("ProviderSessionManagerV2 withholds device tools while device support 
       missingProject?.capabilities?.has("device"),
       "agent device access granted device tools with device support off for a missing project",
     );
+  }),
+);
+
+it.effect("ProviderSessionManagerV2 withholds host-reaching tools in security mode", () =>
+  Effect.gen(function* () {
+    const secured = yield* runBrowserAccessScenario({
+      enableAgentBrowserAccess: true,
+      projectOverride: true,
+      enableAgentDeviceAccess: true,
+      enableDeviceSupport: true,
+      securityMode: true,
+    });
+    assert.isDefined(secured);
+    // The box is the sole executor; native browser and device reach the host, so they are withheld.
+    assert.isFalse(secured?.capabilities?.has("preview"), "security mode granted browser tools");
+    assert.isFalse(secured?.capabilities?.has("device"), "security mode granted device tools");
+    assert.equal(secured?.browserToolsAvailable, false);
+    assert.isTrue(secured?.capabilities?.has("security"), "security capability missing");
+    // The registry must not add the default worktree/pull-request/issue grants back: those reach
+    // host git and authenticated remote APIs the box should own.
+    assert.isFalse(secured?.capabilities?.has("worktree"), "security mode granted worktree tools");
+    assert.isFalse(
+      secured?.capabilities?.has("pull-requests"),
+      "security mode granted pull-request tools",
+    );
+    assert.isFalse(secured?.capabilities?.has("issues"), "security mode granted issue tools");
+
+    // The same access grants browser and device without security mode.
+    const open = yield* runBrowserAccessScenario({
+      enableAgentBrowserAccess: true,
+      projectOverride: true,
+      enableAgentDeviceAccess: true,
+      enableDeviceSupport: true,
+    });
+    assert.isTrue(
+      open?.capabilities?.has("preview"),
+      "browser tools missing without security mode",
+    );
+    assert.isTrue(open?.capabilities?.has("device"), "device tools missing without security mode");
   }),
 );
 

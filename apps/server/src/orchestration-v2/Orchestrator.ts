@@ -297,6 +297,7 @@ import * as RunExecutionService from "./RunExecutionService.ts";
 import { makeInterruptResultTurnItem } from "./runInterruptResult.ts";
 import { BackgroundCompactions } from "./BackgroundCompactionService.ts";
 import { ProviderSessionManagerV2 } from "./ProviderSessionManager.ts";
+import { engagementDirShapeError } from "../security/engagementDir.ts";
 import { ProviderSwitchServiceV2 } from "./ProviderSwitchService.ts";
 import {
   isAutomaticCompletionRun,
@@ -969,6 +970,9 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.project.adopt-folder":
     case "thread.runtime-mode.set":
     case "thread.interaction-mode.set":
+    case "thread.security-mode.set":
+    case "thread.finding.add":
+    case "thread.finding.update":
     case "thread.model-selection.set":
     case "provider-session.detach":
     case "message.dispatch":
@@ -5965,6 +5969,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           | "thread.title.regeneration.complete"
           | "thread.runtime-mode.set"
           | "thread.interaction-mode.set"
+          | "thread.security-mode.set"
           | "thread.model-selection.set"
           | "provider.switch";
       }
@@ -6442,9 +6447,51 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const toolOverridesChanged =
       command.type === "thread.tool-overrides.set" &&
       !threadToolOverridesEqual(command.toolOverrides, thread.toolOverrides);
+    // Security mode is inert on a provider that does not deny native execution, so refuse to enable
+    // it on one, or to switch a security thread onto one.
+    if (command.type === "thread.security-mode.set" && command.securityMode !== null) {
+      const caps = yield* providerAdapters.get(thread.providerInstanceId).pipe(
+        Effect.flatMap((adapter) => adapter.getCapabilities()),
+        mapDispatchError(command),
+      );
+      if (caps.tools.supportsSecurityMode !== true) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: `Security mode is not available on provider ${thread.providerInstanceId}. Switch to a provider that sandboxes native execution first.`,
+        });
+      }
+      // The engagement dir is bind-mounted into the box, so reject a clearly bad one before
+      // persisting the flag. The full on-disk symlink/existence check runs fail-closed when the box
+      // is built (BoxManager.ensureBox).
+      const shapeError = engagementDirShapeError(command.securityMode.engagementDir);
+      if (shapeError !== undefined)
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: shapeError.message,
+        });
+    }
+    if (
+      (command.type === "thread.model-selection.set" || command.type === "provider.switch") &&
+      thread.securityMode != null
+    ) {
+      const caps = yield* providerAdapters.get(command.modelSelection.instanceId).pipe(
+        Effect.flatMap((adapter) => adapter.getCapabilities()),
+        mapDispatchError(command),
+      );
+      if (caps.tools.supportsSecurityMode !== true) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: `Provider ${command.modelSelection.instanceId} cannot run a security engagement. Turn off security mode before switching to it.`,
+        });
+      }
+    }
     const needsProviderState =
       toolOverridesChanged ||
       command.type === "thread.runtime-mode.set" ||
+      command.type === "thread.security-mode.set" ||
       command.type === "thread.model-selection.set" ||
       command.type === "provider.switch" ||
       command.type === "thread.archive" ||
@@ -6506,7 +6553,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                   (session) => !session.capabilities.sessions.supportsRuntimeModeSwitchInSession,
                 )
                 .map((session) => session.id)
-            : toolOverridesChanged
+            : toolOverridesChanged || command.type === "thread.security-mode.set"
               ? (providerContext?.providerSessions ?? []).map((session) => session.id)
               : (providerSwitchPlan?.releaseProviderSessionIds ?? []),
     );
@@ -6582,6 +6629,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           commandId: command.commandId,
           commandType: command.type,
           cause: "Tools can change once the thread's current work finishes.",
+        });
+      }
+    }
+    if (command.type === "thread.security-mode.set") {
+      // A session's tools and denies are fixed when it opens. Beyond active runs and requests, a
+      // deferred steer waiting on a pending checkpoint capture could requeue under the new posture,
+      // so block the toggle until that capture settles too.
+      const records = yield* loadProjectionForCommand(
+        command,
+        ["runs", "runtimeRequests"],
+        UNFINISHED_WORK_RECORD_FILTER,
+      );
+      if ((yield* getWorkspaceMoveBlocker(records)) !== null) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Security mode can change once the thread's current work finishes.",
         });
       }
     }
@@ -7315,6 +7379,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return { ...thread, runtimeMode: command.runtimeMode, updatedAt: now };
         case "thread.interaction-mode.set":
           return { ...thread, interactionMode: command.interactionMode, updatedAt: now };
+        case "thread.security-mode.set":
+          return { ...thread, securityMode: command.securityMode, updatedAt: now };
         case "thread.model-selection.set":
         case "provider.switch":
           return {
@@ -7414,6 +7480,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return "thread.runtime-mode-updated" as const;
         case "thread.interaction-mode.set":
           return "thread.interaction-mode-updated" as const;
+        case "thread.security-mode.set":
+          return "thread.security-mode-updated" as const;
         case "thread.model-selection.set":
           return thread.providerInstanceId === command.modelSelection.instanceId
             ? ("thread.model-selection-updated" as const)
@@ -7792,7 +7860,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                           ? "Runtime mode changed."
                           : command.type === "thread.tool-overrides.set"
                             ? "Tools changed."
-                            : "Provider or model selection changed.",
+                            : command.type === "thread.security-mode.set"
+                              ? "Security mode changed."
+                              : "Provider or model selection changed.",
               },
             });
             const pendingEffect = {
@@ -7813,9 +7883,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                           ? "Runtime mode changed."
                           : command.type === "thread.tool-overrides.set"
                             ? "Tools changed."
-                            : "Provider or model selection changed.",
-                // Terminal detaches revoke MCP credentials; reattachments need other detach reasons to preserve them.
-                ...(command.type === "thread.archive" ? { revokeMcpCredential: true } : {}),
+                            : command.type === "thread.security-mode.set"
+                              ? "Security mode changed."
+                              : "Provider or model selection changed.",
+                // Terminal detaches revoke MCP credentials; reattachments need other detach reasons to
+                // preserve them. A security posture change revokes too, so a lingering process cannot
+                // keep a credential whose capability set no longer matches the thread's posture.
+                ...(command.type === "thread.archive" || command.type === "thread.security-mode.set"
+                  ? { revokeMcpCredential: true }
+                  : {}),
               },
             } satisfies PendingOrchestrationEffectV2;
             yield* Ref.update(effects, (existing) => [...existing, pendingEffect]);
@@ -7890,6 +7966,117 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       yield* Ref.update(effects, (existing) => [...existing, pendingEffect]);
     },
   );
+
+  // Findings ride in the full thread projection, so cap per-thread growth to keep the snapshot
+  // bounded. Detailed artifacts belong in the engagement workspace, not the finding records.
+  const MAX_FINDINGS_PER_THREAD = 200;
+
+  const dispatchThreadFinding = Effect.fn("orchestrationV2.dispatch.threadFinding")(function* (
+    command: Extract<
+      OrchestrationV2ServerCommand,
+      { readonly type: "thread.finding.add" | "thread.finding.update" }
+    >,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+  ) {
+    const thread = yield* projectionStore
+      .getThread(command.threadId)
+      .pipe(
+        Effect.mapError(
+          (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
+        ),
+      );
+    if (thread.deletedAt !== null) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: `Thread ${command.threadId} was deleted.`,
+      });
+    }
+    // Findings belong to a security engagement; the thread must still be in security mode.
+    if (thread.securityMode == null) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "Findings can only be recorded on a security engagement thread.",
+      });
+    }
+    const now = yield* DateTime.now;
+    if (command.type === "thread.finding.add") {
+      const ordinal = yield* projectionStore
+        .getNextFindingOrdinal(command.threadId)
+        .pipe(mapDispatchError(command));
+      // Findings are append-only, so the next ordinal equals the current count + 1.
+      if (ordinal > MAX_FINDINGS_PER_THREAD)
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: `This engagement already has the maximum of ${MAX_FINDINGS_PER_THREAD} findings.`,
+        });
+      const { draft } = command;
+      yield* emit(
+        events,
+        command,
+      )({
+        type: "finding.added",
+        threadId: command.threadId,
+        providerInstanceId: thread.providerInstanceId,
+        occurredAt: now,
+        payload: {
+          id: command.findingId,
+          threadId: command.threadId,
+          ordinal,
+          title: draft.title,
+          severity: draft.severity,
+          status: draft.status ?? "open",
+          cvss: draft.cvss ?? null,
+          owasp: draft.owasp ?? [],
+          cwe: draft.cwe ?? null,
+          description: draft.description,
+          affected: draft.affected ?? null,
+          evidence: draft.evidence ?? null,
+          recommendation: draft.recommendation ?? null,
+          createdAt: now,
+          updatedAt: now,
+        },
+      });
+      return;
+    }
+    const existing = yield* projectionStore
+      .getFinding({ threadId: command.threadId, findingId: command.findingId })
+      .pipe(mapDispatchError(command));
+    if (existing === null) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: `Finding ${command.findingId} was not found on thread ${command.threadId}.`,
+      });
+    }
+    const { patch } = command;
+    yield* emit(
+      events,
+      command,
+    )({
+      type: "finding.updated",
+      threadId: command.threadId,
+      providerInstanceId: thread.providerInstanceId,
+      occurredAt: now,
+      payload: {
+        ...existing,
+        title: patch.title ?? existing.title,
+        severity: patch.severity ?? existing.severity,
+        status: patch.status ?? existing.status,
+        cvss: patch.cvss !== undefined ? patch.cvss : existing.cvss,
+        owasp: patch.owasp !== undefined ? patch.owasp : existing.owasp,
+        cwe: patch.cwe !== undefined ? patch.cwe : existing.cwe,
+        description: patch.description ?? existing.description,
+        affected: patch.affected !== undefined ? patch.affected : existing.affected,
+        evidence: patch.evidence !== undefined ? patch.evidence : existing.evidence,
+        recommendation:
+          patch.recommendation !== undefined ? patch.recommendation : existing.recommendation,
+        updatedAt: now,
+      },
+    });
+  });
 
   const dispatchThreadProjectAdoptFolder = Effect.fn(
     "orchestrationV2.dispatch.threadProjectAdoptFolder",
@@ -12606,6 +12793,28 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             }),
         ),
       );
+
+      // A security engagement's children inherit its posture (the engagement travels through
+      // makeSubagentChildThread), so delegation refuses a provider that cannot sandbox native
+      // execution: the child would carry the engagement without enforcing it. A worktree child runs
+      // host git and setup scripts on the host, outside the sandbox, so it is refused too.
+      if (parentProjection.thread.securityMode != null) {
+        if (command.workspaceStrategy?.type === "worktree") {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: `A security engagement cannot delegate a worktree child, which runs host git on the host.`,
+          });
+        }
+        const caps = yield* targetAdapter.getCapabilities().pipe(mapDispatchError(command));
+        if (caps.tools.supportsSecurityMode !== true) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: `Provider ${command.modelSelection.instanceId} cannot run a security engagement, so this security thread cannot delegate to it. Delegate to a provider that sandboxes native execution.`,
+          });
+        }
+      }
 
       const now = command.createdAt ?? (yield* DateTime.now);
       const taskNodeId = idAllocator.derive.delegatedTaskNode({
@@ -21373,6 +21582,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.workspace.move":
       case "thread.runtime-mode.set":
       case "thread.interaction-mode.set":
+      case "thread.security-mode.set":
       case "thread.model-selection.set":
       case "provider.switch":
         yield* dispatchThreadMutation(command, events, effects);
@@ -21420,6 +21630,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       case "thread.pull-request-watch.checks-reopen":
         yield* dispatchThreadMutation(command, events, effects);
+        break;
+      case "thread.finding.add":
+      case "thread.finding.update":
+        yield* dispatchThreadFinding(command, events);
         break;
       case "thread.pull-request-watch.sync":
         yield* dispatchPullRequestWatchSync(command, events, effects);

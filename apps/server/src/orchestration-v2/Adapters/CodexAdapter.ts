@@ -1875,6 +1875,14 @@ export const CODEX_THREAD_CONFIG = {
   "features.concurrent_reasoning_summaries": true,
 } as const;
 
+// A security engagement routes every command and request through the box's MCP toolkit. Turning
+// off the shell tool removes Codex's native command execution; disabling web search removes its
+// one native network tool. The MCP toolkit, including the box, stays available.
+const CODEX_SECURITY_CONFIG = {
+  "features.shell_tool": false,
+  web_search: "disabled",
+} as const;
+
 // Without this feature Codex ignores tools/list_changed, so a thread keeps the MCP tools it started
 // with. It is under development, so Codex would warn about it on every thread.
 const CODEX_MCP_TOOL_REFRESH_CONFIG = {
@@ -2049,6 +2057,7 @@ function codexThreadRuntimeParams(input: {
     ...(input.modelSelection === undefined ? {} : { model: input.modelSelection.model }),
     config: {
       ...CODEX_THREAD_CONFIG,
+      ...(input.runtimePolicy?.securityMode === true ? CODEX_SECURITY_CONFIG : {}),
       ...(input.mcpToolRefresh ? CODEX_MCP_TOOL_REFRESH_CONFIG : {}),
       ...(!input.backgroundCompaction
         ? {}
@@ -3114,6 +3123,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             hasT3Mcp: boolean;
             toolsFingerprint: string;
             loadId: string;
+            securityMode: boolean;
           }
         >();
         // Codex answers thread/archive for an archived thread with "no rollout found".
@@ -3139,6 +3149,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           backgroundCompaction: boolean,
           mcpSession: McpProviderSession.McpProviderSessionConfig | undefined,
           loadId: string,
+          securityMode: boolean,
         ) => {
           beginMcpStartupLoad(id);
           const previous = loadedConfig.get(id);
@@ -3150,6 +3161,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             toolsFingerprint: previous?.toolsFingerprint ?? mcpSession?.tools?.fingerprint ?? "",
             // An in-place resume keeps the environment its shells already have.
             loadId: previous?.loadId ?? loadId,
+            // Fixed when the native thread starts; a toggle rebuilds the session, not the thread.
+            securityMode: previous?.securityMode ?? securityMode,
           });
         };
         /** Codex acceptForSession covers only the exact command or patch, not future commands. */
@@ -9530,7 +9543,15 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           params: Record<string, unknown> & ReturnType<typeof codexThreadRuntimeParams>,
         ) {
           const loadId = loadedConfig.get(threadId)?.loadId ?? String(++loadSequence);
-          const ownedParams = withListenerOwner(params, loadId);
+          // A resume re-sends the thread config, so a security engagement must carry its shell and
+          // web-tool denies forward even when the caller has no runtime policy. A toggle rebuilds
+          // the session, never resumes across one, so the started value holds for the thread's life.
+          const securedParams =
+            loadedConfig.get(threadId)?.securityMode === true &&
+            params.config["features.shell_tool"] !== false
+              ? { ...params, config: { ...params.config, ...CODEX_SECURITY_CONFIG } }
+              : params;
+          const ownedParams = withListenerOwner(securedParams, loadId);
           let startedLoad: McpProviderSessions.StartupLoad | undefined;
           const resume = Effect.acquireUseRelease(
             Effect.sync(() => {
@@ -9593,6 +9614,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   Object.hasOwn(params.config, "features.async_compaction"),
                   mcpSession,
                   loadId,
+                  securedParams.config["features.shell_tool"] === false,
                 );
               }),
             ),
@@ -9729,6 +9751,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   threadId: turnInput.threadId,
                   mcpSession: reloadedSession,
                   mcpServerNames,
+                  // loadedConfig was just cleared, so the policy carries security mode into the reload.
+                  runtimePolicy: turnInput.runtimePolicy,
                   reasoningEffort: codexReasoningEffort(models, turnInput.modelSelection),
                 }),
               }).pipe(withAppServerDeadline("thread/resume"));
@@ -10444,6 +10468,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                           backgroundCompaction,
                           mcpSession,
                           loadId,
+                          threadInput.runtimePolicy?.securityMode === true,
                         );
                       }),
                     ),
@@ -11897,6 +11922,10 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                     threadId: threadInput.providerThread.appThreadId,
                     mcpSession,
                     mcpServerNames,
+                    // Cold rollback has no cached policy; carry security denies so the resume keeps them.
+                    ...(threadInput.runtimePolicy === undefined
+                      ? {}
+                      : { runtimePolicy: threadInput.runtimePolicy }),
                   }),
                 });
               }
@@ -12006,6 +12035,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 forkBackgroundCompaction,
                 mcpSession,
                 loadId,
+                threadInput.runtimePolicy?.securityMode === true,
               );
               let forkedThread = response.thread;
               if (boundary.rollbackTurnCount > 0) {

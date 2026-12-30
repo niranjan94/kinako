@@ -5,6 +5,7 @@ import {
   CommandId,
   EnvironmentId,
   EventId,
+  FindingId,
   MessageId,
   NodeId,
   ProjectId,
@@ -647,6 +648,299 @@ it.effect(
     }).pipe(Effect.provide(layer));
   },
 );
+
+it.effect(
+  "refuses to delegate a security engagement to an ineligible provider or a host worktree",
+  () => {
+    const projectId = ProjectId.make("project:security-delegate");
+    const parentId = ThreadId.make("thread:security-delegate-parent");
+    const ineligibleInstanceId = ProviderInstanceId.make("codex-no-sandbox");
+    const ineligibleAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
+      ...makeStubAdapter(ineligibleInstanceId),
+      getCapabilities: () =>
+        Effect.succeed({
+          ...CodexProviderCapabilities,
+          tools: { ...CodexProviderCapabilities.tools, supportsSecurityMode: false },
+        }),
+    };
+    const layer = makeLayer({ adapters: [makeStubAdapter(codexInstanceId), ineligibleAdapter] });
+
+    return Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("security-delegate:create"),
+        threadId: parentId,
+        projectId,
+        title: "Parent",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.security-mode.set",
+        commandId: CommandId.make("security-delegate:on"),
+        threadId: parentId,
+        securityMode: { engagementDir: "engagements/lightnet/2026-12-lightremit-platform" },
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("security-delegate:first"),
+        threadId: parentId,
+        messageId: MessageId.make("security-delegate:first"),
+        text: "Delegate work",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "web",
+      });
+      const firstRun = (yield* orchestrator.getThreadProjection(parentId)).runs[0]!;
+
+      // The child inherits the engagement, so a provider that cannot sandbox native execution is refused.
+      const outcome = yield* Effect.exit(
+        orchestrator.dispatch({
+          type: "delegated_task.request",
+          commandId: CommandId.make("security-delegate:to-ineligible"),
+          parentThreadId: parentId,
+          parentRunId: firstRun.id,
+          parentNodeId: firstRun.rootNodeId!,
+          task: "Scan the target",
+          modelSelection: { instanceId: ineligibleInstanceId, model: "gpt-5.4" },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          completionWake: "always",
+          createdBy: "agent",
+          creationSource: "mcp",
+        }),
+      );
+      expect(outcome._tag).toBe("Failure");
+      expect((yield* orchestrator.getThreadProjection(parentId)).subagents).toHaveLength(0);
+
+      // Even on an enforcing provider, a worktree child runs host git on the host, so it is refused.
+      const worktreeOutcome = yield* Effect.exit(
+        orchestrator.dispatch({
+          type: "delegated_task.request",
+          commandId: CommandId.make("security-delegate:worktree"),
+          parentThreadId: parentId,
+          parentRunId: firstRun.id,
+          parentNodeId: firstRun.rootNodeId!,
+          task: "Scan the target",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          completionWake: "always",
+          workspaceStrategy: { type: "worktree", baseRef: "HEAD" },
+          createdBy: "agent",
+          creationSource: "mcp",
+        }),
+      );
+      expect(worktreeOutcome._tag).toBe("Failure");
+      expect((yield* orchestrator.getThreadProjection(parentId)).subagents).toHaveLength(0);
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect(
+  "refuses to enable security mode with an engagement dir that escapes the workspace",
+  () => {
+    const projectId = ProjectId.make("project:security-escape");
+    const threadId = ThreadId.make("thread:security-escape");
+    const layer = makeLayer();
+
+    return Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("security-escape:create"),
+        threadId,
+        projectId,
+        title: "Parent",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+
+      const outcome = yield* Effect.exit(
+        orchestrator.dispatch({
+          type: "thread.security-mode.set",
+          commandId: CommandId.make("security-escape:on"),
+          threadId,
+          securityMode: { engagementDir: "../../etc" },
+        }),
+      );
+      expect(outcome._tag).toBe("Failure");
+      // The flag must not be persisted when the engagement dir is rejected.
+      expect(
+        (yield* orchestrator.getThreadProjection(threadId)).thread.securityMode ?? null,
+      ).toBeNull();
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect("records and updates security findings on an engagement thread", () => {
+  const projectId = ProjectId.make("project:findings");
+  const threadId = ThreadId.make("thread:findings");
+  const findingId = FindingId.make("finding:sqli");
+  const layer = makeLayer();
+
+  return Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("findings:create"),
+      threadId,
+      projectId,
+      title: "Engagement",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+    });
+    yield* orchestrator.dispatch({
+      type: "thread.security-mode.set",
+      commandId: CommandId.make("findings:on"),
+      threadId,
+      securityMode: { engagementDir: "engagements/acme" },
+    });
+
+    yield* orchestrator.dispatch({
+      type: "thread.finding.add",
+      commandId: CommandId.make("findings:add"),
+      threadId,
+      findingId,
+      draft: {
+        title: "SQL injection in /login",
+        severity: "high",
+        description: "The login form concatenates the username into the query.",
+      },
+    });
+
+    const added = (yield* orchestrator.getThreadProjection(threadId)).findings ?? [];
+    expect(added).toHaveLength(1);
+    expect(added[0]?.id).toBe(findingId);
+    expect(added[0]?.ordinal).toBe(1);
+    expect(added[0]?.severity).toBe("high");
+    expect(added[0]?.status).toBe("open");
+
+    yield* orchestrator.dispatch({
+      type: "thread.finding.update",
+      commandId: CommandId.make("findings:update"),
+      threadId,
+      findingId,
+      patch: { status: "confirmed", severity: "critical" },
+    });
+
+    const updated = (yield* orchestrator.getThreadProjection(threadId)).findings ?? [];
+    expect(updated).toHaveLength(1);
+    expect(updated[0]?.status).toBe("confirmed");
+    expect(updated[0]?.severity).toBe("critical");
+    // The update keeps the original title and ordinal.
+    expect(updated[0]?.title).toBe("SQL injection in /login");
+    expect(updated[0]?.ordinal).toBe(1);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("refuses to record a finding on a thread that is not a security engagement", () => {
+  const projectId = ProjectId.make("project:no-engagement");
+  const threadId = ThreadId.make("thread:no-engagement");
+  const layer = makeLayer();
+
+  return Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("no-engagement:create"),
+      threadId,
+      projectId,
+      title: "Plain",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+    });
+
+    const outcome = yield* Effect.exit(
+      orchestrator.dispatch({
+        type: "thread.finding.add",
+        commandId: CommandId.make("no-engagement:add"),
+        threadId,
+        findingId: FindingId.make("finding:rejected"),
+        draft: {
+          title: "Should be rejected",
+          severity: "low",
+          description: "No engagement, no finding.",
+        },
+      }),
+    );
+    expect(outcome._tag).toBe("Failure");
+    expect((yield* orchestrator.getThreadProjection(threadId)).findings ?? []).toHaveLength(0);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("keeps same-id findings on different engagement threads separate", () => {
+  const projectId = ProjectId.make("project:finding-isolation");
+  const threadA = ThreadId.make("thread:finding-a");
+  const threadB = ThreadId.make("thread:finding-b");
+  const sharedId = FindingId.make("finding:shared");
+  const layer = makeLayer();
+
+  return Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    for (const [threadId, suffix, title] of [
+      [threadA, "a", "Finding A"],
+      [threadB, "b", "Finding B"],
+    ] as const) {
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make(`isolation:create:${suffix}`),
+        threadId,
+        projectId,
+        title,
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.security-mode.set",
+        commandId: CommandId.make(`isolation:on:${suffix}`),
+        threadId,
+        securityMode: { engagementDir: `engagements/${suffix}` },
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.finding.add",
+        commandId: CommandId.make(`isolation:add:${suffix}`),
+        threadId,
+        findingId: sharedId,
+        draft: { title, severity: "medium", description: title },
+      });
+    }
+
+    // The shared finding id must not let thread B's add overwrite thread A's row.
+    const findingsA = (yield* orchestrator.getThreadProjection(threadA)).findings ?? [];
+    const findingsB = (yield* orchestrator.getThreadProjection(threadB)).findings ?? [];
+    expect(findingsA.map((f) => f.title)).toEqual(["Finding A"]);
+    expect(findingsB.map((f) => f.title)).toEqual(["Finding B"]);
+  }).pipe(Effect.provide(layer));
+});
 
 /** A queued message that Send now moved into the running turn, and named waits on it. */
 const promotedMessage = Effect.gen(function* () {

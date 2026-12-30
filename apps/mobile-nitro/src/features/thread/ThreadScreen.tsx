@@ -828,6 +828,16 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           },
         ]
       : []),
+    ...(projection?.thread.securityMode != null
+      ? [
+          {
+            id: "thread-security-findings",
+            title: m(msg("Security findings")),
+            icon: "exclamationmark.shield",
+            onPress: () => navigation.push("ThreadSecurityFindings", threadRef),
+          },
+        ]
+      : []),
     ...(linkedPullRequests > 0 && !hasLinkedPullRequestOverflow
       ? [
           {

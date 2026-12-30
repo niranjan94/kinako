@@ -48,6 +48,7 @@ import {
   Globe2,
   MessagesSquare,
   Plus,
+  ShieldAlert,
   TerminalSquare,
   Volume2Icon,
   VolumeOffIcon,
@@ -183,6 +184,8 @@ export interface RightPanelTabsProps {
   onAddDevice: () => void;
   /** Absent where subagents are not offered (e.g. non-thread pages). */
   onAddSubagents?: (() => void) | undefined;
+  /** Absent outside a security engagement thread. */
+  onAddSecurityFindings?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   browserAvailable: boolean;
@@ -193,6 +196,7 @@ export interface RightPanelTabsProps {
   pullRequestsAvailable: boolean;
   deviceAvailable: boolean;
   subagentsAvailable?: boolean;
+  securityFindingsAvailable?: boolean;
   subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
   sideChatAvailable?: boolean;
   /** Overrides the default reason while side chats are available but cannot start. */
@@ -224,6 +228,7 @@ const SURFACE_DISABLED_REASONS = {
   pullRequests: msg("This thread has no linked items."),
   device: msg("Devices are only available from a thread."),
   subagents: msg("This thread has no subagents yet."),
+  securityFindings: msg("Findings are only available in a security engagement."),
   sideChat: msg("Side chats start after the first message."),
 } as const;
 
@@ -252,6 +257,7 @@ const SURFACE_UNAVAILABLE_HINTS = {
   pullRequests: msg("No linked items available."),
   device: msg("Available from a thread."),
   subagents: msg("No subagents in this thread yet."),
+  securityFindings: msg("Available in a security engagement."),
   sideChat: msg("Available after the first message."),
 } as const;
 
@@ -380,6 +386,8 @@ function RightPanelEmptyState(props: {
   onAddDevice: () => void;
   /** Absent where subagents are not offered. */
   onAddSubagents?: (() => void) | undefined;
+  /** Absent outside a security engagement thread. */
+  onAddSecurityFindings?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   browserAvailable: boolean;
@@ -390,6 +398,7 @@ function RightPanelEmptyState(props: {
   pullRequestsAvailable: boolean;
   deviceAvailable: boolean;
   subagentsAvailable: boolean;
+  securityFindingsAvailable?: boolean;
   sideChatAvailable: boolean;
   sideChatDisabledReason: string | null;
 }) {
@@ -476,6 +485,19 @@ function RightPanelEmptyState(props: {
             available: props.subagentsAvailable,
             disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.subagents),
             onClick: props.onAddSubagents,
+          },
+        ]
+      : []),
+    ...(props.onAddSecurityFindings
+      ? [
+          {
+            label: msg("Findings"),
+            description: msg("Security findings the agent recorded in this engagement."),
+            icon: ShieldAlert,
+            shortcut: "V",
+            available: props.securityFindingsAvailable ?? true,
+            disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.securityFindings),
+            onClick: props.onAddSecurityFindings,
           },
         ]
       : []),
@@ -704,6 +726,8 @@ function surfaceTitle(
       return resolve(msg("Linked items"));
     case "subagents":
       return resolve(msg("Subagents"));
+    case "security-findings":
+      return resolve(msg("Findings"));
     case "issue":
       // A git host numbers its issues; a tracker with keys of its own, such as Linear, names them.
       return /^\d+$/.test(surface.key) ? `#${surface.key}` : surface.key;
@@ -823,6 +847,8 @@ function SurfaceIcon({
           ) : null}
         </>
       );
+    case "security-findings":
+      return <ShieldAlert className="size-3 shrink-0" />;
     case "issue":
       return <IssueSurfaceIcon surface={surface} environmentId={environmentId} />;
     case "thread":
@@ -1483,6 +1509,18 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           },
         ]
       : []),
+    ...(props.onAddSecurityFindings
+      ? [
+          {
+            label: msg("Findings"),
+            icon: ShieldAlert,
+            shortcut: "V",
+            available: props.securityFindingsAvailable ?? true,
+            disabledReason: messages(SURFACE_DISABLED_REASONS.securityFindings),
+            onClick: props.onAddSecurityFindings,
+          },
+        ]
+      : []),
     ...(props.onAddSideChat
       ? [
           {
@@ -2070,6 +2108,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddPullRequests={props.onAddPullRequests}
             onAddDevice={props.onAddDevice}
             onAddSubagents={props.onAddSubagents}
+            onAddSecurityFindings={props.onAddSecurityFindings}
             onAddSideChat={props.onAddSideChat}
             browserAvailable={props.browserAvailable}
             terminalAvailable={props.terminalAvailable}
@@ -2079,6 +2118,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             pullRequestsAvailable={props.pullRequestsAvailable}
             deviceAvailable={props.deviceAvailable}
             subagentsAvailable={props.subagentsAvailable === true}
+            securityFindingsAvailable={props.securityFindingsAvailable === true}
             sideChatAvailable={props.sideChatAvailable === true}
             sideChatDisabledReason={props.sideChatDisabledReason ?? null}
           />

@@ -104,3 +104,32 @@ it("acts at an administrator's ceiling for a client approved above it", () => {
     ).runtimeModeCeiling,
   ).toBe("auto");
 });
+
+it.effect("offers the security tool only to a security engagement thread", () => {
+  const scope = (
+    thread: McpInvocationContext.McpThreadCaller | undefined,
+    capabilities: ReadonlyArray<McpInvocationContext.McpCapability>,
+  ): McpInvocationContext.McpInvocationScope => ({
+    environmentId: EnvironmentId.make("environment-1"),
+    requestNamespace: "provider-session-1",
+    thread,
+    client: thread === undefined ? { sessionId: "s", label: "c", access: "auto" } : undefined,
+    capabilities: new Set(capabilities),
+    issuedAt: 1,
+  });
+  const securityThread: McpInvocationContext.McpThreadCaller = {
+    threadId: ThreadId.make("thread-1"),
+    providerSessionId: "provider-session-1",
+    providerInstanceId: ProviderInstanceId.make("codex"),
+  };
+  const enabled = (invocation: McpInvocationContext.McpInvocationScope) =>
+    Effect.sync(() => McpInvocationContext.securityEngagementsOnly()).pipe(
+      Effect.provideService(McpInvocationContext.McpInvocationContext, invocation),
+    );
+
+  return Effect.gen(function* () {
+    expect(yield* enabled(scope(securityThread, ["orchestration", "security"]))).toBe(true);
+    expect(yield* enabled(scope(securityThread, ["orchestration"]))).toBe(false);
+    expect(yield* enabled(scope(undefined, ["security"]))).toBe(false);
+  });
+});

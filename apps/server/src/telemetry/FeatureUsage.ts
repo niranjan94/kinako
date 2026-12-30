@@ -42,6 +42,8 @@ const COMMAND_FEATURES: {
   "thread.runtime-mode.set": (command) => use("thread.runtime_mode.set", command.runtimeMode),
   "thread.interaction-mode.set": (command) =>
     use("thread.interaction_mode.set", command.interactionMode),
+  "thread.security-mode.set": (command) =>
+    use("thread.security_mode.set", command.securityMode === null ? "off" : "on"),
   "run.interrupt": () => ({ feature: "run.interrupt" }),
   "queued-message.promote-to-steer": () => ({ feature: "queue.steer" }),
   "queued-run.edit": () => ({ feature: "queue.edit" }),

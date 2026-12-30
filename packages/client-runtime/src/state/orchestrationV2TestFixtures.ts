@@ -97,6 +97,7 @@ export const v2Projection: OrchestrationV2ThreadProjection = {
   checkpoints: [],
   contextHandoffs: [],
   contextTransfers: [],
+  findings: [],
   visibleTurnItems: [],
   updatedAt: v2Now,
 };

@@ -100,6 +100,8 @@ export type T3McpToolSummaryAction =
   | "html-render"
   | "send-to-user"
   | "feedback"
+  | "security-shell"
+  | "security-finding"
   | "tool-search";
 
 export interface T3McpToolDefinition {
@@ -285,6 +287,14 @@ const T3_MCP_TOOL_DEFINITIONS = {
     "worktree-handoff",
   ),
   t3_worktree_status: tool(["Get", "Getting", "Got", "thread worktree status"], "worktree-status"),
+  security_shell: tool(
+    ["Run", "Running", "Ran", "a command in the security box"],
+    "security-shell",
+  ),
+  security_finding: tool(
+    ["Record", "Recording", "Recorded", "a security finding"],
+    "security-finding",
+  ),
   preview_status: tool(["Get", "Getting", "Got", "preview browser status"], "browser", "browser"),
   preview_open: tool(
     ["Open", "Opening", "Opened", "a page in the preview browser"],

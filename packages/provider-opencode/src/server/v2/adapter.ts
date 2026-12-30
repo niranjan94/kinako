@@ -429,8 +429,18 @@ interface SteerAdmission {
 type Rule = Permission.Rule;
 type RulesPolicy = Pick<
   ProviderAdapter.ProviderAdapterRuntimePolicy,
-  "runtimeMode" | "interactionMode" | "workspace"
+  "runtimeMode" | "interactionMode" | "workspace" | "securityMode"
 >;
+
+// A security engagement routes every command and request through the box's MCP toolkit, so the
+// native shell and network tools are denied outright. Appended last, these override any allow.
+const OPENCODE2_SECURITY_DENIED_ACTIONS = [
+  "shell",
+  "execute",
+  "webfetch",
+  "websearch",
+  "codesearch",
+] as const;
 type NativeForm = EventOf<"form.created">["data"]["form"];
 
 interface PendingRequest {
@@ -523,7 +533,7 @@ interface UserToolRules {
   readonly disabledSkills: ReadonlyArray<string>;
 }
 
-const sessionRules = (
+export const sessionRules = (
   policy: RulesPolicy,
   paths: ReadonlyArray<Rule>,
   grants: ReadonlyArray<Rule>,
@@ -559,6 +569,10 @@ const sessionRules = (
     resource: name,
     effect: "deny",
   })),
+  // Security denies come last of all so they override every allow, including full access.
+  ...(policy.securityMode === true
+    ? OPENCODE2_SECURITY_DENIED_ACTIONS.map((action) => rule(action, "deny"))
+    : []),
 ];
 
 const sameRules = (left: ReadonlyArray<Rule> | undefined, right: ReadonlyArray<Rule>) =>

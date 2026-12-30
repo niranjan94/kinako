@@ -44,6 +44,7 @@ export const OpenCodeProviderCapabilities = {
     emitsToolOutput: true,
     supportsMcpTools: true,
     supportsDynamicToolCallbacks: false,
+    supportsSecurityMode: true,
   },
   approvals: {
     supportsCommandApproval: true,
@@ -140,6 +141,7 @@ export const OpenCode2ProviderCapabilities = {
     supportsMcpTools: false,
     supportsDynamicToolCallbacks: false,
     supportsBackgroundWait: true,
+    supportsSecurityMode: true,
   },
   approvals: {
     supportsCommandApproval: true,

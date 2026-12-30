@@ -1242,6 +1242,52 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "security-shell": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Ran ${{ count }} security box command`,
+                other: part`Ran ${{ count }} security box commands`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to run ${{ count }} security box command`,
+                other: part`Tried to run ${{ count }} security box commands`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "security-finding": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Recorded ${{ count }} security finding`,
+                other: part`Recorded ${{ count }} security findings`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to record ${{ count }} security finding`,
+                other: part`Tried to record ${{ count }} security findings`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "thread-list": {
       const count = selected.length;
       label = done

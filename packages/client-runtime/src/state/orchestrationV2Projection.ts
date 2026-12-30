@@ -456,6 +456,7 @@ export function applyOrchestrationV2ProjectionEvent(
     case "thread.metadata-updated":
     case "thread.runtime-mode-updated":
     case "thread.interaction-mode-updated":
+    case "thread.security-mode-updated":
     case "thread.model-selection-updated":
     case "thread.provider-switched":
     case "thread.guest-share-updated":
@@ -629,6 +630,9 @@ export function applyOrchestrationV2ProjectionEvent(
     case "context-transfer.created":
     case "context-transfer.updated":
       return { ...base, contextTransfers: upsertEntity(base.contextTransfers, event.payload) };
+    case "finding.added":
+    case "finding.updated":
+      return { ...base, findings: upsertEntity(base.findings ?? [], event.payload) };
   }
 }
 

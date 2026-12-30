@@ -873,6 +873,17 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
         installPermissionCallback: true,
       } satisfies ClaudeAdapter.ClaudeRuntimeQueryPolicy,
     },
+    {
+      // Deny rules hold even under bypassPermissions, so the native shell and web tools are off.
+      name: "security mode under full access",
+      policy: { runtimeMode: "full-access" as const, securityMode: true },
+      expected: {
+        permissionMode: "bypassPermissions",
+        disallowedTools: ClaudeAdapter.CLAUDE_SECURITY_DISALLOWED_TOOLS,
+        allowDangerouslySkipPermissions: true,
+        installPermissionCallback: false,
+      } satisfies ClaudeAdapter.ClaudeRuntimeQueryPolicy,
+    },
   ] as const)("maps canonical $name policy to Claude query policy", ({ policy, expected }) => {
     const queryPolicy = ClaudeAdapter.claudeRuntimeQueryPolicyForRuntimePolicy(
       ProviderAdapter.ProviderAdapterRuntimePolicy.make({

@@ -178,6 +178,12 @@ export interface SetThreadInteractionModeInput extends ThreadCommandInput {
   readonly interactionMode: ProviderInteractionMode;
 }
 
+export interface SetThreadSecurityModeInput extends ThreadCommandInput {
+  readonly securityMode:
+    | import("@t3tools/contracts/orchestrationV2").OrchestrationV2SecurityMode
+    | null;
+}
+
 export interface SetThreadToolOverridesInput extends ThreadCommandInput {
   readonly toolOverrides: ThreadToolOverrides;
 }
@@ -920,6 +926,17 @@ export const setThreadInteractionMode = Effect.fn("EnvironmentCommands.setThread
       commandId: yield* allocateCommandId(input),
       threadId: input.threadId,
       interactionMode: input.interactionMode,
+    });
+  },
+);
+
+export const setThreadSecurityMode = Effect.fn("EnvironmentCommands.setThreadSecurityMode")(
+  function* (input: SetThreadSecurityModeInput) {
+    return yield* dispatch({
+      type: "thread.security-mode.set",
+      commandId: yield* allocateCommandId(input),
+      threadId: input.threadId,
+      securityMode: input.securityMode,
     });
   },
 );

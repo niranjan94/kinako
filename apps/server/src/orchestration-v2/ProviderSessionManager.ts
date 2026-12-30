@@ -902,7 +902,12 @@ export const layerWithOptions = (
             const configured = resolveAgentTools(settings, thread.projectId, thread.toolOverrides);
             // Compare before shell expansion and OAuth routing so unchanged turns do neither.
             if (configured.fingerprint === fingerprint) return session;
-            const tools = yield* withEnvironmentReferences(threadId, configured);
+            // A refresh re-reads settings; keep a security engagement's user MCP servers stripped,
+            // exactly as the initial prepare does, so a settings change cannot restore them.
+            const tools =
+              thread.securityMode != null
+                ? agentTools([], configured.disabledSkills, configured.disabledAgentMcpServers)
+                : yield* withEnvironmentReferences(threadId, configured);
             const updated = {
               ...session,
               mcpProject: mcpProjectFor(settings, thread),
@@ -939,15 +944,29 @@ export const layerWithOptions = (
               tools: configured,
             } = yield* agentAccessSettings(threadId);
             const routedFingerprint = mcpGatewayEnabled ? configured.fingerprint : undefined;
-            const tools = yield* withEnvironmentReferences(threadId, configured);
-            const capabilities = new Set<import("../mcp/McpInvocationContext.ts").McpCapability>([
-              "orchestration",
-              "worktree",
-              "pull-requests",
-              "issues",
-            ]);
-            if (browserToolsAvailable) capabilities.add("preview");
-            if (deviceToolsAvailable) capabilities.add("device");
+            // Posture decides the whole credential grant, so a read that cannot establish it fails
+            // the prepare (fail-closed) rather than defaulting to full host access for what might be
+            // a security engagement. One authoritative snapshot drives both lineage and posture.
+            const threadForCaps = yield* projectionStore.getThread(threadId).pipe(Effect.orDie);
+            const subagent = threadForCaps.lineage.relationshipToParent === "subagent";
+            const securityMode = threadForCaps.securityMode != null;
+            // A security engagement routes every tool through the box, so the user's own MCP servers,
+            // which can reach the host and network, are dropped along with native browser and device.
+            const tools = securityMode
+              ? agentTools([], configured.disabledSkills, configured.disabledAgentMcpServers)
+              : yield* withEnvironmentReferences(threadId, configured);
+            const grantPreview = browserToolsAvailable && !securityMode;
+            const grantDevice = deviceToolsAvailable && !securityMode;
+            // A security engagement keeps only thread orchestration (and the box, added below). The
+            // worktree, pull-request and issue tools reach host git and authenticated remote APIs, so
+            // they are withheld; the box is the sole executor.
+            const capabilities = new Set<import("../mcp/McpInvocationContext.ts").McpCapability>(
+              securityMode
+                ? ["orchestration"]
+                : ["orchestration", "worktree", "pull-requests", "issues"],
+            );
+            if (grantPreview) capabilities.add("preview");
+            if (grantDevice) capabilities.add("device");
             const backgroundWait = yield* registry.get(providerInstanceId).pipe(
               Effect.flatMap((adapter) => adapter.getCapabilities()),
               Effect.map((adapter) => adapter.tools.supportsBackgroundWait === true),
@@ -956,10 +975,7 @@ export const layerWithOptions = (
             if (Option.getOrElse(backgroundWait, () => false)) {
               capabilities.add("background-wait");
             }
-            const subagent = yield* projectionStore.getThread(threadId).pipe(
-              Effect.map((thread) => thread.lineage.relationshipToParent === "subagent"),
-              Effect.orElseSucceed(() => false),
-            );
+            if (securityMode) capabilities.add("security");
             const existing = yield* mcpSessions.read(threadId);
             if (existing !== undefined) {
               // Reserve before async validation so release cannot revoke between validation and reservation.
@@ -979,13 +995,13 @@ export const layerWithOptions = (
                 resolved !== undefined &&
                 resolved.thread.threadId === threadId &&
                 resolved.thread.providerInstanceId === providerInstanceId &&
-                resolved.capabilities.has("preview") === browserToolsAvailable &&
-                resolved.capabilities.has("device") === deviceToolsAvailable &&
+                resolved.capabilities.has("preview") === grantPreview &&
+                resolved.capabilities.has("device") === grantDevice &&
                 // A failed capability read cannot tell that the live credential is wrong.
                 (Option.isNone(backgroundWait) ||
                   resolved.capabilities.has("background-wait") === backgroundWait.value) &&
-                // A credential issued while the lineage read failed is replaced once it works.
-                (resolved.thread.subagent === true) === subagent
+                (resolved.thread.subagent === true) === subagent &&
+                resolved.capabilities.has("security") === securityMode
               ) {
                 // The credential stays; the user's tools are re-read on
                 // every prepare so a reopened process picks up an edit. Routing reads the
@@ -1022,8 +1038,11 @@ export const layerWithOptions = (
             const credential = yield* mcpSessionRegistry.issue({
               threadId,
               providerInstanceId,
-              browserToolsAvailable,
+              browserToolsAvailable: grantPreview,
               capabilities,
+              // The capability set is the complete grant in security mode; the registry must not add
+              // the default worktree, pull-request and issue capabilities back.
+              exclusiveCapabilities: securityMode,
               subagent,
             });
             yield* mcpSessions.set({

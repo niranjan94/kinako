@@ -860,6 +860,27 @@ const OPENCODE_RESTRICTED_PERMISSIONS = [
   "doom_loop",
 ] as const;
 
+// A security engagement routes every command and request through the box's MCP toolkit, so the
+// native shell and network tools are denied outright. Appended last, these override any allow.
+const OPENCODE_SECURITY_DENIED_PERMISSIONS = [
+  "bash",
+  "webfetch",
+  "websearch",
+  "codesearch",
+] as const;
+
+function openCodeSecurityDenyRules(
+  runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
+): PermissionRuleset {
+  return runtimePolicy.securityMode === true
+    ? OPENCODE_SECURITY_DENIED_PERMISSIONS.map((permission) => ({
+        permission,
+        pattern: "*",
+        action: "deny" as const,
+      }))
+    : [];
+}
+
 /** OpenCode has no OS sandbox; permission rules must enforce non-interactive policies too. */
 export function openCodePermissionRules(
   runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
@@ -872,7 +893,12 @@ export function openCodePermissionRules(
     pattern: name,
     action: "deny" as const,
   }));
-  return [...openCodeRuntimePermissionRules(runtimePolicy), ...skillRules];
+  // Security denies come last of all so they override every allow, including the full-access path.
+  return [
+    ...openCodeRuntimePermissionRules(runtimePolicy),
+    ...skillRules,
+    ...openCodeSecurityDenyRules(runtimePolicy),
+  ];
 }
 
 function openCodeRuntimePermissionRules(

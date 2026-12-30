@@ -93,6 +93,7 @@
     "./threadWorkspace": "./src/threadWorkspace.ts",
     "./usage": "./src/usage.ts",
     "./usageLimitSourceId": "./src/usageLimitSourceId.ts",
+    "./securityMcp": "./src/securityMcp.ts",
     "./vcs": "./src/vcs.ts",
     "./workflow": "./src/workflow.ts",
     "./workspaceFolders": "./src/workspaceFolders.ts",
