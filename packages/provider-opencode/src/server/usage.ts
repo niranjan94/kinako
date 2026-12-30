@@ -107,6 +107,7 @@ function parseOpenCodeMessage(
     timestampMs,
     model,
     ...(rateModel ? { rateModel } : {}),
+    ...(providerId ? { rateProvider: providerId } : {}),
     sessionId: fallback.sessionId || text(message.sessionID),
     totals,
     // OpenCode records zero for unknown rates and paid subscriptions alike, so only its own
@@ -162,9 +163,7 @@ interface CachedRootScan {
 }
 
 const OPENCODE_CACHE_FILE_NAME = "usage-opencode-cache-v1.json";
-const OPENCODE_CACHE_VERSION = 5 as const;
-// Version 4 counted OpenCode 1 fork copies. Its snapshots stay usable unless one repeats a reply.
-const OPENCODE_CACHE_VERSION_BEFORE_FORK_COPIES = 4 as const;
+const OPENCODE_CACHE_VERSION = 6 as const;
 const OPENCODE_DB_NAME_PATTERN = /^opencode(?:-[a-zA-Z0-9_-]+)?\.db$/;
 const PERSIST_DEBOUNCE_MS = 2_000;
 
@@ -196,6 +195,7 @@ type SerializedOpenCodeRecord = readonly [
   timestampMs: number,
   modelIndex: number,
   rateModelIndex: number | null,
+  rateProviderIndex: number | null,
   sessionIndex: number,
   uncachedInputTokens: number,
   cachedInputTokens: number,
@@ -235,6 +235,7 @@ function encodeOpenCodeCache(snapshots: ReadonlyMap<string, CachedDatabaseSnapsh
         record.timestampMs,
         intern(record.model),
         record.rateModel === undefined ? null : intern(record.rateModel),
+        record.rateProvider === undefined ? null : intern(record.rateProvider),
         intern(record.sessionId),
         record.totals.uncachedInputTokens,
         record.totals.cachedInputTokens,
@@ -261,9 +262,8 @@ function decodeOpenCodeCache(document: unknown): Map<string, CachedDatabaseSnaps
     readonly databases?: unknown;
   };
   const strings = root.strings;
-  const beforeForkCopies = root.version === OPENCODE_CACHE_VERSION_BEFORE_FORK_COPIES;
   if (
-    (root.version !== OPENCODE_CACHE_VERSION && !beforeForkCopies) ||
+    root.version !== OPENCODE_CACHE_VERSION ||
     !Array.isArray(strings) ||
     !strings.every((value): value is string => typeof value === "string") ||
     typeof root.databases !== "object" ||
@@ -280,10 +280,9 @@ function decodeOpenCodeCache(document: unknown): Map<string, CachedDatabaseSnaps
       continue;
     }
     const records: UsageRecord[] = [];
-    const usageKeys = new Set<string>();
     let valid = true;
     for (const row of entry.r) {
-      if (!Array.isArray(row) || row.length !== 11) {
+      if (!Array.isArray(row) || row.length !== 12) {
         valid = false;
         break;
       }
@@ -291,6 +290,7 @@ function decodeOpenCodeCache(document: unknown): Map<string, CachedDatabaseSnaps
         timestampMs,
         modelIndex,
         rateModelIndex,
+        rateProviderIndex,
         sessionIndex,
         uncachedInputTokens,
         cachedInputTokens,
@@ -302,11 +302,13 @@ function decodeOpenCodeCache(document: unknown): Map<string, CachedDatabaseSnaps
       ] = row as readonly unknown[];
       const model = stringAt(modelIndex);
       const rateModel = rateModelIndex === null ? undefined : stringAt(rateModelIndex);
+      const rateProvider = rateProviderIndex === null ? undefined : stringAt(rateProviderIndex);
       const sessionId = stringAt(sessionIndex);
       if (
         !isFiniteNumber(timestampMs) ||
         model === undefined ||
         (rateModelIndex !== null && rateModel === undefined) ||
+        (rateProviderIndex !== null && rateProvider === undefined) ||
         sessionId === undefined ||
         !isFiniteNumber(uncachedInputTokens) ||
         !isFiniteNumber(cachedInputTokens) ||
@@ -324,6 +326,7 @@ function decodeOpenCodeCache(document: unknown): Map<string, CachedDatabaseSnaps
         timestampMs,
         model,
         ...(rateModel === undefined ? {} : { rateModel }),
+        ...(rateProvider === undefined ? {} : { rateProvider }),
         sessionId,
         totals: {
           uncachedInputTokens,
@@ -336,14 +339,6 @@ function decodeOpenCodeCache(document: unknown): Map<string, CachedDatabaseSnaps
         speed: "standard",
         dedupeKey,
       });
-      if (beforeForkCopies) {
-        const key = copiedUsageKey(records.at(-1)!);
-        if (usageKeys.has(key)) {
-          valid = false;
-          break;
-        }
-        usageKeys.add(key);
-      }
     }
     if (!valid) continue;
     snapshots.set(dbPath, {
@@ -370,13 +365,6 @@ const loadDiskCacheForStateDir = Effect.fn("openCodeUsageReader.loadDiskCache")(
   );
   for (const [dbPath, snapshot] of decodeOpenCodeCache(document)) {
     if (!dbSnapshotCache.has(dbPath)) dbSnapshotCache.set(dbPath, snapshot);
-  }
-  // Save the checked snapshots under the current version so the check runs once.
-  if (
-    (document as { readonly version?: unknown } | null)?.version ===
-    OPENCODE_CACHE_VERSION_BEFORE_FORK_COPIES
-  ) {
-    yield* schedulePersistForStateDir(stateDir);
   }
 });
 

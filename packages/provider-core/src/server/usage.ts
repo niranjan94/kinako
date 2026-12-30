@@ -16,6 +16,8 @@ export interface UsageRecord {
   readonly timestampMs: number;
   readonly model: string;
   readonly rateModel?: string;
+  /** The inference provider that served the request, as models.dev names it. */
+  readonly rateProvider?: string;
   readonly sessionId: string;
   readonly totals: UsageTokenTotals;
   /** The part of `totals.cacheCreationTokens` written with a 1-hour TTL. */

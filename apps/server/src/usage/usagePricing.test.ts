@@ -3,6 +3,7 @@ import type { UsageSpeed } from "@t3tools/provider-core/server/usage";
 import {
   createOverrideRateTable,
   lookupRate,
+  parseModelsDevRateTable,
   parseRateTable,
   priceUsageWithCacheSavings,
   sameRateTable,
@@ -224,6 +225,91 @@ describe("usage pricing", () => {
         }),
       ).costUsd,
     ).toBeCloseTo(20_000 * 8e-6 + 280_000 * 8e-7 + 1_000 * 3e-5, 12);
+  });
+
+  describe("with models.dev rates", () => {
+    const modelsDev = parseModelsDevRateTable({
+      "host-a": {
+        models: {
+          "open-model": { cost: { input: 0.03, output: 0.3, cache_read: 0.01, cache_write: 0.05 } },
+          "vendor/long-model": {
+            cost: {
+              input: 1,
+              output: 4,
+              cache_read: 0.1,
+              cache_write: 1.25,
+              tiers: [
+                { input: 2, output: 6, tier: { type: "context", size: 32_768 } },
+                { input: 3, output: 9, cache_read: 0.6, tier: { type: "context", size: 200_000 } },
+              ],
+            },
+          },
+        },
+      },
+      "host-b": { models: { "open-model": { cost: { input: 0.64, output: 2 } } } },
+      plan: { models: { "open-model": { cost: { input: 0, output: 0, cache_read: 0 } } } },
+    });
+    const table = parseRateTable({ "open-model": rate(1e-6), "mapped/open-model": rate(2e-6) });
+    const price = (
+      input: { rateProvider?: string; rateModel?: string; reportedCostUsd?: number },
+      overrides = createOverrideRateTable({}),
+      rates = table,
+    ) => {
+      const { costUsd, costSource } = priceUsageWithCacheSavings(
+        rates,
+        { ...record("open-model"), ...input },
+        overrides,
+        modelsDev,
+      );
+      return [Number(costUsd.toFixed(9)), costSource];
+    };
+
+    it("takes the first of override, reported cost, mapped, exact provider and bare name", () => {
+      const all = { rateProvider: "host-a", rateModel: "mapped/open-model" };
+      const overrides = createOverrideRateTable({
+        "open-model": { inputCostPerMillionTokens: 7, outputCostPerMillionTokens: 7 },
+      });
+      expect(price({ ...all, reportedCostUsd: 5 }, overrides)).toEqual([28, "modelPriced"]);
+      expect(price({ ...all, reportedCostUsd: 5 })).toEqual([5, "providerReported"]);
+      expect(price({ ...all, reportedCostUsd: 0 })).toEqual([0, "providerReported"]);
+      expect(price(all)).toEqual([16, "modelPriced"]);
+      expect(price({ ...all, rateModel: "unlisted/open-model" })).toEqual([0.39, "modelPriced"]);
+      expect(price({ rateProvider: "unlisted" })).toEqual([8, "modelPriced"]);
+    });
+
+    it("never borrows another provider's price or a plan's zero", () => {
+      const none = parseRateTable({});
+      const cost = (rateProvider: string) => price({ rateProvider }, undefined, none);
+      expect(cost("host-a")).toEqual([0.39, "modelPriced"]);
+      expect(cost("host-b")).toEqual([3.92, "modelPriced"]);
+      for (const provider of ["plan", "Host-A", "unlisted"]) {
+        expect(cost(provider)).toEqual([0, "unpriced"]);
+      }
+    });
+
+    it("prices long prompts at the highest tier they exceed", () => {
+      const cost = (cachedInputTokens: number) =>
+        priceUsageWithCacheSavings(
+          table,
+          {
+            ...record("vendor/long-model"),
+            rateProvider: "host-a",
+            totals: {
+              uncachedInputTokens: 1_000,
+              cachedInputTokens,
+              cacheCreationTokens: 0,
+              outputTokens: 1_000,
+              reasoningTokens: 0,
+            },
+          },
+          undefined,
+          modelsDev,
+        ).costUsd * 1_000_000;
+      expect(cost(31_768)).toBeCloseTo(1_000 + 3_176.8 + 4_000, 6);
+      // The tier publishes no cache read price, so it keeps the base tier's discount.
+      expect(cost(31_769)).toBeCloseTo(2_000 + 31_769 * 0.2 + 6_000, 6);
+      expect(cost(300_000)).toBeCloseTo(3_000 + 180_000 + 9_000, 6);
+    });
   });
 
   it("treats tables as equal only when every key, alias, speed, cache rate and tier matches", () => {
