@@ -1,3 +1,4 @@
+import { shownAddress } from "@t3tools/shared/irohAddress";
 import { useGT, useMessages } from "gt-react-native";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
@@ -121,7 +122,7 @@ export function LinkedEnvironmentsSection(props: {
   const open = (link: PeerLinkSummary, status: string) =>
     Dialog.alert(
       link.label,
-      [`${accessLabel(link.access, m)} · ${status}`, ...link.urls].join("\n"),
+      [`${accessLabel(link.access, m)} · ${status}`, ...link.urls.map(shownAddress)].join("\n"),
       [
         { text: gt`Close`, style: "cancel" },
         ...(canLink

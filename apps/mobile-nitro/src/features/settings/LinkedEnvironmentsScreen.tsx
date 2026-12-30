@@ -1,3 +1,4 @@
+import { shownAddress } from "@t3tools/shared/irohAddress";
 import { useAtomValue } from "@effect/atom-react";
 import {
   type LinkDraft,
@@ -151,7 +152,7 @@ function LinkedEnvironments({ environmentId, environmentLabel }: SectionProps) {
     ];
     const choice = await showAlert(
       link.label,
-      [`${accessLabel(link.access, m)} · ${status}`, ...link.urls].join("\n"),
+      [`${accessLabel(link.access, m)} · ${status}`, ...link.urls.map(shownAddress)].join("\n"),
       [{ title: m(msg("Close")), style: "cancel" }, ...actions],
     );
     actions[choice - 1]?.run();

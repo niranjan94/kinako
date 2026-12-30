@@ -1,3 +1,4 @@
+import * as Option from "effect/Option";
 import { useAtomValue } from "@effect/atom-react";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import {
@@ -1390,10 +1391,11 @@ function WebhookScheduleDetails(props: {
   const m = useMessages();
   const theme = useTheme();
   const [rotating, setRotating] = useState(false);
-  const connection = useAtomValue(environmentSession.preparedConnectionValueAtom(environmentId));
-  const httpBaseUrl = connection._tag === "Some" ? connection.value.httpBaseUrl : null;
+  const connection = Option.getOrNull(
+    useAtomValue(environmentSession.preparedConnectionValueAtom(environmentId)),
+  );
   const webhook = task?.schedule.type === "webhook" ? task.webhook : undefined;
-  const resolved = webhook ? webhookAddress(webhook, httpBaseUrl, m) : null;
+  const resolved = webhook ? webhookAddress(webhook, connection, m) : null;
   const rotate = async (id: ScheduledTask["id"]) => {
     const choice = await showAlert(
       m(msg("Rotate URL?")),

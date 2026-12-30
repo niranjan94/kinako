@@ -1,3 +1,4 @@
+import * as Option from "effect/Option";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { useAtomValue } from "@effect/atom-react";
@@ -105,11 +106,7 @@ import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { ScheduledRelativeLabel } from "./ScheduledRelativeLabel";
-import {
-  useEnvironment,
-  useEnvironmentHttpBaseUrl,
-  type EnvironmentPresentation,
-} from "../../state/environments";
+import { useEnvironment, type EnvironmentPresentation } from "../../state/environments";
 import {
   useDestinationThreadShells,
   useProjects,
@@ -136,7 +133,7 @@ import { resolvePastedPath } from "@t3tools/shared/path";
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { ManagedNotice } from "../ManagedPolicy";
-import { readEnvironmentScope } from "~/state/session";
+import { readEnvironmentScope, usePreparedConnection } from "~/state/session";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { EnvironmentRow, useEnvironmentTransportLabel } from "./EnvironmentRow";
 import { SettingsGroup } from "./SettingsGroup";
@@ -1387,7 +1384,7 @@ function WebhookEndpointField({
   const canRotate = useAtomValue(
     serverEnvironment.rotateScheduledTaskWebhookToken.permissionAtom(environmentId),
   );
-  const httpBaseUrl = useEnvironmentHttpBaseUrl(environmentId);
+  const connection = Option.getOrNull(usePreparedConnection(environmentId));
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
       target: "webhook URL",
@@ -1407,7 +1404,7 @@ function WebhookEndpointField({
       </p>
     );
   }
-  const { address: url, copyable, note } = webhookAddress(endpoint, httpBaseUrl, messages);
+  const { address: url, copyable, note } = webhookAddress(endpoint, connection, messages);
   const rotateUrl = async () => {
     const confirmed =
       (await requestConfirmDialog(

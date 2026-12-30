@@ -429,7 +429,8 @@ export const prepareBearerConnectionUpdate = Effect.fn(
     entry === null ||
     entry.target._tag !== "BearerConnectionTarget" ||
     Option.isNone(entry.profile) ||
-    !isBearerProfile(entry.profile.value)
+    !isBearerProfile(entry.profile.value) ||
+    isIrohUrl(entry.profile.value.httpBaseUrl)
   ) {
     return yield* new ConnectionBlockedError({
       reason: "configuration",

@@ -59,6 +59,7 @@ import {
   resolveDiscoveredServerUrl,
   resolveExternalServerUrl,
 } from "~/browser/browserTargetResolver";
+import { useOpenInSystemBrowser } from "~/browser/useOpenInSystemBrowser";
 import { environmentCatalog } from "~/connection/catalog";
 import { isElectron } from "~/env";
 import { useEnvironmentSupportsServerBrowser } from "~/state/entities";
@@ -71,7 +72,7 @@ import { previewEnvironment } from "~/state/preview";
 import { usePreviewStreamAccess } from "~/state/previewStream";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { browserMiniPlayerSource, usePreviewMiniPlayerStore } from "~/previewMiniPlayerStore";
-import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
+import { readEnvironmentScope, readPreparedConnection, useEnvironmentScope } from "~/state/session";
 import { startPanelOpen, useRightPanelStore } from "~/rightPanelStore";
 
 import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "~/keybindings";
@@ -235,6 +236,7 @@ export function PreviewView({
   const addImage = useComposerDraftStore((store) => store.addImage);
   const composerRef = useComposerHandleContext();
   const environmentHttpBaseUrl = useEnvironmentHttpBaseUrl(threadRef.environmentId);
+  const openInSystemBrowser = useOpenInSystemBrowser(threadRef.environmentId);
   const open = useAtomCommand(previewEnvironment.open);
   const closePreview = useAtomCommand(previewEnvironment.close, "preview close");
   const environmentLabel = useAtomValue(
@@ -530,6 +532,17 @@ export function PreviewView({
 
   const handleOpenInBrowser = () => {
     if (!localApi || !url) return;
+    // A proxied connection's address is this machine's, so it says nothing about the environment's.
+    if (!isServerTab && readPreparedConnection(threadRef.environmentId)?.proxied !== undefined) {
+      void openInSystemBrowser(url).catch((error: unknown) => {
+        toastManager.add({
+          type: "error",
+          title: gt`Unable to open in browser`,
+          description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
+        });
+      });
+      return;
+    }
     // A desktop tab's localhost is the environment's; the system browser needs its own route there.
     const externalUrl = isServerTab ? url : resolveExternalServerUrl(threadRef.environmentId, url);
     void localApi.shell.openExternal(externalUrl).catch(() => undefined);

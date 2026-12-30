@@ -2,16 +2,19 @@ import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import { formatIrohAddress } from "@t3tools/shared/irohAddress";
 import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import {
+  BearerConnectionCredential,
   BearerConnectionProfile,
   type ConnectionCatalogEntry,
   type ConnectionRoute,
 } from "./catalog.ts";
 import { resolveDirectPairingUrl } from "../environmentAccess.ts";
+import { prepareBearerConnectionUpdate } from "./onboarding.ts";
 import { pullRequestRoutingConnectionKey } from "./pullRequestRoutingPermissions.ts";
 import { BearerConnectionTarget, RelayConnectionTarget } from "./model.ts";
 import {
@@ -175,6 +178,17 @@ describe("iroh routes", () => {
     expect(routeHttpBaseUrl(moved[1]!)).toBe(hinted);
     expect(connectionRouteAddress(moved[1]!)).toBe(`iroh://${HOST.slice(0, 10)}…`);
   });
+
+  it.effect("refuses to replace a paired iroh address with another one", () =>
+    Effect.gen(function* () {
+      const error = yield* prepareBearerConnectionUpdate({
+        input: { environmentId: ENVIRONMENT_ID, httpBaseUrl: "http://100.64.0.2:3773" },
+        entry: Option.some(entryWithRoutes(entry, [direct("paired", `iroh://${HOST}`), LAN])),
+        credential: Option.some(new BearerConnectionCredential({ token: "token" })),
+      }).pipe(Effect.flip);
+      expect(error).toMatchObject({ reason: "configuration" });
+    }),
+  );
 
   it("refreshes a paired iroh route in place when the host's hints change", () => {
     const paired = direct("paired", `iroh://${HOST}`);
