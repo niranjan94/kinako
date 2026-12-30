@@ -114,6 +114,7 @@ export function createDatabaseBrowser<R, ER>(
       if (scope.kind === "databases") {
         patch({ scope, metadata: null, databaseName: undefined, result: null, tablePage: null });
         await closeQuery();
+        if (!mounted) return;
       } else patch({ scope, metadata: null, databaseName: database });
       const metadata = unwrap(
         await runAtomCommand(registry, state.introspect, {
@@ -129,6 +130,7 @@ export function createDatabaseBrowser<R, ER>(
       const { connection, tablePage, result } = current;
       if (connection === null) return;
       await closeQuery();
+      if (!mounted) return;
       const data = unwrap(
         await runAtomCommand(registry, state.browseTable, {
           environmentId,
@@ -197,6 +199,7 @@ export function createDatabaseBrowser<R, ER>(
         if (connection === null) return;
         patch({ tablePage: null });
         await closeQuery();
+        if (!mounted) return;
         const id = DatabaseQueryId.make(newQueryId());
         queryId = id;
         const result = unwrap(

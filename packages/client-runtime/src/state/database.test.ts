@@ -126,4 +126,13 @@ it("releases the previous query before running another, and a query that outlive
   ]);
   expect(calls.slice(4)).toContain("close:query-2");
   expect(calls).not.toContain("execute:query-3");
+
+  // Leaving while the previous query is still being released starts nothing new.
+  const remount = browser.mount();
+  await browser.execute("SELECT 4");
+  const abandoned = browser.execute("SELECT 5");
+  remount();
+  await abandoned;
+  expect(calls).toContain("execute:query-3");
+  expect(calls).not.toContain("execute:query-4");
 });

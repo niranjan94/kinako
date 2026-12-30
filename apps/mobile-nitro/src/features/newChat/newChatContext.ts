@@ -180,13 +180,13 @@ export function useNewChatContext(draft: NewChatDraft) {
       : defaultWorkspaceModeAtom(project.environmentId)(project.id),
   );
   const workspaceMode = canWorktree ? (draft.workspaceMode ?? defaultWorkspaceMode.mode) : "local";
+  // Until the project's file is read, a connected draft without its own choice cannot start.
+  const workspaceModeSettled =
+    !canWorktree || draft.workspaceMode !== null || defaultWorkspaceMode.settled;
   // A new worktree starts from the default branch, as apps/mobile's fillNewTaskWorkspaceBranch:
   // not before the project's file is read, which may choose the current checkout instead.
   const baseBranch =
-    draft.baseBranch ??
-    (draft.workspaceMode !== null || defaultWorkspaceMode.settled
-      ? (defaultBranch ?? currentBranch)
-      : null);
+    draft.baseBranch ?? (workspaceModeSettled ? (defaultBranch ?? currentBranch) : null);
   const startFromOrigin =
     isGitRepo &&
     (draft.startFromOrigin ?? projectSettingsOf(config, project).newWorktreesStartFromOrigin);
@@ -215,6 +215,7 @@ export function useNewChatContext(draft: NewChatDraft) {
     defaultBranch,
     canWorktree,
     workspaceMode,
+    workspaceModeSettled,
     baseBranch,
     startFromOrigin,
     repositoryChoices: repositories.choices,

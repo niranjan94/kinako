@@ -64,10 +64,13 @@ export function resolveCompatibleRuntimeMode(
       ? runtimeModeOptions.filter((mode) => supportedRuntimeModes.includes(mode))
       : runtimeModeOptions;
   // Auto and host review rank the same; switching providers trades one for the other.
-  const sameRank = modes.find((mode) => runtimeModeRank(mode) === runtimeModeRank(runtimeMode));
+  const rank = runtimeModeRank(runtimeMode);
+  const sameRank = modes.find((mode) => runtimeModeRank(mode) === rank);
+  // A provider policy can rule out the narrow modes; never trade up to one that allows more.
+  const narrower = modes.find((mode) => runtimeModeRank(mode) < rank);
   return {
     modes,
-    mode: modes.includes(runtimeMode) ? runtimeMode : (sameRank ?? modes[0] ?? runtimeMode),
+    mode: modes.includes(runtimeMode) ? runtimeMode : (sameRank ?? narrower ?? runtimeMode),
   };
 }
 

@@ -35,6 +35,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   compatibleRuntimeModeForChoices,
+  runtimeModeLabel,
   runtimeModeChoicesForSupportedModes,
 } from "@t3tools/client-runtime/runtime-mode-choices";
 import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
@@ -587,9 +588,6 @@ function ScheduledTaskEditor(props: {
     clampManagedRuntimeMode(config?.managedPolicy, draft.runtimeMode) ?? draft.runtimeMode,
     allowedRuntimeModes,
   );
-  const runtimeModeLabel =
-    allowedRuntimeModes.find((choice) => choice.mode === effectiveRuntimeMode)?.label ??
-    effectiveRuntimeMode;
 
   // Bumped when the form replaces text programmatically (e.g. webhook prompt or project switch).
   const [promptRevision, setPromptRevision] = useState(0);
@@ -754,9 +752,7 @@ function ScheduledTaskEditor(props: {
                 baseRef: worktreeBaseRef,
                 startFromOrigin: currentDraft.startFromOrigin,
               },
-      runtimeMode:
-        clampManagedRuntimeMode(config?.managedPolicy, currentDraft.runtimeMode) ??
-        currentDraft.runtimeMode,
+      runtimeMode: effectiveRuntimeMode,
       interactionMode: task?.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
       ...(offersGateScripts ? { gateScript: currentDraft.gateScript.trim() || null } : {}),
       creationSource: task?.creationSource ?? "mobile",
@@ -958,7 +954,7 @@ function ScheduledTaskEditor(props: {
         />
         <ValueRow
           label={m(msg("Permissions"))}
-          value={m(runtimeModeLabel)}
+          value={m(runtimeModeLabel(effectiveRuntimeMode))}
           chevron="menu"
           disabled={disabled || allowedRuntimeModes.length <= 1}
           menu={

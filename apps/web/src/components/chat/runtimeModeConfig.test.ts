@@ -44,6 +44,11 @@ describe("resolveCompatibleRuntimeMode", () => {
     expect(resolveCompatibleRuntimeMode("host-auto", cursor).mode).toBe("auto");
     expect(resolveCompatibleRuntimeMode("auto-accept-edits", kiro).mode).toBe("approval-required");
     expect(resolveCompatibleRuntimeMode("host-auto", undefined).mode).toBe("host-auto");
+    // Codex requirements that allow only the workspace-write sandbox.
+    const workspaceWrite = ["auto-accept-edits", "auto", "host-auto"] as const;
+    expect(resolveCompatibleRuntimeMode("approval-required", workspaceWrite).mode).toBe(
+      "approval-required",
+    );
   });
 });
 

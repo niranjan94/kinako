@@ -29,7 +29,7 @@ import { environmentPresentations, environmentShell } from "../../state/environm
 import { moveUnsentNewChats } from "../../state/newChat.ts";
 import { projectEnvironment, projectGroupsAtom } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
-import { environmentSession, sessionHasScope } from "../../state/server.ts";
+import { environmentSession, sessionHasScope, useEnvironmentScope } from "../../state/server.ts";
 import { environmentThreadShells, readUnloadedThreadCount } from "../../state/threads.ts";
 import { ContextMenu } from "../../ui/ContextMenu.tsx";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
@@ -291,6 +291,7 @@ export function ProjectScreen() {
 
 /** apps/mobile's CheckoutPathEditor: points a checkout at another folder, keeping its threads. */
 function CheckoutPathRows(props: {
+  readonly environmentId: EnvironmentProject["environmentId"];
   readonly path: string;
   readonly busy: boolean;
   readonly disabled: boolean;
@@ -299,12 +300,14 @@ function CheckoutPathRows(props: {
 }) {
   const m = useMessages();
   const [draft, setDraft] = useState<string | null>(null);
+  const allowed = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
+  const disabled = props.disabled || !allowed;
   if (draft === null) {
     return (
       <ActionRow
         icon="folder"
         title={m(msg("Change path"))}
-        disabled={props.disabled}
+        disabled={disabled}
         onPress={() => setDraft(props.path)}
       />
     );
@@ -332,7 +335,7 @@ function CheckoutPathRows(props: {
         icon="checkmark.circle"
         title={m(msg("Save"))}
         busy={props.busy}
-        disabled={props.disabled || next === "" || next === props.path}
+        disabled={disabled || next === "" || next === props.path}
         onPress={() =>
           void props.onSave(next).then((saved) => {
             if (saved) setDraft(null);
@@ -472,6 +475,7 @@ function ProjectOverview(props: {
           />,
           <CheckoutPathRows
             key={`${member.environmentId}:${member.id}:path`}
+            environmentId={member.environmentId}
             path={member.workspaceRoot}
             busy={pending}
             disabled={pending || !connected(member)}

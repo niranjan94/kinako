@@ -53,38 +53,8 @@ function isAndroidLiveUpdateSettingsSupported(): boolean {
   }
 }
 
-/** Settings → Notifications: Device Notifications and iOS Live Activities / Android Live Updates. */
-export function NotificationsScreen() {
-  const m = useMessages();
-  if (!hasCloudPublicConfig()) {
-    return (
-      <SettingsPage>
-        <Note>{m(msg`Notifications require ${{ product: "T3 Connect" }} in this app build.`)}</Note>
-      </SettingsPage>
-    );
-  }
-  return <ConfiguredNotificationsScreen />;
-}
-
-function ConfiguredNotificationsScreen() {
-  const m = useMessages();
-  const account = useAtomValue(cloudAccountAtom);
-  const accountLoaded = useAtomValue(cloudAccountLoadedAtom);
-  const registration = useAtomValue(pushRegistrationAtom);
-  const preferences = useAtomValue(preferencesAtom);
-  const preferencesLoaded = useAtomValue(preferencesLoadedAtom);
-  const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
+function useNotificationPermission() {
   const [permission, setPermission] = useState<NotificationPermission | "checking">("checking");
-  const [requesting, setRequesting] = useState(false);
-  const [liveActivityUpdating, setLiveActivityUpdating] = useState(false);
-  const [savingOnlyWhenNeeded, setSavingOnlyWhenNeeded] = useState(false);
-  const liveActivityWriteInFlight = useRef(false);
-
-  const isAndroid = Platform.OS === "android";
-  const supportsAndroidLiveUpdateSettings = isAndroidLiveUpdateSettingsSupported();
-  const isSignedIn = account !== null;
-  const environmentCount = catalog.entries.size;
-
   useEffect(() => {
     let current = true;
     const read = () =>
@@ -100,6 +70,79 @@ function ConfiguredNotificationsScreen() {
       stop();
     };
   }, []);
+  return [permission, setPermission] as const;
+}
+
+const alertDisableNotifications = () =>
+  alertOpenSettings(
+    mNow(msg("Disable notifications")),
+    mNow(msg`Open system Settings to disable notifications for ${{ product: FORK_DISPLAY_NAME }}.`),
+  );
+
+/** Without T3 Connect nothing is pushed here; only notifications this app posts itself arrive. */
+function LocalNotificationsScreen() {
+  const m = useMessages();
+  const [permission, setPermission] = useNotificationPermission();
+  const [requesting, setRequesting] = useState(false);
+  const enable = async () => {
+    if (permission === "denied") {
+      await alertOpenSettings(
+        mNow(msg("Notifications disabled")),
+        mNow(msg("Notifications were denied for this app. Open Settings to enable them.")),
+      );
+      return;
+    }
+    setRequesting(true);
+    const next = await requestNotificationPermission().catch(() => null);
+    setRequesting(false);
+    if (next === null) {
+      void showAlert(
+        mNow(msg("Notifications unavailable")),
+        mNow(msg("Could not request notification permission.")),
+      );
+      return;
+    }
+    setPermission(next);
+  };
+  return (
+    <SettingsPage>
+      <GroupedSection>
+        <ToggleRow
+          title={m(msg("Device Notifications"))}
+          description={m(msg("When a thread's snooze ends while the app is open"))}
+          value={permission === "checking" ? null : permission === "granted"}
+          disabled={requesting}
+          onChange={(value) => void (value ? enable() : alertDisableNotifications())}
+        />
+      </GroupedSection>
+    </SettingsPage>
+  );
+}
+
+/** Settings → Notifications: Device Notifications and iOS Live Activities / Android Live Updates. */
+export function NotificationsScreen() {
+  if (!hasCloudPublicConfig()) return <LocalNotificationsScreen />;
+  return <ConfiguredNotificationsScreen />;
+}
+
+function ConfiguredNotificationsScreen() {
+  const m = useMessages();
+  const account = useAtomValue(cloudAccountAtom);
+  const accountLoaded = useAtomValue(cloudAccountLoadedAtom);
+  const registration = useAtomValue(pushRegistrationAtom);
+  const preferences = useAtomValue(preferencesAtom);
+  const preferencesLoaded = useAtomValue(preferencesLoadedAtom);
+  const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
+  const [permission, setPermission] = useNotificationPermission();
+  const [requesting, setRequesting] = useState(false);
+  const [liveActivityUpdating, setLiveActivityUpdating] = useState(false);
+  const [savingOnlyWhenNeeded, setSavingOnlyWhenNeeded] = useState(false);
+  const liveActivityWriteInFlight = useRef(false);
+
+  const isAndroid = Platform.OS === "android";
+  const supportsAndroidLiveUpdateSettings = isAndroidLiveUpdateSettingsSupported();
+  const isSignedIn = account !== null;
+  const environmentCount = catalog.entries.size;
 
   const promptSignInForLiveActivities = async () => {
     const choice = await showAlert(
@@ -165,12 +208,7 @@ function ConfiguredNotificationsScreen() {
       void enableNotifications();
       return;
     }
-    void alertOpenSettings(
-      mNow(msg("Disable notifications")),
-      mNow(
-        msg`Open system Settings to disable notifications for ${{ product: FORK_DISPLAY_NAME }}.`,
-      ),
-    );
+    void alertDisableNotifications();
   };
 
   const onOnlyWhenNeededChange = async (notificationsOnlyWhenNeeded: boolean) => {

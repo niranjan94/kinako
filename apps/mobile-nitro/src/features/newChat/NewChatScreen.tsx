@@ -359,6 +359,8 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
     const ready = environmentId !== null && readEnvironmentReady(environmentId);
     if (ready && branchesResult._tag === "Initial" && project !== null && !isScratchDraft)
       return m(msg("Still reading the project's branches."));
+    if (ready && !context.workspaceModeSettled)
+      return m(msg("Still reading the project's settings."));
     if (workspaceMode === "worktree" && isGitRepo && baseBranch === null)
       return m(msg("Choose a base branch before creating a worktree."));
     setSubmitting(true);

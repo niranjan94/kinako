@@ -74,6 +74,13 @@ describe("managed runtime mode limits", () => {
     expect(
       compatibleRuntimeModeForChoices("host-auto", choices(["approval-required", "full-access"])),
     ).toBe("approval-required");
+    // Codex requirements that allow only the workspace-write sandbox.
+    expect(
+      compatibleRuntimeModeForChoices(
+        "approval-required",
+        choices(["auto-accept-edits", "auto", "host-auto"]),
+      ),
+    ).toBe("approval-required");
   });
 });
 

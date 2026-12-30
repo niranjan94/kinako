@@ -10,6 +10,7 @@ import {
 } from "react";
 import { registerApp, ScrollView, ScrollViewContent, Text } from "nitro-ui-renderer";
 
+import { hasCloudPublicConfig } from "./cloud/config.ts";
 import {
   markPerf,
   markStartupPhase,
@@ -88,7 +89,7 @@ const appLoad = import("./platform/intlPolyfills.ts")
     ]): Promise<AppLoad> => {
       const prewarmStops: Array<() => void> = [];
       const prewarmedShells = new Set<string>();
-      let cloudStarted = false;
+      let cloudStarted = !hasCloudPublicConfig();
       let cloudFallbackTimer: ReturnType<typeof setTimeout> | undefined;
       let stopLiveListener: (() => void) | undefined;
 

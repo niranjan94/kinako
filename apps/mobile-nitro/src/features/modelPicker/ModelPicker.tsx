@@ -10,6 +10,7 @@ import {
 } from "@t3tools/client-runtime/model-traits";
 import {
   compatibleRuntimeModeForChoices,
+  runtimeModeLabel,
   resolveNewThreadRuntimeMode,
   type RuntimeModeChoice,
   runtimeModeChoicesForSupportedModes,
@@ -649,9 +650,6 @@ function OptionsCardView(props: { readonly state: OptionsState; readonly bottomI
   const { state } = props;
 
   const hairline = themeColorWithAlpha(theme.foreground, theme.appearance === "dark" ? 0.1 : 0.08);
-  const runtimeLabel = state.runtimeModes.find(
-    (choice) => choice.mode === state.runtimeMode,
-  )?.label;
   const runtimeTitle = m(msg({ context: "agent permission mode setting" })`Runtime`);
 
   const rows: Array<{ readonly key: string; readonly node: ReactNode }> = [];
@@ -697,7 +695,7 @@ function OptionsCardView(props: { readonly state: OptionsState; readonly bottomI
       node: (
         <OptionMenuRow
           label={runtimeTitle}
-          value={runtimeLabel === undefined ? state.runtimeMode : m(runtimeLabel)}
+          value={m(runtimeModeLabel(state.runtimeMode))}
           items={state.runtimeModes.map((choice) => ({
             id: choice.mode,
             title: m(choice.label),

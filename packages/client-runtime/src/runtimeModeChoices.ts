@@ -102,6 +102,15 @@ export function resolveNewThreadRuntimeMode(
     : defaultMode;
 }
 
+/** A mode's own label, also for one the provider does not offer. */
+export function runtimeModeLabel(mode: RuntimeMode): string | Msg {
+  return RUNTIME_MODE_CHOICES.find((choice) => choice.mode === mode)!.label;
+}
+
+/**
+ * The mode to use with another provider. A provider policy can rule out the narrow modes, so when
+ * every offered mode allows more than the chosen one, the choice stays; the server runs it supervised.
+ */
 export function compatibleRuntimeModeForChoices(
   runtimeMode: RuntimeMode,
   choices: ReadonlyArray<{ readonly mode: RuntimeMode }>,
@@ -110,7 +119,7 @@ export function compatibleRuntimeModeForChoices(
   const rank = runtimeModeRank(runtimeMode);
   return (
     choices.find((choice) => runtimeModeRank(choice.mode) === rank)?.mode ??
-    choices[0]?.mode ??
+    choices.find((choice) => runtimeModeRank(choice.mode) < rank)?.mode ??
     runtimeMode
   );
 }
