@@ -55,6 +55,8 @@ describe("parseAppLink", () => {
       screen: { name: "Environment", environmentId: "env" },
     });
     expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://wrapped`)).toEqual({ kind: "wrapped" });
+    // Connect is not built into this fork.
+    expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://connect-onboarding`)).toBeNull();
     expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://workflows`)).toEqual({ kind: "workflows" });
     expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://workflows/env/run`)).toEqual({
       kind: "workflow-run",

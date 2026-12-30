@@ -1,3 +1,4 @@
+import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
 import {
   matrixState,
@@ -380,7 +381,10 @@ function ServerPage(props: {
               title={agent.label}
               note={
                 agent.unsupported
-                  ? { tone: "muted", text: msg("Uses SSE, which T3 Code doesn't support.") }
+                  ? {
+                      tone: "muted",
+                      text: msg`Uses SSE, which ${{ product: FORK_DISPLAY_NAME }} doesn't support.`,
+                    }
                   : null
               }
               {...(single ? {} : { value: m(toolAgentWhere(agent)) })}

@@ -1,3 +1,4 @@
+import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { useAtomValue } from "@effect/atom-react";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -870,7 +871,7 @@ const UserMessage = memo(function UserMessage(props: {
             color={theme.muted}
             layout={USER_ATTRIBUTION_LAYOUT}
           >
-            {m(msg("Sent by T3 Code"))}
+            {m(msg`Sent by ${{ app: FORK_DISPLAY_NAME }}`)}
           </Text>
         ) : presentation.attribution === "guest" ? (
           <GuestMessageName name={presentation.guestName ?? m(msg("Guest"))} />

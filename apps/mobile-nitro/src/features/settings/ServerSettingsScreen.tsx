@@ -1,3 +1,4 @@
+import { FORK_DISPLAY_NAME, FORK_PROJECT_FILE_NAME } from "@t3tools/shared/forkBrand";
 import { useEnvironmentSymbol } from "../../state/environmentSymbol.ts";
 import {
   T3_TOOLS_TITLE,
@@ -147,7 +148,7 @@ const WORKSPACE_CHOICES: ReadonlyArray<Choice<ThreadEnvMode | null>> = [
   {
     value: null,
     title: msg({ context: "use the inherited value" })`Inherit`,
-    description: msg("Use the repository's t3.json, or the current checkout."),
+    description: msg`Use the repository's ${{ file: FORK_PROJECT_FILE_NAME }} or t3.json, or the current checkout.`,
   },
   {
     value: "local",
@@ -201,7 +202,7 @@ const SUBMODULE_CHOICES: ReadonlyArray<Choice<WorktreeSubmodules | null>> = [
   {
     value: null,
     title: msg({ context: "use the inherited value" })`Inherit`,
-    description: msg("Use the repository's t3.json, or initialize recursively."),
+    description: msg`Use the repository's ${{ file: FORK_PROJECT_FILE_NAME }} or t3.json, or initialize recursively.`,
   },
   {
     value: "recursive",
@@ -1175,7 +1176,7 @@ function MaintenanceSections(props: {
 const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   readonly mode: AgentFeedbackMode;
   readonly title: string;
-  readonly description: string;
+  readonly description: string | Msg;
 }> = [
   { mode: "off", title: msg("Off"), description: msg("Agents send no feedback to the T3 team.") },
   {
@@ -1186,7 +1187,7 @@ const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   {
     mode: "auto",
     title: msg("Automatic"),
-    description: msg("Agents also report T3 Code problems they hit on their own."),
+    description: msg`Agents also report ${{ product: FORK_DISPLAY_NAME }} problems they hit on their own.`,
   },
 ];
 

@@ -1,3 +1,4 @@
+import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
@@ -163,7 +164,7 @@ export function WrappedScreen() {
     ready: null,
     loading: m(msg("reading…")),
     offline: m(msg("offline")),
-    outdated: m(msg("update T3 Code there")),
+    outdated: m(msg`update ${{ product: FORK_DISPLAY_NAME }} there`),
     denied: m(msg("no access to its history")),
     failed: m(msg("could not be read")),
   };
@@ -228,7 +229,9 @@ export function WrappedScreen() {
               }}
             >
               <Text fontSize={46} fontWeight="bold" color={START.ink} layout={{ maxWidth: 300 }}>
-                {isTooFew ? m(msg("Not enough prompts.")) : m(msg("Your year in T3 Code."))}
+                {isTooFew
+                  ? m(msg("Not enough prompts."))
+                  : m(msg`Your year in ${{ product: FORK_DISPLAY_NAME }}.`)}
               </Text>
               <View layout={{ height: 18 }} />
               <T3Reflection />

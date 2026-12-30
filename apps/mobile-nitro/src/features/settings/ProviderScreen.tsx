@@ -1,3 +1,4 @@
+import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { useAtomValue } from "@effect/atom-react";
 import {
   canManageProviderAccount,
@@ -438,7 +439,7 @@ function ProviderDetail(props: {
               footer={
                 (row.driver === "grok" ? provider?.unavailableReason : undefined) ??
                 m(
-                  msg`This provider uses ${{ driver: String(row.driver) }}, which this version of T3 Code doesn't include. Its settings are kept.`,
+                  msg`This provider uses ${{ driver: String(row.driver) }}, which this version of ${{ product: FORK_DISPLAY_NAME }} doesn't include. Its settings are kept.`,
                 )
               }
             >

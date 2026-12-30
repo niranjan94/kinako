@@ -1,3 +1,4 @@
+import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { type ImageViewerItem, T3UIKit } from "app-t3uikit";
 import * as Base64 from "effect/encoding/Base64";
 import { msg } from "gt-i18n";
@@ -97,7 +98,7 @@ export function presentImageViewer(
       saved: m(msg("Saved to Photos")),
       saveFailed: m(msg("Could not save image")),
       saveFailedDetail: m(msg("Try again.")),
-      photosDenied: m(msg("Allow T3 Code to add photos in Settings.")),
+      photosDenied: m(msg`Allow ${{ product: FORK_DISPLAY_NAME }} to add photos in Settings.`),
       ok: m(msg("OK")),
       counter: m(msg`${{ position }} of ${{ total }}`),
     },

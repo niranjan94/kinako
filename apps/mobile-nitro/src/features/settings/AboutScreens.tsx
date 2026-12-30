@@ -11,6 +11,7 @@ import { useNavigation, useRoute } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
 
+import { hasCloudPublicConfig } from "../../cloud/config.ts";
 import type { SettingsRoutes } from "../../routes.ts";
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { environmentCacheSize } from "../../connection/cache.ts";
@@ -71,7 +72,7 @@ export function AboutScreen() {
         )}
         <GroupedRow
           icon="star.fill"
-          title={m(msg("Rate T3 Code"))}
+          title={m(msg`Rate ${{ product: FORK_DISPLAY_NAME }}`)}
           chevron
           onPress={() => openUrl(storeReviewUrl(storePlatform))}
         />
@@ -564,21 +565,23 @@ export function DiagnosticsScreen() {
 
   return (
     <SettingsPage>
-      <GroupedSection
-        key="connection-traces"
-        title={m(msg("Connection diagnostics"))}
-        footer={m(
-          msg`When the app connects to a computer through ${{ product: "T3 Connect" }}, it records how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code.`,
-        )}
-      >
-        <ToggleRow
-          title={m(msg("Send connection traces"))}
-          value={preferences.connectionTracesEnabled}
-          onChange={(connectionTracesEnabled) => {
-            void savePreferences({ connectionTracesEnabled });
-          }}
-        />
-      </GroupedSection>
+      {hasCloudPublicConfig() ? (
+        <GroupedSection
+          key="connection-traces"
+          title={m(msg("Connection diagnostics"))}
+          footer={m(
+            msg`When the app connects to a computer through ${{ product: "T3 Connect" }}, it records how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code.`,
+          )}
+        >
+          <ToggleRow
+            title={m(msg("Send connection traces"))}
+            value={preferences.connectionTracesEnabled}
+            onChange={(connectionTracesEnabled) => {
+              void savePreferences({ connectionTracesEnabled });
+            }}
+          />
+        </GroupedSection>
+      ) : null}
 
       <GroupedSection key="startup-crashes" title={m(msg("Startup crashes"))}>
         {crashState.status === "loading" ? (

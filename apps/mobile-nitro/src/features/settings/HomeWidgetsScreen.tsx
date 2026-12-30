@@ -1,3 +1,4 @@
+import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -33,9 +34,7 @@ export function HomeWidgetsScreen() {
     <SettingsPage>
       <Note>
         {m(
-          msg(
-            "Ask an agent for a widget, such as “a widget with my open PRs”. Then add the T3 Code widget to your Home Screen and pick it.",
-          ),
+          msg`Ask an agent for a widget, such as “a widget with my open PRs”. Then add the ${{ product: FORK_DISPLAY_NAME }} widget to your Home Screen and pick it.`,
         )}
       </Note>
       {targets.map((target) => (

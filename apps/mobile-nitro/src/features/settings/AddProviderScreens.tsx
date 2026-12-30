@@ -1,3 +1,4 @@
+import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { useAtomValue } from "@effect/atom-react";
 import { environmentFormProblem } from "@t3tools/client-runtime/environment-form";
 import {
@@ -376,7 +377,9 @@ function ProviderDetails(
         draft.driver === "claudeAgent" && !fixed
           ? m(msg("To use an account that is already signed in, enter its config folder below."))
           : undefined,
-        chatGpt ? m(msg("T3 Code downloads and manages Codex for you.")) : undefined,
+        chatGpt
+          ? m(msg`${{ product: FORK_DISPLAY_NAME }} downloads and manages Codex for you.`)
+          : undefined,
         !view.downloads || fixed
           ? undefined
           : view.picked.length === 1
@@ -425,7 +428,9 @@ function ProviderDetails(
       <GroupedSection key="accounts">
         <TextBlock
           lines={[
-            m(msg`We do not recommend managing multiple ${{ provider }} accounts in T3 Code.`),
+            m(
+              msg`We do not recommend managing multiple ${{ provider }} accounts in ${{ product: FORK_DISPLAY_NAME }}.`,
+            ),
           ]}
         />
         <ActionRow

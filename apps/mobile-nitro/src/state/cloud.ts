@@ -30,7 +30,11 @@ import {
   setPushRegistrationSession,
   unregisterPushDevice,
 } from "../features/notifications/pushRegistration.ts";
-import { CLERK_PUBLISHABLE_KEY, CLERK_RELAY_JWT_TEMPLATE } from "../cloud/config.ts";
+import {
+  CLERK_PUBLISHABLE_KEY,
+  CLERK_RELAY_JWT_TEMPLATE,
+  hasCloudPublicConfig,
+} from "../cloud/config.ts";
 import { connectionAtomRuntime, relayAtomRuntime } from "../connection/runtime.ts";
 import { onAppStateChange } from "../platform/deviceSignals.ts";
 import { markStartupPhase } from "../platform/startupTrace.ts";
@@ -65,8 +69,8 @@ export const availableRelayEnvironmentsAtom = Atom.make((get) => {
   );
 }).pipe(Atom.withLabel("nitro:available-relay-environments"));
 
-/** False until Clerk has loaded the stored client, like Clerk's `isLoaded`. */
-export const cloudAccountLoadedAtom = Atom.make(false).pipe(
+/** False until Clerk has loaded the stored client; true from the start when Connect is off. */
+export const cloudAccountLoadedAtom = Atom.make(!hasCloudPublicConfig()).pipe(
   Atom.keepAlive,
   Atom.withLabel("nitro:cloud-account-loaded"),
 );
@@ -166,17 +170,18 @@ function deactivate(): void {
   appAtomRegistry.set(cloudAccountAtom, null);
 }
 
-function restoreClerkSession(): Promise<void> {
+function restoreClerkSession(publishableKey: string): Promise<void> {
   markStartupPhase("Clerk restore started");
   return nativeClerk()
-    .configure(CLERK_PUBLISHABLE_KEY)
+    .configure(publishableKey)
     .finally(() => markStartupPhase("Clerk restore finished"));
 }
 
 /** Configures Clerk and restores a stored session. Call once at app start; later calls share it. */
 export function startCloudAccount(): Promise<void> {
+  if (CLERK_PUBLISHABLE_KEY === null) return Promise.resolve();
   ensureRetryOnActive();
-  started ??= restoreClerkSession()
+  started ??= restoreClerkSession(CLERK_PUBLISHABLE_KEY)
     .then(() => {
       activate();
       appAtomRegistry.set(cloudAccountLoadedAtom, true);

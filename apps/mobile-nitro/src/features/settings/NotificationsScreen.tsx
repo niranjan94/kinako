@@ -5,6 +5,7 @@ import { msg } from "gt-i18n";
 import { useEffect, useRef, useState } from "react";
 import { Platform } from "nitro-ui-core";
 
+import { hasCloudPublicConfig } from "../../cloud/config.ts";
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { onAppStateChange } from "../../platform/deviceSignals.ts";
 import { t3Platform } from "../../platform/native.ts";
@@ -54,6 +55,18 @@ function isAndroidLiveUpdateSettingsSupported(): boolean {
 
 /** Settings → Notifications: Device Notifications and iOS Live Activities / Android Live Updates. */
 export function NotificationsScreen() {
+  const m = useMessages();
+  if (!hasCloudPublicConfig()) {
+    return (
+      <SettingsPage>
+        <Note>{m(msg`Notifications require ${{ product: "T3 Connect" }} in this app build.`)}</Note>
+      </SettingsPage>
+    );
+  }
+  return <ConfiguredNotificationsScreen />;
+}
+
+function ConfiguredNotificationsScreen() {
   const m = useMessages();
   const account = useAtomValue(cloudAccountAtom);
   const accountLoaded = useAtomValue(cloudAccountLoadedAtom);

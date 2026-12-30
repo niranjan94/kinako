@@ -1,3 +1,4 @@
+import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import {
   continueIssuePage,
@@ -256,7 +257,9 @@ function issueListModel(input: {
               ? {
                   icon: "git.issue",
                   title: m(msg("Issues unavailable")),
-                  detail: m(msg("Update the environment's T3 Code server to browse issues.")),
+                  detail: m(
+                    msg`Update the environment's ${{ product: FORK_DISPLAY_NAME }} server to browse issues.`,
+                  ),
                 }
               : {
                   icon: "git.issue",
