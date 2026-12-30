@@ -42,7 +42,7 @@ import {
 
 /**
  * apps/mobile's thread Terminal menu (threadTerminalMenu): the thread's live shells and a new one
- * first, then the project's scripts, as rows of the thread bar's menu. Empty without terminal
+ * after its databases, then the project's scripts, as rows of the thread bar's menu. Empty without terminal
  * access.
  */
 export function useThreadTerminalMenu(input: {
@@ -116,6 +116,14 @@ export function useThreadTerminalMenu(input: {
 
   const scripts = settings === undefined ? [] : resolveProjectScripts(settings, project);
   return [
+    {
+      id: "databases",
+      title: m(msg("Databases")),
+      icon: "internaldrive",
+      subtitle: m(msg("Browse and query read-only")),
+      disabled: !canOperate,
+      onPress: () => navigation.push("ThreadDatabase", { environmentId, threadId }),
+    },
     ...menuSessions.map((session) => ({
       id: `terminal-session:${session.terminalId}`,
       title: session.displayLabel,

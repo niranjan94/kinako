@@ -1,3 +1,4 @@
+import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
@@ -73,7 +74,7 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
           {m(msg("Show agent usage?"))}
         </Text>
         <Text fontSize={16} color={theme.muted} textAlign="center" numberOfLines={0}>
-          {m(msg("Pick the agents whose usage T3 Code may read."))}
+          {m(msg`Pick the agents whose usage ${{ product: FORK_DISPLAY_NAME }} may read.`)}
         </Text>
       </View>
       <GroupedSection separated footer={m(msg("You can change this in Settings → Providers."))}>

@@ -1,3 +1,4 @@
+import { FORK_DISPLAY_NAME, FORK_NPM_PACKAGE_NAME } from "@t3tools/shared/forkBrand";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
@@ -19,7 +20,7 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
 import { copyText, showAlert } from "../../ui/uikit.ts";
 
-const CLI_COMMAND = "npx t3 triage";
+const CLI_COMMAND = `npx ${FORK_NPM_PACKAGE_NAME} triage`;
 
 function nitroClientMetadata(): AuthClientPresentationMetadata {
   const build = t3Platform().getAppBuild();
@@ -27,7 +28,7 @@ function nitroClientMetadata(): AuthClientPresentationMetadata {
   const deviceModel = build.deviceName.trim();
   return {
     // oxlint-disable-next-line t3code/no-untranslated-copy -- product name
-    label: "T3 Code Mobile",
+    label: `${FORK_DISPLAY_NAME} Nitro`,
     deviceType: "mobile",
     ...(Platform.OS === "ios"
       ? { os: "iOS" as const }

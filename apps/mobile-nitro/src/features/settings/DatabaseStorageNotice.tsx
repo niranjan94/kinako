@@ -1,3 +1,4 @@
+import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -87,7 +88,7 @@ function ReclaimRow(props: {
     const confirmed = await confirmAlert({
       title: m(msg`Reclaim ${{ amount }} on ${{ environment }}?`),
       message: m(
-        msg`T3 Code on ${{ environment }} stops, rebuilds its database, and starts again. It will be offline for about ${{ minutes }} min. Running agents stop when it restarts.`,
+        msg`${{ product: FORK_DISPLAY_NAME }} on ${{ environment }} stops, rebuilds its database, and starts again. It will be offline for about ${{ minutes }} min. Running agents stop when it restarts.`,
       ),
       confirmTitle: m(msg("Restart and reclaim")),
     });
@@ -115,8 +116,8 @@ function ReclaimRow(props: {
         status.reclaimFailure !== undefined
           ? msg`The last attempt failed: ${{ reason: status.reclaimFailure }}`
           : status.incrementalVacuumEnabled
-            ? msg`Shrinks on its own over time. Reclaiming it now restarts T3 Code there. It will be offline for about ${{ minutes }} min.`
-            : msg`Restarts T3 Code there. It will be offline for about ${{ minutes }} min.`,
+            ? msg`Shrinks on its own over time. Reclaiming it now restarts ${{ product: FORK_DISPLAY_NAME }} there. It will be offline for about ${{ minutes }} min.`
+            : msg`Restarts ${{ product: FORK_DISPLAY_NAME }} there. It will be offline for about ${{ minutes }} min.`,
       )}
       subtitleLines={0}
       disabled={restarting}

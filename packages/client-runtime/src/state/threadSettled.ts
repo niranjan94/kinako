@@ -6,6 +6,8 @@ import {
   type SnoozePresetSetting,
 } from "@t3tools/contracts/settings";
 
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+
 import type { EnvironmentThreadShell, PendingSubagentRequest, ThreadRunSummary } from "./models.ts";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -542,6 +544,24 @@ export function hasNewSnoozeWake(
   current: DateTime.Utc | null | undefined,
 ): boolean {
   return current != null && (previous == null || !DateTime.Equivalence(previous, current));
+}
+
+/** Listed threads whose snooze ended since `previous`; one not seen before is not a new wake. */
+export function newlyWokenThreads<
+  T extends Pick<
+    OrchestrationV2ThreadShell,
+    "id" | "archivedAt" | "deletedAt" | "snoozeWakeNotifiedAt"
+  >,
+>(previous: ReadonlyMap<T["id"], T>, threads: ReadonlyArray<T>): ReadonlyArray<T> {
+  return threads.filter((thread) => {
+    const before = previous.get(thread.id);
+    return (
+      before !== undefined &&
+      thread.archivedAt === null &&
+      thread.deletedAt === null &&
+      hasNewSnoozeWake(before.snoozeWakeNotifiedAt, thread.snoozeWakeNotifiedAt)
+    );
+  });
 }
 
 /**

@@ -48,6 +48,40 @@ export function WorktreeLocationRow(props: {
   );
 }
 
+/** The gitignored files new worktrees take from the main checkout. */
+export function WorktreeIncludePatternsSection(props: {
+  readonly field: ReturnType<WorktreeTexts["field"]>;
+  readonly disabled: boolean;
+}) {
+  const m = useMessages();
+  const { field } = props;
+  return (
+    <GroupedSection
+      title={m(msg("Files to copy"))}
+      footer={m(
+        msg(
+          "Gitignored files to copy from the main checkout into new worktrees, one .gitignore pattern per line. A repository's .worktreeinclude file replaces this list.",
+        ),
+      )}
+    >
+      <FieldRow
+        key={field.fieldKey}
+        defaultValue={field.text}
+        placeholder={
+          field.mixed
+            ? m(msg("Mixed. Enter patterns for all selected targets."))
+            : // oxlint-disable-next-line t3code/no-untranslated-copy -- example gitignore patterns
+              ".env*\nconfig/local.json"
+        }
+        multiline
+        verbatim
+        disabled={props.disabled}
+        onChange={field.setText}
+      />
+    </GroupedSection>
+  );
+}
+
 /** The ways to name a branch; the page's menu explains each. */
 export const BRANCH_NAMING_CHOICES: ReadonlyArray<{
   readonly value: BranchNamingMode;

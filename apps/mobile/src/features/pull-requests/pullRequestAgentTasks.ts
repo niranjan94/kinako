@@ -1,14 +1,9 @@
 import type { PullRequestAgentTask } from "@t3tools/client-runtime/pull-request-agent-tasks";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import type { MenuAction } from "@react-native-menu/menu";
-import type {
-  PullRequestDetail,
-  PullRequestLinkedThreadsResult,
-} from "@t3tools/contracts/pullRequest";
-import { mSource, msg, select } from "gt-react-native";
+import type { PullRequestLinkedThreadsResult } from "@t3tools/contracts/pullRequest";
+import { mSource, msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
-import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 
 export function pullRequestAgentThreadActions(
   threads: PullRequestLinkedThreadsResult["threads"],
@@ -41,63 +36,4 @@ export function pullRequestAgentThreadActions(
       ? [{ id: `${task}:settled`, title: resolve(msg("Settled threads")), subactions: settled }]
       : []),
   ];
-}
-
-export function pullRequestAgentActions(
-  pr: PullRequestDetail,
-  canWatch: boolean,
-  canAutoFix: boolean,
-  resolve: MessageResolver = mSource,
-) {
-  const term = changeRequestTermKind(sourceControlClients.get(pr.provider).changeRequest);
-  return [
-    {
-      task: "ask",
-      title: resolve(
-        msg`Work on ${select({ term }, { cr: "change request", mr: "MR", other: "PR" })}`,
-      ),
-      icon: "bubble.left.and.bubble.right",
-      disabled: false,
-    },
-    {
-      task: "question",
-      title: resolve(msg("Ask a question")),
-      icon: "bubble.left.and.text.bubble.right",
-      disabled: false,
-    },
-    {
-      task: "explain",
-      title: resolve(
-        msg`Explain this ${select({ term }, { mr: "MR", cr: "change request", other: "PR" })}`,
-      ),
-      icon: "book",
-      disabled: false,
-    },
-    {
-      task: "feedback",
-      title: resolve(msg("Address feedback")),
-      icon: "wrench.and.screwdriver",
-      disabled: pr.state !== "open",
-    },
-    {
-      task: "conflicts",
-      title: resolve(msg("Resolve conflicts")),
-      icon: "arrow.triangle.branch",
-      disabled: pr.state !== "open" || pr.mergeability !== "conflicting",
-    },
-    {
-      task: "watch",
-      title: resolve(
-        msg`Watch ${select({ term }, { mr: "MR", cr: "change request", other: "PR" })}`,
-      ),
-      icon: "eye",
-      disabled: pr.state !== "open" || !canWatch,
-    },
-    {
-      task: "auto-fix",
-      title: resolve(msg("Auto-fix CI")),
-      icon: "hammer",
-      disabled: pr.state !== "open" || !canAutoFix,
-    },
-  ] as const;
 }

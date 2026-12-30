@@ -1,5 +1,7 @@
 import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
 import { useAtomValue } from "@effect/atom-react";
+import { supportsAgentSessionHistoryImport } from "@t3tools/client-runtime/agentSessionHistoryImport";
+import { supportsAgentSessionImport } from "@t3tools/client-runtime/agentSessionImport";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
@@ -39,6 +41,7 @@ import {
   newChatDraftAtom,
   newChatReadyAtom,
   resetNewChat,
+  retryFailedProjectFile,
   sendNewChat,
   startNewChat,
   updateNewChat,
@@ -205,6 +208,15 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
 
   const projectId = project?.id;
   const draftKey = `${environmentId}:${draft.threadId}`;
+  const openDraft = projectId === undefined ? null : `${draftKey}:${projectId}`;
+  const retryProjectFile = useEffectEvent(() => {
+    if (environmentId !== null && projectId !== undefined) {
+      retryFailedProjectFile(environmentId, projectId);
+    }
+  });
+  useEffect(() => {
+    if (openDraft !== null) retryProjectFile();
+  }, [openDraft]);
   const hasText = useAtomValue(composerDraftsAtom, (drafts) =>
     Boolean(drafts[draftKey]?.text.trim()),
   );
@@ -347,6 +359,10 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
     const ready = environmentId !== null && readEnvironmentReady(environmentId);
     if (ready && branchesResult._tag === "Initial" && project !== null && !isScratchDraft)
       return m(msg("Still reading the project's branches."));
+    if (ready && !context.workspaceModeSettled)
+      return m(msg("Still reading the project's settings."));
+    if (workspaceMode === "worktree" && isGitRepo && baseBranch === null)
+      return m(msg("Choose a base branch before creating a worktree."));
     setSubmitting(true);
     // An incoming share waits for this, so it never lands on the thread being sent.
     return sendNewChat(draft.threadId, async () => {
@@ -655,7 +671,34 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
               </View>
               {groupNote}
             </View>
-            {environmentControl}
+            <View layout={{ alignItems: "center" }}>
+              {environmentControl}
+              {supportsAgentSessionImport(context.config) ? (
+                <InlineControl
+                  icon="terminal"
+                  label={m(msg("Import CLI session"))}
+                  onPress={() => {
+                    dismissKeyboard();
+                    navigation.push("ImportCliSession", {
+                      environmentId: project.environmentId,
+                      projectId: project.id,
+                    });
+                  }}
+                  chevron
+                />
+              ) : null}
+              {supportsAgentSessionHistoryImport(context.config) ? (
+                <InlineControl
+                  icon="folder.badge.plus"
+                  label={m(msg("Import CLI history"))}
+                  onPress={() => {
+                    dismissKeyboard();
+                    navigation.push("ImportCliHistory", { environmentId: project.environmentId });
+                  }}
+                  chevron
+                />
+              ) : null}
+            </View>
           </View>
         )}
         <View layout={{ flexGrow: 2 }} />

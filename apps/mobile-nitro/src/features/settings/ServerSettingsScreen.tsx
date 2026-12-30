@@ -1,3 +1,4 @@
+import { FORK_DISPLAY_NAME, FORK_PROJECT_FILE_NAME } from "@t3tools/shared/forkBrand";
 import { useEnvironmentSymbol } from "../../state/environmentSymbol.ts";
 import {
   T3_TOOLS_TITLE,
@@ -7,6 +8,7 @@ import {
   supportsSharedSettingsSync,
 } from "@t3tools/client-runtime/state/shared-settings";
 import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
+import { RUNTIME_MODE_CHOICES } from "@t3tools/client-runtime/runtime-mode-choices";
 import type { ModelSettingKey } from "@t3tools/client-runtime/settings-models";
 import { scopedSettingsAreMixed } from "@t3tools/client-runtime/scoped-settings";
 import { settingSwitch } from "@t3tools/client-runtime/scoped-switch";
@@ -21,7 +23,6 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ThreadEnvMode, WorktreeSubmodules } from "@t3tools/contracts/environment";
 import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import type { PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
-import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import {
   type AgentFeedbackMode,
   type ProjectScopedServerSettingKey,
@@ -94,6 +95,7 @@ import {
   BRANCH_NAMING_CHOICES,
   BranchNamesSection,
   WorktreeCleanupSection,
+  WorktreeIncludePatternsSection,
   WorktreeLocationRow,
 } from "./WorktreeSettings.tsx";
 
@@ -130,6 +132,7 @@ const PAGE_PROJECT_KEYS: Record<ServerSettingsPage, readonly ProjectScopedServer
     "worktreeCleanup",
     "newWorktreesStartFromOrigin",
     "worktreeSubmodules",
+    "worktreeIncludePatterns",
     "branchNamingMode",
     "branchNamePrefix",
     "branchNameInstructions",
@@ -147,7 +150,7 @@ const WORKSPACE_CHOICES: ReadonlyArray<Choice<ThreadEnvMode | null>> = [
   {
     value: null,
     title: msg({ context: "use the inherited value" })`Inherit`,
-    description: msg("Use the repository's t3.json, or the current checkout."),
+    description: msg`Use the repository's ${{ file: FORK_PROJECT_FILE_NAME }} or t3.json, or the current checkout.`,
   },
   {
     value: "local",
@@ -158,29 +161,6 @@ const WORKSPACE_CHOICES: ReadonlyArray<Choice<ThreadEnvMode | null>> = [
     value: "worktree",
     title: msg("New worktree"),
     description: msg("Give each new thread a separate checkout."),
-  },
-];
-
-const RUNTIME_MODE_CHOICES: ReadonlyArray<Choice<RuntimeMode>> = [
-  {
-    value: "approval-required",
-    title: msg("Supervised"),
-    description: msg("Ask before commands and file changes."),
-  },
-  {
-    value: "auto-accept-edits",
-    title: msg("Auto-accept edits"),
-    description: msg("Auto-approve edits, ask before other actions."),
-  },
-  {
-    value: "auto",
-    title: msg("Auto"),
-    description: msg("Supported providers approve routine actions; others still ask."),
-  },
-  {
-    value: "full-access",
-    title: msg("Full access"),
-    description: msg("Allow commands and edits without prompts."),
   },
 ];
 
@@ -201,7 +181,7 @@ const SUBMODULE_CHOICES: ReadonlyArray<Choice<WorktreeSubmodules | null>> = [
   {
     value: null,
     title: msg({ context: "use the inherited value" })`Inherit`,
-    description: msg("Use the repository's t3.json, or initialize recursively."),
+    description: msg`Use the repository's ${{ file: FORK_PROJECT_FILE_NAME }} or t3.json, or initialize recursively.`,
   },
   {
     value: "recursive",
@@ -426,6 +406,7 @@ export function ServerSettingsScreen() {
       worktreesDirectory: uniformMobileSetting(displayTargets, "worktreesDirectory"),
       branchNamePrefix: uniformMobileSetting(displayTargets, "branchNamePrefix"),
       branchNameInstructions: uniformMobileSetting(displayTargets, "branchNameInstructions"),
+      worktreeIncludePatterns: uniformMobileSetting(displayTargets, "worktreeIncludePatterns"),
     },
     write,
   });
@@ -482,9 +463,17 @@ export function ServerSettingsScreen() {
   const isMixed = (key: keyof ServerSettings) =>
     displayTargets.some((entry) => entry.settings[key] !== reference.settings[key]);
   const managed = (...keys: ReadonlyArray<string>) => managedSettingReason(displayTargets, keys, m);
+  const supportsProjectOverrides = targets.every(
+    ({ environment }) =>
+      environment.serverConfig.environment.capabilities.projectSettingsOverrides === true,
+  );
+  const supportsIncludePatterns = targets.every(
+    ({ environment }) =>
+      environment.serverConfig.environment.capabilities.worktreeIncludePatterns === true,
+  );
+  const disabled = !canWrite || pending || (projectSelected && !supportsProjectOverrides);
   const disabledFor = (key: keyof ServerSettings) =>
-    !canWrite ||
-    pending ||
+    disabled ||
     managed(key) !== undefined ||
     (projectSelected &&
       !PROJECT_SCOPED_SERVER_SETTING_KEYS.includes(key as ProjectScopedServerSettingKey));
@@ -715,7 +704,11 @@ export function ServerSettingsScreen() {
                 "defaultRuntimeMode",
                 "exclamationmark.shield",
                 m(msg("Permissions")),
-                RUNTIME_MODE_CHOICES,
+                RUNTIME_MODE_CHOICES.map(({ mode, label, description }) => ({
+                  value: mode,
+                  title: label,
+                  description,
+                })),
                 (mode) =>
                   displayTargets
                     .map(({ environment }) =>
@@ -1042,6 +1035,12 @@ export function ServerSettingsScreen() {
                 />
               ) : null}
             </GroupedSection>
+            {supportsIncludePatterns ? (
+              <WorktreeIncludePatternsSection
+                field={texts.field("worktreeIncludePatterns")}
+                disabled={disabledFor("worktreeIncludePatterns")}
+              />
+            ) : null}
             <BranchNamesSection
               mode={uniform("branchNamingMode")}
               texts={texts}
@@ -1061,7 +1060,7 @@ export function ServerSettingsScreen() {
             <WorktreeCleanupSection
               targets={displayTargets}
               projectSelected={projectSelected}
-              disabled={!canWrite || pending}
+              disabled={disabled}
               managed={managed}
               write={write}
               onInherit={() => void write({ worktreeCleanup: null })}
@@ -1175,7 +1174,7 @@ function MaintenanceSections(props: {
 const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   readonly mode: AgentFeedbackMode;
   readonly title: string;
-  readonly description: string;
+  readonly description: string | Msg;
 }> = [
   { mode: "off", title: msg("Off"), description: msg("Agents send no feedback to the T3 team.") },
   {
@@ -1186,7 +1185,7 @@ const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   {
     mode: "auto",
     title: msg("Automatic"),
-    description: msg("Agents also report T3 Code problems they hit on their own."),
+    description: msg`Agents also report ${{ product: FORK_DISPLAY_NAME }} problems they hit on their own.`,
   },
 ];
 

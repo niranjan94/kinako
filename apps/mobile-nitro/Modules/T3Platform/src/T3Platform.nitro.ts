@@ -213,6 +213,12 @@ export declare class T3Platform extends HybridObject {
    */
   setNotificationResponseListener(listener: ((body: string) => void) | undefined): void;
 
+  /**
+   * Shows a notification from this device, as a relay push would: `bodyJson` is the push's `body`,
+   * so the same foreground suppression and tap handling apply. Without permission it does nothing.
+   */
+  showLocalNotification(title: string, message: string, bodyJson: string): void;
+
   /** A notification whose `deepLink` is this path is not shown while the app is in front. */
   setForegroundSuppressedDeepLink(deepLink: string | undefined): void;
 

@@ -55,7 +55,7 @@ function rowTitle(
   return promptTitle(prompt);
 }
 
-function rowTone(status: OrchestrationV2Subagent["status"]): SubagentRowTone {
+export function subagentStatusTone(status: OrchestrationV2Subagent["status"]): SubagentRowTone {
   if (isActiveSubagentStatus(status)) return "working";
   if (status === "completed") return "completed";
   if (status === "failed") return "failed";
@@ -105,7 +105,7 @@ export function resolveSubagentRowPresentation(
     title: rowTitle(subagent, resolve),
     detail: subagentCardPreview(subagent),
     statusLabel: subagentStatusLabel(orchestrationV2SubagentDisplayStatus(subagent), resolve),
-    tone: rowTone(subagent.status),
+    tone: subagentStatusTone(subagent.status),
     live,
     canOpenThread:
       subagent.childThreadId !== null || (subagent.remoteChild !== undefined && canOpenRemote),

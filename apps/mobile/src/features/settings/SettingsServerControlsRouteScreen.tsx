@@ -37,7 +37,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   RUNTIME_MODE_CHOICES,
   withManagedRuntimeModeLimits,
-} from "../threads/thread-settings-options";
+} from "@t3tools/client-runtime/runtime-mode-choices";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { WorktreeIncludePatternsSettings } from "./components/WorktreeIncludePatternsSettings";

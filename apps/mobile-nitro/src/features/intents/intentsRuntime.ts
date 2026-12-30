@@ -1,3 +1,4 @@
+import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { atomCommandFailureMessage, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   EnvironmentId,
@@ -15,7 +16,7 @@ import { m } from "../../i18n/messages.ts";
 import { openAppLink } from "../../navigation/rootNavigation.ts";
 import { randomUUID, t3Platform } from "../../platform/native.ts";
 import { environmentPresentations } from "../../state/environments.ts";
-import { startNewChat } from "../../state/newChat.ts";
+import { defaultWorkspaceModeAtom, startNewChat } from "../../state/newChat.ts";
 import { readThreadCanSteer } from "../../state/threadRun.ts";
 import { waitForProject } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -142,7 +143,9 @@ const threadTitle = (ref: ThreadRef) =>
 // after Siri or Shortcuts reported failure, and a retry would run it twice.
 const expiredReply = (): Reply => ({
   ok: false,
-  message: m(msg("That took too long, so T3 Code didn't do it. Try again.")),
+  message: m(
+    msg`That took too long, so ${{ product: FORK_DISPLAY_NAME }} didn't do it. Try again.`,
+  ),
 });
 
 const threadMissingReply = (): Reply => ({
@@ -204,9 +207,18 @@ async function perform(request: IntentRequest, expiresAt: number | undefined): P
       if (refs === null) {
         return {
           ok: false,
-          message: m(msg("T3 Code couldn't read the project's branches. Try again.")),
+          message: m(
+            msg`${{ product: FORK_DISPLAY_NAME }} couldn't read the project's branches. Try again.`,
+          ),
         };
       }
+      // The project's file may still replace the environment's default.
+      const workspaceMode = await waitForValue(
+        Atom.map(
+          defaultWorkspaceModeAtom(request.environmentId)(request.projectId),
+          ({ mode, settled }) => (settled ? mode : null),
+        ),
+      );
       if (expired()) return expiredReply();
       const threadId = ThreadId.make(randomUUID());
       const started = await startNewChat({
@@ -214,7 +226,7 @@ async function perform(request: IntentRequest, expiresAt: number | undefined): P
           threadId,
           environmentId: request.environmentId,
           projectId: request.projectId,
-          workspaceMode: null,
+          workspaceMode,
           baseBranch: null,
           startFromOrigin: null,
           repositories: null,
@@ -264,7 +276,10 @@ export function installAppIntents(): () => void {
     if (envelope._tag === "None") return;
     const { id, expiresAt, request } = envelope.value;
     void perform(request, expiresAt)
-      .catch(() => ({ ok: false, message: m(msg("T3 Code couldn't do that.")) }))
+      .catch(() => ({
+        ok: false,
+        message: m(msg`${{ product: FORK_DISPLAY_NAME }} couldn't do that.`),
+      }))
       .then((reply) => platform.resolveIntent(id, JSON.stringify(reply)));
   });
 

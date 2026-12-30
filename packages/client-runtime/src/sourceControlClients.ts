@@ -1,5 +1,6 @@
 import { builtInSourceControlDefinitions } from "@t3tools/source-control-definitions/registry";
 import {
+  type ChangeRequestTerminology,
   HostCredentialSettings,
   readSourceControlHostSettings,
   type SourceControlAppSignIn,
@@ -37,6 +38,17 @@ export {
 } from "@t3tools/source-control-core/shared/definition";
 
 export const sourceControlClients = builtInSourceControlDefinitions;
+
+/** Selects the noun in translated sentences, so each language writes the whole sentence per host term. */
+export type ChangeRequestTermKind = "mr" | "cr" | "pr";
+
+export function changeRequestTermKind(
+  terminology: Pick<ChangeRequestTerminology, "singular">,
+): ChangeRequestTermKind {
+  if (terminology.singular === "merge request") return "mr";
+  if (terminology.singular === "change request") return "cr";
+  return "pr";
+}
 
 /**
  * What a forge is called where someone chooses or sets it up. Older servers report "Bitbucket" for

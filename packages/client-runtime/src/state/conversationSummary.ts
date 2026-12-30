@@ -1,10 +1,14 @@
 import type { CommandId, MessageId } from "@t3tools/contracts/baseSchemas";
 import type {
+  OrchestrationV2CompactionRange,
   OrchestrationV2ConversationSummaryDirection,
   OrchestrationV2Run,
   OrchestrationV2ThreadProjection,
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
+import { msg } from "gt-i18n";
+
+import type { ThreadStructure } from "./models.ts";
 
 const SUMMARIZABLE_RUN_STATUSES: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
   "completed",
@@ -87,6 +91,41 @@ export function conversationSummaryFromHereMessageIds(
   );
 }
 
+/** Why `direction` is unavailable for a message, or null when it is offered. A `msg()` string the caller resolves. */
+export function conversationSummaryUnavailableReason(input: {
+  readonly direction: OrchestrationV2ConversationSummaryDirection;
+  readonly messageId: MessageId;
+  readonly canRewind: boolean;
+  readonly fromHereMessageIds: ReadonlySet<MessageId>;
+  readonly upToHereMessageIds: ReadonlySet<MessageId>;
+}): string | null {
+  if (input.direction === "up_to_here") {
+    return input.upToHereMessageIds.has(input.messageId)
+      ? null
+      : msg("There is nothing before this message to summarize.");
+  }
+  if (!input.canRewind) return msg("This provider cannot rewind its conversation.");
+  return input.fromHereMessageIds.has(input.messageId)
+    ? null
+    : msg("There is no checkpoint before this message.");
+}
+
+export type ConversationSummaryItem = Extract<
+  OrchestrationV2TurnItem,
+  { readonly type: "compaction" }
+> & {
+  readonly range: OrchestrationV2CompactionRange;
+};
+
+/** The compaction that a conversation summary wrote, or null for any other item. */
+export function conversationSummaryItem(
+  item: OrchestrationV2TurnItem,
+): ConversationSummaryItem | null {
+  return item.type === "compaction" && item.range !== undefined
+    ? { ...item, range: item.range }
+    : null;
+}
+
 export interface ConversationSummaryRequest {
   readonly requestId: CommandId;
   readonly messageId: MessageId;
@@ -95,10 +134,7 @@ export interface ConversationSummaryRequest {
   readonly existingMarkerIds: ReadonlySet<string>;
 }
 
-type SummaryOutcomeProjection = Pick<
-  OrchestrationV2ThreadProjection,
-  "thread" | "messages" | "runs" | "turnItems"
->;
+type SummaryOutcomeProjection = Pick<ThreadStructure, "thread" | "messages" | "runs" | "turnItems">;
 
 /** A summary marker the server withdrew because its rewind failed, so the summary never applied. */
 export function isWithdrawnConversationSummary(item: OrchestrationV2TurnItem): boolean {
@@ -106,7 +142,7 @@ export function isWithdrawnConversationSummary(item: OrchestrationV2TurnItem): b
 }
 
 export function conversationSummaryMarkerIds(
-  projection: Pick<OrchestrationV2ThreadProjection, "turnItems"> | null | undefined,
+  projection: Pick<ThreadStructure, "turnItems"> | null | undefined,
 ): ReadonlySet<string> {
   return new Set(
     projection?.turnItems.filter((item) => item.type === "compaction").map((item) => item.id),

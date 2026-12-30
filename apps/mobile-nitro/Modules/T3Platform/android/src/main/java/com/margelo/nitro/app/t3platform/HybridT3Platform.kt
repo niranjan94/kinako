@@ -460,6 +460,12 @@ class HybridT3Platform : HybridT3PlatformSpec() {
     AndroidAppEvents.setNotificationResponseListener(listener)
   }
 
+  override fun showLocalNotification(title: String, message: String, bodyJson: String) {
+    val deepLink = JSONObject(bodyJson).optString("deepLink")
+    if (isDeepLinkForegroundSuppressed(deepLink)) return
+    T3FirebaseMessagingService.showNotification(AndroidHost.context, title, message, bodyJson)
+  }
+
   override fun setForegroundSuppressedDeepLink(deepLink: String?) {
     AndroidAppEvents.setForegroundSuppressedDeepLink(deepLink)
     T3AgentNotifications.setThreadOnScreen(deepLink)

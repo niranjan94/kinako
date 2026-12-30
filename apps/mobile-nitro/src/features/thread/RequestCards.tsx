@@ -14,6 +14,7 @@ import { buildPendingUserInputAnswers } from "@t3tools/client-runtime/state/pend
 import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ProviderApprovalOption } from "@t3tools/contracts/providerPolicy";
+import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { textDirection, withTextDirectionMark } from "@t3tools/shared/textDirection";
 import { msg, plural, part as gtPart } from "gt-i18n";
 import { isLiquidGlassSupported } from "nitro-ui-glass";
@@ -249,7 +250,11 @@ export function PendingApprovalCard(props: {
     parts.map((part) => part.text).join("");
   return (
     <Card>
-      <Eyebrow>{m(msg("Approval needed"))}</Eyebrow>
+      <Eyebrow>
+        {approval.autoReview?.state === "reviewing"
+          ? m(msg`${{ app: FORK_DISPLAY_NAME }} Auto is reviewing`)
+          : m(msg("Approval needed"))}
+      </Eyebrow>
       <Text fontSize={18} fontWeight="bold" color={theme.foreground}>
         {pushHooks ? m(PUSH_HOOKS_APPROVAL_QUESTION) : (approval.appName ?? approval.requestKind)}
       </Text>
@@ -284,6 +289,11 @@ export function PendingApprovalCard(props: {
       {approval.reason ? (
         <Text fontSize={12} lineHeight={18} color={theme.warningForeground}>
           {approval.reason}
+        </Text>
+      ) : null}
+      {approval.autoReview?.state === "escalated" && approval.autoReview.reason ? (
+        <Text fontSize={12} lineHeight={18} color={theme.secondary}>
+          {m(msg`${{ app: FORK_DISPLAY_NAME }} Auto: ${{ reason: approval.autoReview.reason }}`)}
         </Text>
       ) : null}
       {approval.fullAccessOverride ? (

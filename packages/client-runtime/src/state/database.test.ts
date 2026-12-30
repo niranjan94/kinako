@@ -1,11 +1,14 @@
-import { expect, it } from "@effect/vitest";
+import { expect, it, vi } from "@effect/vitest";
 import { DatabaseConnectionId, type DatabaseConnection } from "@t3tools/contracts/database";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import * as Effect from "effect/Effect";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import {
   databaseGlobalCoverage,
   databaseGlobalDraft,
   fanOutDatabaseOperation,
 } from "./database.ts";
+import { createDatabaseBrowser } from "./databaseBrowser.ts";
 
 const first = EnvironmentId.make("first");
 const second = EnvironmentId.make("second");
@@ -72,4 +75,64 @@ it("retains successful global saves while reporting individual failures with the
     [second, true],
     [offline, false],
   ]);
+});
+
+it("releases the previous query before running another, and a query that outlives the screen", async () => {
+  const calls: string[] = [];
+  let finish: () => void = () => {};
+  const command = (name: string, value: unknown) => ({
+    label: name,
+    run: (_registry: unknown, { input }: { input: { queryId?: string } }) =>
+      Effect.promise(async () => {
+        calls.push(`${name}:${input.queryId ?? ""}`);
+        if (input.queryId === "query-2" && name === "execute") {
+          await new Promise<void>((resolve) => {
+            finish = resolve;
+          });
+        }
+        return value;
+      }),
+  });
+  const rows = { kind: "rows", columns: [], rows: [], hasMore: true, durationMs: 1 };
+  const state = {
+    introspect: command("introspect", { kind: "schemas", schemas: [] }),
+    execute: command("execute", rows),
+    closeQuery: command("close", undefined),
+  } as unknown as Parameters<typeof createDatabaseBrowser>[0];
+  let id = 0;
+  const registry = AtomRegistry.make();
+  const browser = createDatabaseBrowser(
+    state,
+    registry,
+    { environmentId: first, projectId: ProjectId.make("project") },
+    () => `query-${(id += 1)}`,
+  );
+  const unmount = browser.mount();
+  await browser.open(connection("2026-01-01T00:00:00.000Z"));
+  await browser.execute("SELECT 1");
+  expect(registry.get(browser.view).result).toEqual(rows);
+  const running = browser.execute("SELECT 2");
+  // Busy: a second statement must not start on the same connection.
+  await browser.execute("SELECT 3");
+  await vi.waitFor(() => expect(calls.at(-1)).toBe("execute:query-2"));
+  unmount();
+  finish();
+  await running;
+  expect(calls.slice(0, 4)).toEqual([
+    "introspect:",
+    "execute:query-1",
+    "close:query-1",
+    "execute:query-2",
+  ]);
+  expect(calls.slice(4)).toContain("close:query-2");
+  expect(calls).not.toContain("execute:query-3");
+
+  // Leaving while the previous query is still being released starts nothing new.
+  const remount = browser.mount();
+  await browser.execute("SELECT 4");
+  const abandoned = browser.execute("SELECT 5");
+  remount();
+  await abandoned;
+  expect(calls).toContain("execute:query-3");
+  expect(calls).not.toContain("execute:query-4");
 });

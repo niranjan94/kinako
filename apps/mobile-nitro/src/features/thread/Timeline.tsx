@@ -1,3 +1,4 @@
+import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { useAtomValue } from "@effect/atom-react";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -33,11 +34,13 @@ import {
   formatLiveThoughtPreview,
   isContextCompactionActivityGroup,
   isContextHandoffActivityGroup,
+  isFollowUpActivityGroup,
   type ThreadFeedActivity,
   type ThreadFeedEntry,
   type WorkRowCopyRequest,
   workEntryRowLabel,
 } from "@t3tools/client-runtime/work-log/thread-feed";
+import { conversationSummaryItem } from "@t3tools/client-runtime/state/conversationSummary";
 import {
   getQuestionAnswerHistory,
   userInputRequestQuestions,
@@ -101,6 +104,8 @@ import {
   openQuoteAssistantMessageSheet,
 } from "./AssistantCitationSheet.tsx";
 import { AssistantMarkdown } from "./AssistantMarkdown.tsx";
+import { ConversationSummaryDivider, UserMessageSummarizeButton } from "./ConversationSummary.tsx";
+import { FollowUpCard } from "./FollowUpCard.tsx";
 import { ForkButton } from "./ForkButton.tsx";
 import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle.tsx";
 import { MessageMarkdown, useThreadLinkPress } from "./MessageMarkdown.tsx";
@@ -870,7 +875,7 @@ const UserMessage = memo(function UserMessage(props: {
             color={theme.muted}
             layout={USER_ATTRIBUTION_LAYOUT}
           >
-            {m(msg("Sent by T3 Code"))}
+            {m(msg`Sent by ${{ app: FORK_DISPLAY_NAME }}`)}
           </Text>
         ) : presentation.attribution === "guest" ? (
           <GuestMessageName name={presentation.guestName ?? m(msg("Guest"))} />
@@ -955,6 +960,7 @@ const UserMessage = memo(function UserMessage(props: {
           <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
             {formatMessageTime(message.createdAt)}
           </Text>
+          {message.runId == null ? null : <UserMessageSummarizeButton messageId={message.id} />}
           {copied.trim().length > 0 ? <CopyButton text={copied} /> : null}
         </View>
       </View>
@@ -2081,12 +2087,28 @@ const ActivityGroup = memo(function ActivityGroup(props: {
       />
     );
   }
+  if (isFollowUpActivityGroup(entry)) {
+    return (
+      <FollowUpCard environmentId={threadRef.environmentId} projectedItem={first.projectedItem} />
+    );
+  }
   if (item.type === "proposed_plan")
     return <ProposedPlan planId={item.id} markdown={item.markdown} />;
   if (item.type === "subagent") {
     return <Subagents entry={entry} />;
   }
   if (isContextCompactionActivityGroup(entry)) {
+    const summaryItem = conversationSummaryItem(item);
+    if (summaryItem !== null) {
+      return (
+        <ConversationSummaryDivider
+          key={summaryItem.id}
+          item={summaryItem}
+          label={first.summary}
+          threadRef={threadRef}
+        />
+      );
+    }
     const failure =
       item.type === "compaction" && item.status === "failed" ? item.summary?.trim() : undefined;
     return (

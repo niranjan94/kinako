@@ -99,6 +99,7 @@ export function HardwareKeyboardCommandProvider() {
       commands.add("agents");
       commands.add("files");
       commands.add("terminal");
+      commands.add("database");
       commands.add("review");
       if (activeRoute.name !== "ThreadTerminal") commands.add("copyThreadReference");
     }
@@ -160,6 +161,8 @@ export function HardwareKeyboardCommandProvider() {
         openTabDetail("Chats", "ThreadFiles", activeThreadRef);
       } else if (command === "terminal" && activeRoute.name !== "ThreadTerminal") {
         openTabDetail("Chats", "ThreadTerminal", activeThreadRef);
+      } else if (command === "database" && activeRoute.name !== "ThreadDatabase") {
+        openTabDetail("Chats", "ThreadDatabase", activeThreadRef);
       } else if (command === "review" && activeRoute.name !== "ThreadReview") {
         openTabDetail("Chats", "ThreadReview", activeThreadRef);
       }

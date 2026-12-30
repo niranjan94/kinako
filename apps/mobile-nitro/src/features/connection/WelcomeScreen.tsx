@@ -1,3 +1,4 @@
+import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { msg } from "gt-i18n";
 import { ScrollView, ScrollViewContent, Text, useRootContext, View } from "nitro-ui-renderer";
 
@@ -30,7 +31,8 @@ const buttonLayout = {
 } as const;
 
 export function WelcomeScreen(props: {
-  readonly onSignIn: () => void;
+  /** Unset when this build has no T3 Connect; pairing is then the only way in. */
+  readonly onSignIn?: () => void;
   readonly onPair: () => void;
 }) {
   const m = useMessages();
@@ -70,7 +72,7 @@ export function WelcomeScreen(props: {
             numberOfLines={0}
             textAlign="center"
           >
-            {m(msg`Welcome to ${{ product: "T3 Code" }}`)}
+            {m(msg`Welcome to ${{ product: FORK_DISPLAY_NAME }}`)}
           </Text>
           <Text
             fontSize={17}
@@ -80,10 +82,12 @@ export function WelcomeScreen(props: {
             textAlign="center"
             layout={{ marginTop: 12, maxWidth: 246 }}
           >
-            {m(msg("Sign in once to connect to all your computers."))}
+            {props.onSignIn
+              ? m(msg("Sign in once to connect to all your computers."))
+              : m(msg("Pair with a QR code or address"))}
           </Text>
           <Pressable
-            onPress={props.onSignIn}
+            onPress={props.onSignIn ?? props.onPair}
             layout={{
               marginTop: 36,
               ...buttonLayout,
@@ -98,18 +102,22 @@ export function WelcomeScreen(props: {
               textAlign="center"
               layout={{ flexShrink: 1 }}
             >
-              {m(msg`Sign in to ${{ product: "T3 Connect" }}`)}
+              {props.onSignIn
+                ? m(msg`Sign in to ${{ product: "T3 Connect" }}`)
+                : m(msg("Add environment"))}
             </Text>
             <Icon name="arrow.right" size={17} color={colors.background} />
           </Pressable>
-          <Pressable onPress={props.onPair} layout={{ ...buttonLayout, marginTop: 6 }}>
-            <View layout={{ maxWidth: "100%" }}>
-              <Text fontSize={15} color={colors.muted} numberOfLines={0} textAlign="center">
-                {m(msg("Connect locally instead"))}
-              </Text>
-              <View layout={{ height: 1 }} style={{ background: colors.underline }} />
-            </View>
-          </Pressable>
+          {props.onSignIn ? (
+            <Pressable onPress={props.onPair} layout={{ ...buttonLayout, marginTop: 6 }}>
+              <View layout={{ maxWidth: "100%" }}>
+                <Text fontSize={15} color={colors.muted} numberOfLines={0} textAlign="center">
+                  {m(msg("Connect locally instead"))}
+                </Text>
+                <View layout={{ height: 1 }} style={{ background: colors.underline }} />
+              </View>
+            </Pressable>
+          ) : null}
         </WelcomeIntro>
       </ScrollViewContent>
     </ScrollView>

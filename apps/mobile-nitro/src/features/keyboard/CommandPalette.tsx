@@ -1,3 +1,6 @@
+import { supportsAgentSessionHistoryImport } from "@t3tools/client-runtime/agentSessionHistoryImport";
+import { supportsAgentSessionImport } from "@t3tools/client-runtime/agentSessionImport";
+import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { canShareWithGuest } from "@t3tools/client-runtime/state/guest-share";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import { threadCanChangeProject } from "@t3tools/client-runtime/state/peerLinks";
@@ -133,6 +136,7 @@ const ACTION_ICONS: Readonly<Record<string, string>> = {
   agents: "person.2",
   files: "doc.text",
   terminal: "terminal",
+  database: "internaldrive",
   review: "doc.plaintext",
   copyThreadReference: "link",
   shareWithGuest: "person.badge.plus",
@@ -311,6 +315,8 @@ function OpenCommandPaletteContent() {
   // The items and results derive from this; a new array would filter them again on every key press.
   const presentations = useMemo(() => [...presentationById.values()], [presentationById]);
   const projects = useAtomValue(environmentProjects.projectsAtom);
+  // Without providers, so a provider status push leaves the palette alone.
+  const serverConfigs = useAtomValue(environmentPresentations.serverConfigsAtom);
   const threads = useAtomValue(paletteThreadShellsAtom);
   const draft = useAtomValue(newChatDraftAtom);
   const boringSidebarEnabled = useAtomValue(preferencesAtom, (prefs) => prefs.boringSidebarEnabled);
@@ -567,11 +573,52 @@ function OpenCommandPaletteContent() {
       });
     }
 
+    const activeProjectServerConfig = activeProject
+      ? serverConfigs.get(activeProject.environmentId)
+      : undefined;
+    if (
+      activeProject &&
+      supportsAgentSessionImport(activeProjectServerConfig) &&
+      !isScratchProject(activeProject, activeProjectServerConfig?.scratchWorkspaceRoot)
+    ) {
+      actions.push({
+        key: "importCliSession",
+        kind: "action",
+        title: m(msg("Import CLI session")),
+        detail: activeProject.title,
+        searchTerms: ["claude", "codex", "terminal", "resume", "continue"],
+        run: () =>
+          openTabDetail("Chats", "ImportCliSession", {
+            environmentId: activeProject.environmentId,
+            projectId: activeProject.id,
+          }),
+      });
+    }
+    const historyImportEnvironmentId =
+      activeProject && supportsAgentSessionHistoryImport(activeProjectServerConfig)
+        ? activeProject.environmentId
+        : [...serverConfigs.entries()].find(([, config]) =>
+            supportsAgentSessionHistoryImport(config),
+          )?.[0];
+    if (historyImportEnvironmentId !== undefined) {
+      actions.push({
+        key: "importCliHistory",
+        kind: "action",
+        title: m(msg("Import CLI history")),
+        searchTerms: ["claude", "codex", "terminal", "sessions", "folders", "projects"],
+        run: () =>
+          openTabDetail("Chats", "ImportCliHistory", {
+            environmentId: historyImportEnvironmentId,
+          }),
+      });
+    }
+
     if (activeThreadRef) {
       const threadActions = [
         ["agents", m(msg("Agents")), ["agents", "subagents", "workers"]],
         ["files", m(msg("Go to file")), ["open", "files", "browse", "search"]],
         ["terminal", m(msg("Open terminal")), ["shell", "console"]],
+        ["database", m(msg("Open databases")), ["sql", "query", "postgres", "sqlite"]],
         ["review", m(msg("Review changes")), ["diff", "git", "pull request", "merge request"]],
         ["copyThreadReference", m(msg("Copy PR link or thread")), ["mr", "reference", "clipboard"]],
       ] as const;
@@ -680,6 +727,7 @@ function OpenCommandPaletteContent() {
     presentations.length,
     projectOrder,
     projects,
+    serverConfigs,
     threads,
     triageEnvironmentId,
   ]);

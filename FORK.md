@@ -65,6 +65,8 @@ Fork-only migrations live in `apps/server/src/persistence/Migrations/fork/` and 
 
 T3 Connect is two things: an account service (sign-in, relay discovery, push notifications, agent activity, holding webhooks while offline) and a tunnel that gives a host a public https address. Kinako has no account service, so those features stay hidden. The tunnel part is replaced by public routes, so any upstream feature that only needs a public address must also work when the host has a public route. Prefer T3 Connect's address when both exist, so upstream behavior is unchanged.
 
+The Nitro client has no build-time Connect configuration: upstream hardcodes its production Clerk key and relay URL in `apps/mobile-nitro/src/cloud/config.ts`. Kinako's copy sets the key to `null`, and its `hasCloudPublicConfig()` hides every Connect entry point. Keep this fork's copy when merging, and gate any new Connect entry point upstream adds.
+
 Upstream code usually reaches the tunnel through `hasCloudPublicConfig()` on clients, or `CloudManagedEndpointRuntime.inspectConnector` and the relay hook URL on the server. Current fallbacks, each with a test or a client-only gate:
 
 - MCP "Use in another app": `PublicRouteWizard` in `apps/web/src/components/mcp/UseInAnotherAppDialog.tsx`.

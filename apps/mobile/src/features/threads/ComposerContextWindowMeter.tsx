@@ -7,8 +7,7 @@ import {
 } from "@t3tools/client-runtime/context-window";
 import {
   type ContextWindowSnapshot,
-  deriveLatestContextWindowSnapshot,
-  latestProviderTurnTokenUsage,
+  deriveThreadContextWindow,
 } from "@t3tools/client-runtime/state/context-window";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -57,14 +56,9 @@ function useThreadContextWindow(
   const visibleTurnItems = useThreadVisibleTurnItems(target);
   const projection = thread?.projection ?? null;
   return useMemo(() => {
-    if (projection === null) return null;
-    return deriveLatestContextWindowSnapshot(
-      visibleTurnItems,
-      latestProviderTurnTokenUsage(projection.providerTurns),
-      projection.providerThreads.find(
-        (providerThread) => providerThread.id === projection.thread.activeProviderThreadId,
-      ),
-    );
+    return projection === null
+      ? null
+      : deriveThreadContextWindow({ ...projection, visibleTurnItems });
   }, [projection, visibleTurnItems]);
 }
 

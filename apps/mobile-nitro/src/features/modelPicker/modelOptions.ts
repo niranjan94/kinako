@@ -12,7 +12,11 @@ import { isProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { ServerConfig } from "@t3tools/contracts/server";
 import { resolveReportedProviderEnabled } from "@t3tools/contracts/settings";
-import { getProviderOptionDescriptors } from "@t3tools/shared/model";
+import {
+  getProviderOptionDescriptors,
+  normalizeSelectionOptions,
+  withModelEffortDefault,
+} from "@t3tools/shared/model";
 
 export type ModelOption = {
   readonly key: string;
@@ -177,11 +181,34 @@ function computeModelOptions(
         supportsAudioInput: model.supportsAudioInput === true,
         capabilities: model.capabilities,
         supportedRuntimeModes: provider.supportedRuntimeModes,
-        selection: { instanceId: provider.instanceId, model: model.slug },
+        selection: withModelEffortDefault(
+          { instanceId: provider.instanceId, model: model.slug },
+          config?.settings?.providerModelPreferences,
+          model.capabilities,
+        ),
       });
     }
   }
   return [...options.values()];
+}
+
+/** `selection` with the model's default effort where it names none, and only options it offers. */
+export function withModelDefaults(
+  config: ServerConfig | null,
+  option: Pick<ModelOption, "driver" | "capabilities">,
+  selection: ModelSelection,
+): ModelSelection {
+  // Antigravity keeps a selection as saved, so a catalog change cannot rewrite it.
+  if (option.driver === "antigravity") return selection;
+  return normalizeSelectionOptions(
+    withModelEffortDefault(
+      selection,
+      config?.settings?.providerModelPreferences,
+      option.capabilities,
+    ),
+    option.driver,
+    option.capabilities,
+  );
 }
 
 export function groupByProvider(options: ReadonlyArray<ModelOption>): ReadonlyArray<ProviderGroup> {

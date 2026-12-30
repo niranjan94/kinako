@@ -1,6 +1,7 @@
 import {
   getPromptControlledTraits,
   getTraitSelectChange,
+  selectableProviderOptionChoices,
 } from "@t3tools/client-runtime/model-traits";
 import { Menu } from "../../components/ui/Menu";
 import { T, useGT, useLocale, useMessages, plural, part } from "gt-react-native";
@@ -114,8 +115,7 @@ import {
   withManagedRuntimeModeLimits,
   withProviderRuntimeModeLimits,
   type RuntimeModeChoice,
-  selectableChoices,
-} from "./thread-settings-options";
+} from "@t3tools/client-runtime/runtime-mode-choices";
 import {
   canCommitPendingModel,
   favoriteCatalogModels,
@@ -963,7 +963,7 @@ function ThreadSettingsOptionsItem(props: {
                           session.reportedModelSelection,
                         )
                   }
-                  choices={selectableChoices(descriptor).map((choice) => ({
+                  choices={selectableProviderOptionChoices(descriptor).map((choice) => ({
                     id: choice.id,
                     label: choice.label,
                     description: choice.description,

@@ -16,7 +16,6 @@ import {
 // Remove bailout entries and manual memoization when compilation starts; this check rejects stale entries.
 const KNOWN_BAILOUTS: Record<string, string> = {
   "src/components/ui/Menu.tsx": "ref read during render",
-  "src/features/database/ThreadDatabaseRouteScreen.tsx": "try/finally",
   "src/features/diffs/nativeReviewDiffSurface.ts": "ref read during render",
   "src/features/home/thread-swipe-actions.tsx": "ref read during render",
   "src/features/threads/ImportCliSessionRouteScreen.tsx": "try without catch",

@@ -7,6 +7,7 @@ import {
   FORK_URL_SCHEME,
 } from "@t3tools/shared/forkBrand";
 
+import { hasCloudPublicConfig } from "../cloud/config.ts";
 import { promptLinkSearchFromQuery } from "../features/prompt-links/prompt-link-model.ts";
 import type { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 
@@ -42,6 +43,7 @@ export type AppLink =
       readonly threadId: string;
       readonly terminalId?: string;
     }
+  | { readonly kind: "thread-database"; readonly environmentId: string; readonly threadId: string }
   | { readonly kind: "thread-files"; readonly environmentId: string; readonly threadId: string }
   | {
       readonly kind: "thread-file";
@@ -325,6 +327,9 @@ export function parseAppLink(href: string): AppLink | null {
           ? { kind: "thread-terminal", environmentId, threadId, terminalId }
           : { kind: "thread-terminal", environmentId, threadId };
       }
+      if (sub === "database" && segments.length === 4) {
+        return { kind: "thread-database", environmentId, threadId };
+      }
       if ((sub === "device" || sub === "devices") && segments.length === 4) {
         const deviceKey = query.get("deviceKey");
         return deviceKey
@@ -396,7 +401,7 @@ export function parseAppLink(href: string): AppLink | null {
       );
     }
     case "connect-onboarding":
-      return segments.length === 1
+      return hasCloudPublicConfig() && segments.length === 1
         ? { kind: "settings", screen: { name: "ConnectOnboarding" } }
         : null;
     case "connections":

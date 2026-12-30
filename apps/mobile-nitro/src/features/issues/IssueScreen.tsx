@@ -60,6 +60,7 @@ import {
   useIssueConnected,
 } from "./issueAccess.ts";
 import { issueStatus, issueTimeline } from "./issuePresentation.ts";
+import { useIssueHandoff } from "./useIssueHandoff.ts";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout.tsx";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
@@ -756,6 +757,7 @@ function IssueRoute(props: { readonly params: IssueParams }) {
   const detail = AsyncResult.getOrElse(detailResult, () => null);
   const detailError = detailResult._tag === "Failure" ? formatQueryError(detailResult.cause) : null;
   const access = useIssueAccess(params, detail);
+  const handoff = useIssueHandoff(params);
   const [pager] = useState(() => createIssueCommentPager(detailAtom));
   const { comments, nextCursor, loadingOlder, canLoadOlder } = useAtomValue(pager.view);
   const [busy, setBusy] = useState<"comment" | "state" | null>(null);
@@ -919,6 +921,22 @@ function IssueRoute(props: { readonly params: IssueParams }) {
 
   const url = detail?.url ?? params.url;
   const menuItems: MenuItem[] = [
+    ...(detail && handoff.canStart
+      ? [
+          {
+            id: "send-to-agent",
+            title: m(msg("Send to agent")),
+            icon: "bubble.left.and.bubble.right",
+            onPress: () => handoff.start("send", detail),
+          },
+          {
+            id: "ask-about-issue",
+            title: m(msg("Ask about this issue")),
+            icon: "bubble.left.and.text.bubble.right",
+            onPress: () => handoff.start("ask", detail),
+          },
+        ]
+      : []),
     ...(access?.edit
       ? [
           {

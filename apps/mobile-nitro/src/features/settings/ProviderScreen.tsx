@@ -1,3 +1,4 @@
+import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { useAtomValue } from "@effect/atom-react";
 import {
   canManageProviderAccount,
@@ -233,8 +234,9 @@ function ProviderDetail(props: {
   );
   const { instance, name, provider } = description;
   const { projectScoped, projectDenial } = description.enablement;
+  const hubManaged = instance.claudeHub !== undefined;
   // Everything but the switch belongs to the environment, so a selected project locks it.
-  const locked = readOnly || projectScoped;
+  const locked = readOnly || projectScoped || hubManaged;
   const disabled = locked || pending;
   const textLocked = locked || saving;
   const problems = attempted
@@ -281,13 +283,15 @@ function ProviderDetail(props: {
   };
 
   const enableLocked =
-    pending || (projectScoped ? projectDenial !== undefined || !canSetProjectEnabled : readOnly);
+    pending ||
+    hubManaged ||
+    (projectScoped ? projectDenial !== undefined || !canSetProjectEnabled : readOnly);
   const { enablementNote, enableDenial, enablement } = description;
   // Off in some checkouts only: the switch can still turn off the rest.
   const denied = !enablement.enabled && !enablement.mixed && enableDenial !== undefined;
   const color = normalizeProviderAccentColor(instance.accentColor);
   const savedName = savedProviderText(instance, "displayName");
-  const canRemove = !row.isDefault || row.explicitInstance !== undefined;
+  const canRemove = !hubManaged && (!row.isDefault || row.explicitInstance !== undefined);
 
   const status = providerPageStatus(provider, enablement, instance.config, m);
   const restartNotice =
@@ -305,6 +309,7 @@ function ProviderDetail(props: {
       separated
       {...footerOf(
         restartNotice ?? undefined,
+        hubManaged ? m(msg`Managed by ${{ organization: "CLIProxyAPI" }}.`) : undefined,
         readOnly
           ? m(
               msg`This session can view ${{ environment: environment.label }}'s providers but can't change their settings.`,
@@ -438,7 +443,7 @@ function ProviderDetail(props: {
               footer={
                 (row.driver === "grok" ? provider?.unavailableReason : undefined) ??
                 m(
-                  msg`This provider uses ${{ driver: String(row.driver) }}, which this version of T3 Code doesn't include. Its settings are kept.`,
+                  msg`This provider uses ${{ driver: String(row.driver) }}, which this version of ${{ product: FORK_DISPLAY_NAME }} doesn't include. Its settings are kept.`,
                 )
               }
             >

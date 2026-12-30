@@ -10,6 +10,7 @@ import {
 } from "react";
 import { registerApp, ScrollView, ScrollViewContent, Text } from "nitro-ui-renderer";
 
+import { hasCloudPublicConfig } from "./cloud/config.ts";
 import {
   markPerf,
   markStartupPhase,
@@ -29,7 +30,7 @@ function FailureScreen(props: { readonly error: unknown }) {
       <ScrollViewContent layout={{ padding: 20, paddingTop: 80, gap: 12 }}>
         <Text fontWeight="bold" color={0xd70015ff}>
           {/* oxlint-disable-next-line t3code/no-untranslated-copy -- renders before the app and its catalogs load */}
-          T3 Nitro failed to start
+          Kinako Nitro failed to start
         </Text>
         <Text fontSize={12} color={0x1c1c1eff}>
           {text}
@@ -88,7 +89,7 @@ const appLoad = import("./platform/intlPolyfills.ts")
     ]): Promise<AppLoad> => {
       const prewarmStops: Array<() => void> = [];
       const prewarmedShells = new Set<string>();
-      let cloudStarted = false;
+      let cloudStarted = !hasCloudPublicConfig();
       let cloudFallbackTimer: ReturnType<typeof setTimeout> | undefined;
       let stopLiveListener: (() => void) | undefined;
 

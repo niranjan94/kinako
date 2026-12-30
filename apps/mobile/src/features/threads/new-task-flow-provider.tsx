@@ -98,7 +98,7 @@ import {
   workspaceFolderName,
 } from "./new-task-project-selection";
 import { useNewTaskProjectDefaults } from "./use-new-task-project-defaults";
-import { resolveNewThreadRuntimeMode } from "./thread-settings-options";
+import { resolveNewThreadRuntimeMode } from "@t3tools/client-runtime/runtime-mode-choices";
 import { resolveProjectThreadCreationBranch } from "./projectThreadCreationValidation";
 import {
   INACTIVE_FLOW_KEY,

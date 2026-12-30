@@ -115,23 +115,25 @@ export function MetaSeparator() {
 
 type ElapsedTiming = Parameters<typeof deriveSubagentElapsedMs>[0];
 
-/** Elapsed time after a separator. Only active rows subscribe to the live clock. */
+/** Elapsed time, after a separator unless `bare`. Only active rows subscribe to the live clock. */
 export function MetaElapsed(props: {
   readonly environmentId: EnvironmentId;
   readonly timing: ElapsedTiming;
+  readonly bare?: boolean;
 }) {
-  if (isActiveSubagentStatus(props.timing.status)) {
-    return <LiveMetaElapsed environmentId={props.environmentId} timing={props.timing} />;
-  }
-  return <SettledMetaElapsed timing={props.timing} />;
+  if (isActiveSubagentStatus(props.timing.status)) return <LiveMetaElapsed {...props} />;
+  return <SettledMetaElapsed timing={props.timing} bare={props.bare} />;
 }
 
-function SettledMetaElapsed(props: { readonly timing: ElapsedTiming }) {
+function SettledMetaElapsed(props: {
+  readonly timing: ElapsedTiming;
+  readonly bare?: boolean | undefined;
+}) {
   const m = useMessages();
   const elapsedMs = deriveSubagentElapsedMs(props.timing, 0);
   return elapsedMs === null || elapsedMs === 0 ? null : (
     <>
-      <MetaSeparator />
+      {props.bare ? null : <MetaSeparator />}
       <MetaText>{formatDuration(elapsedMs, m)}</MetaText>
     </>
   );
@@ -140,6 +142,7 @@ function SettledMetaElapsed(props: { readonly timing: ElapsedTiming }) {
 function LiveMetaElapsed(props: {
   readonly environmentId: EnvironmentId;
   readonly timing: ElapsedTiming;
+  readonly bare?: boolean | undefined;
 }) {
   const m = useMessages();
   const locale = useFormattingLocale();
@@ -150,7 +153,7 @@ function LiveMetaElapsed(props: {
   const elapsedMs = deriveSubagentElapsedMs(props.timing, nowMs);
   return elapsedMs === null ? null : (
     <>
-      <MetaSeparator />
+      {props.bare ? null : <MetaSeparator />}
       <MetaText>{formatLiveDuration(elapsedMs, m, locale)}</MetaText>
     </>
   );

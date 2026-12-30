@@ -29,6 +29,7 @@ import * as Option from "effect/Option";
 import { msg, type Msg } from "gt-i18n";
 import { useState } from "react";
 
+import { hasCloudPublicConfig } from "../../cloud/config.ts";
 import { m, useMessages } from "../../i18n/messages.ts";
 import { copyText } from "../../platform/native.ts";
 import { relayEnvironmentDiscovery } from "../../state/cloud.ts";
@@ -79,7 +80,7 @@ export async function removeEnvironment(environmentId: EnvironmentId): Promise<b
       appAtomRegistry.get(relayEnvironmentDiscovery.stateValueAtom),
       environmentId,
     );
-    const withAccount = registration !== "unregistered";
+    const withAccount = registration !== "unregistered" && hasCloudPublicConfig();
     removeIndex = withAccount ? 2 : 1;
     choice = await showAlert(
       m(msg("Remove from this device?")),

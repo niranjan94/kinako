@@ -1,25 +1,33 @@
 import { irohHostKey, shownAddress } from "@t3tools/shared/irohAddress";
 import { useAtomValue } from "@effect/atom-react";
 import { hasRelayRoute } from "@t3tools/client-runtime/connection";
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { AuthAccessWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { FORK_CLI_NAME, FORK_DEFAULT_PORT } from "@t3tools/shared/forkBrand";
 import * as Cause from "effect/Cause";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { useEffect, useRef, useState } from "react";
 import { useNavigation, useRoute } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
 
+import { hasCloudPublicConfig } from "../../cloud/config.ts";
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { t3Platform } from "../../platform/native.ts";
 import type { SettingsRoutes } from "../../routes.ts";
 import { cloudAccountAtom, cloudAccountLoadedAtom } from "../../state/cloud.ts";
 import {
+  addRouteOverConnection,
   connectExpectedPairingUrl,
   connectPairingUrl,
   environmentPresentations,
 } from "../../state/environments.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { environmentSession, useEnvironmentScope } from "../../state/server.ts";
+import { connectedEnvironmentIdsAtom } from "../../state/threadList.ts";
 import { Button } from "../../ui/Button.tsx";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -41,7 +49,15 @@ const SCAN_RETICLE_RADIUS = 28;
 
 function firstError(cause: Cause.Cause<unknown>): string {
   const error = Cause.squash(cause);
-  return error instanceof Error ? error.message : String(error);
+  return errorDisplayMessage(error, mNow) ?? mNow(msg("Failed to pair with the environment."));
+}
+
+function readGrantedScopes(environmentId: EnvironmentId) {
+  const session = AsyncResult.getOrElse(
+    appAtomRegistry.get(environmentSession.sessionStateAtom(environmentId)),
+    () => null,
+  );
+  return session?.authenticated ? (session.permissions ?? session.scopes ?? []) : [];
 }
 
 export function AddEnvironmentScreen() {
@@ -55,7 +71,7 @@ export function AddEnvironmentScreen() {
       mountedRef.current = false;
     };
   }, []);
-  // A pairing link (`t3nitro://connections/new?pairingUrl=…`) fills the form; it never connects.
+  // A pairing link (`kinako-nitro://connections/new?pairingUrl=…`) fills the form; it never connects.
   const params = useRoute().params as SettingsRoutes["AddEnvironment"];
   const linkedPairingUrl = params?.pairingUrl ?? "";
   const [prefilledFrom, setPrefilledFrom] = useState(linkedPairingUrl);
@@ -69,7 +85,13 @@ export function AddEnvironmentScreen() {
   const signedIn = useAtomValue(cloudAccountAtom) !== null;
   const loaded = useAtomValue(cloudAccountLoadedAtom);
   const routeFor = params?.routeFor;
-  const showSignIn = !signedIn && params?.mode !== "direct" && routeFor === undefined;
+  const routeConnected = useAtomValue(connectedEnvironmentIdsAtom, (ids) =>
+    ids.some((id) => id === routeFor),
+  );
+  const canIssueCode =
+    useEnvironmentScope(routeFor ?? null, AuthAccessWriteScope) && routeConnected;
+  const showSignIn =
+    hasCloudPublicConfig() && !signedIn && params?.mode !== "direct" && routeFor === undefined;
   const signInFirst = showSignIn && !linkedPairingUrl;
   // Wait for a tap when sign-in comes first, and park the camera after a good scan.
   const [scannerPaused, setScannerPaused] = useState(signInFirst);
@@ -148,12 +170,23 @@ export function AddEnvironmentScreen() {
     setError(null);
     const pairingUrl = buildPairingUrl(host, code);
     const paired =
-      routeFor === undefined
-        ? runAtomCommand(appAtomRegistry, connectPairingUrl, pairingUrl)
-        : runAtomCommand(appAtomRegistry, connectExpectedPairingUrl, {
-            pairingUrl,
-            expectedEnvironmentId: routeFor,
-          });
+      routeFor !== undefined && canIssueCode && code.trim() === ""
+        ? runAtomCommand(
+            appAtomRegistry,
+            addRouteOverConnection,
+            {
+              environmentId: routeFor,
+              host: host.trim(),
+              grantedScopes: readGrantedScopes(routeFor),
+            },
+            { reportFailure: false },
+          )
+        : routeFor === undefined
+          ? runAtomCommand(appAtomRegistry, connectPairingUrl, pairingUrl)
+          : runAtomCommand(appAtomRegistry, connectExpectedPairingUrl, {
+              pairingUrl,
+              expectedEnvironmentId: routeFor,
+            });
     void paired.then((result) => {
       if (!mountedRef.current) return;
       setConnecting(false);
@@ -321,7 +354,7 @@ export function AddEnvironmentScreen() {
             <FieldRow
               key={`code:${fieldsKey}`}
               label={m(msg({ context: "pairing code field" })`Code`)}
-              placeholder={m(msg("Pairing code"))}
+              placeholder={canIssueCode ? m(msg("Not needed")) : m(msg("Pairing code"))}
               defaultValue={code}
               onChange={onCodeChange}
             />
@@ -334,11 +367,17 @@ export function AddEnvironmentScreen() {
             layout={{ paddingLeft: 16, paddingRight: 16 }}
           >
             {error ??
-              m(
-                msg(
-                  "For machines on your local network or tailnet. The machine keeps its own provider credentials.",
-                ),
-              )}
+              (canIssueCode
+                ? m(
+                    msg(
+                      "Another address for this machine, such as its LAN IP or tailnet name. While it is connected, it issues the code itself.",
+                    ),
+                  )
+                : m(
+                    msg(
+                      "For machines on your local network or tailnet. The machine keeps its own provider credentials.",
+                    ),
+                  ))}
           </Text>
         </View>
 

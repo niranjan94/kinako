@@ -1,3 +1,4 @@
+import { FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import * as Option from "effect/Option";
 import { useAtomValue } from "@effect/atom-react";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
@@ -32,6 +33,10 @@ import {
   atomCommandFailureMessage,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
+import {
+  runtimeModeLabel,
+  runtimeModeChoicesForSupportedModes,
+} from "@t3tools/client-runtime/runtime-mode-choices";
 import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { ProjectId, trimAsciiWhitespace, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -75,7 +80,7 @@ import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
 import { Switch } from "../../ui/Switch.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { copyText, pickDate, showAlert } from "../../ui/uikit.ts";
-import { openModelPickerForDraft, RUNTIME_MODE_CHOICES } from "../modelPicker/ModelPicker.tsx";
+import { openModelPickerForDraft } from "../modelPicker/ModelPicker.tsx";
 import { buildModelOptions, findModelOption } from "../modelPicker/modelOptions.ts";
 import { ActionRow, Note, SettingsPage, TextBlock, ValueRow } from "./controls.tsx";
 import { EllipsisMenu } from "./EllipsisMenu.tsx";
@@ -565,21 +570,22 @@ function ScheduledTaskEditor(props: {
   const shownSelection =
     draft.threadId === null ? draft.modelSelection : (boundThread?.modelSelection ?? null);
   const modelOptions = buildModelOptions(config, shownSelection, draft.projectId);
+  const modelOption = findModelOption(config, modelOptions, shownSelection);
   const modelLabel =
-    findModelOption(config, modelOptions, shownSelection)?.label ??
+    modelOption?.label ??
     shownSelection?.model ??
     (modelOptions.length > 0 ? m(msg("Choose model")) : m(msg("No models available")));
 
-  const allowedRuntimeModes = RUNTIME_MODE_CHOICES.filter(
+  const allowedRuntimeModes = runtimeModeChoicesForSupportedModes(
+    modelOption?.supportedRuntimeModes,
+  ).filter(
     (choice) =>
       managedRuntimeModeDenial(config?.managedPolicy, choice.mode) === undefined ||
       choice.mode === draft.runtimeMode,
   );
-  const effectiveRuntimeMode =
+  // Stays as saved when the provider stops offering it; only a pick or a model switch changes it.
+  const runtimeMode =
     clampManagedRuntimeMode(config?.managedPolicy, draft.runtimeMode) ?? draft.runtimeMode;
-  const runtimeModeLabel =
-    RUNTIME_MODE_CHOICES.find((choice) => choice.mode === effectiveRuntimeMode)?.label ??
-    effectiveRuntimeMode;
 
   // Bumped when the form replaces text programmatically (e.g. webhook prompt or project switch).
   const [promptRevision, setPromptRevision] = useState(0);
@@ -665,7 +671,7 @@ function ScheduledTaskEditor(props: {
       void showAlert(
         m(msg("Once is not available here")),
         m(
-          msg`This environment runs an older ${{ product: "T3 Code" }}. Update it to schedule a one-time task, or pick another schedule.`,
+          msg`This environment runs an older ${{ product: FORK_DISPLAY_NAME }}. Update it to schedule a one-time task, or pick another schedule.`,
         ),
       );
       return;
@@ -744,9 +750,7 @@ function ScheduledTaskEditor(props: {
                 baseRef: worktreeBaseRef,
                 startFromOrigin: currentDraft.startFromOrigin,
               },
-      runtimeMode:
-        clampManagedRuntimeMode(config?.managedPolicy, currentDraft.runtimeMode) ??
-        currentDraft.runtimeMode,
+      runtimeMode,
       interactionMode: task?.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
       ...(offersGateScripts ? { gateScript: currentDraft.gateScript.trim() || null } : {}),
       creationSource: task?.creationSource ?? "mobile",
@@ -934,7 +938,7 @@ function ScheduledTaskEditor(props: {
               environmentId,
               projectId: draft.projectId,
               selection: draft.modelSelection,
-              runtimeMode: effectiveRuntimeMode,
+              runtimeMode,
               onSelectModel: (modelSelection) =>
                 updateDraft((current) => ({
                   ...current,
@@ -948,16 +952,16 @@ function ScheduledTaskEditor(props: {
         />
         <ValueRow
           label={m(msg("Permissions"))}
-          value={m(runtimeModeLabel)}
+          value={m(runtimeModeLabel(runtimeMode))}
           chevron="menu"
-          disabled={disabled || allowedRuntimeModes.length <= 1}
+          disabled={disabled || allowedRuntimeModes.every(({ mode }) => mode === runtimeMode)}
           menu={
             <MenuOverlay
               items={allowedRuntimeModes.map((choice) => ({
                 id: choice.mode,
                 title: m(choice.label),
                 group: "runtime",
-                on: choice.mode === effectiveRuntimeMode,
+                on: choice.mode === runtimeMode,
               }))}
               onSelect={(id) => {
                 const match = allowedRuntimeModes.find((choice) => choice.mode === id);

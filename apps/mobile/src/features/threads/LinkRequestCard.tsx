@@ -49,7 +49,7 @@ import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoi
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { Button } from "../../components/ui/Button";
 import { Sheet } from "../../components/ui/Sheet";
-import { RUNTIME_MODE_CHOICES } from "./thread-settings-options";
+import { RUNTIME_MODE_CHOICES } from "@t3tools/client-runtime/runtime-mode-choices";
 
 /** The same five levels as web's access picker: read-only, then the runtime modes. */
 export const LINK_ACCESS_CHOICES: ReadonlyArray<{

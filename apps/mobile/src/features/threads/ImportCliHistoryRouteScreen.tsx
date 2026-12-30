@@ -9,8 +9,8 @@ import {
   AgentSessionProjectCreateInterrupted,
   DEFAULT_AGENT_SESSION_AGE_WINDOW,
   EMPTY_AGENT_SESSION_IMPORT_PROGRESS,
+  agentSessionImportFailures,
   agentSessionImportRetryPlan,
-  agentSessionKey,
   applyAgentSessionImportEvent,
   createAgentSessionProjectEnsurer,
   groupAgentSessionProjects,
@@ -325,27 +325,7 @@ function HistoryImport(props: { readonly environmentId: EnvironmentId }) {
     }));
   const retryPlan = progress === null ? [] : agentSessionImportRetryPlan(progress);
   const summary = progress === null ? null : summarizeAgentSessionImport(progress);
-  const failures =
-    progress === null
-      ? []
-      : [
-          ...[...progress.failedFolders.values()].map(({ folder, reason }) => ({
-            key: `folder:${folder.path}`,
-            label: folder.title,
-            reason,
-          })),
-          ...[...progress.sessions.values()].flatMap(({ folder, session, result }) =>
-            result.status === "failed"
-              ? [
-                  {
-                    key: agentSessionKey(session),
-                    label: gt`${{ title: session.title.trim() || gt`Untitled session` }} (${{ folder: folder.title }})`,
-                    reason: result.reason,
-                  },
-                ]
-              : [],
-          ),
-        ];
+  const failures = progress === null ? [] : agentSessionImportFailures(progress, m);
 
   const toggleFolder = (candidate: AgentSessionProjectCandidate, checked: boolean) =>
     setSelectedPaths((current) => {

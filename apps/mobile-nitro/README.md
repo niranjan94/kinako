@@ -1,4 +1,4 @@
-# T3 Code on Nitro UI
+# Kinako on Nitro UI
 
 The mobile client on [Nitro UI](https://github.com/margelo/nitro-ui) `0.6.1`, Margelo's Hermes renderer
 with UIKit/AndroidX hosts. It will supersede `apps/mobile`, so every mobile change lands here too; see
@@ -6,8 +6,8 @@ with UIKit/AndroidX hosts. It will supersede `apps/mobile`, so every mobile chan
 `@t3tools/client-runtime` unchanged. Only the host layers in `src/platform`, `src/connection` and
 `src/cloud` are Nitro-specific.
 
-Layout follows `apps/mobile`, and the colors come from its generated theme. `t3nitro://` links
-(`t3nitro-dev://` for Debug) open the RN app's paths that have a screen here. App preferences (theme,
+Layout follows `apps/mobile`, and the colors come from its generated theme. `kinako-nitro://` links
+(`kinako-nitro-dev://` for Debug) open the RN app's paths that have a screen here. App preferences (theme,
 follow-up, project grouping) live in `preferences.json` in the cache directory, since the RN app keeps
 them outside client-runtime too.
 
@@ -17,7 +17,7 @@ Native modules in `Modules/`:
   delegate's opened URLs, APNs token and notification taps (`ios/T3AppEvents.swift`, held until
   JavaScript listens so a cold-start link or tap still lands). The relay uses the bundle id this app
   registers as the APNs topic, so pushes need the Push Notifications capability on the
-  `com.t3tools.nitrotrial` App IDs and a relay APNs key from the same team. Universal links are not
+  `io.niranjan.kinako.nitro` App IDs and a relay APNs key from the same team. Universal links are not
   set up, since they need the `app.t3.codes` association file.
   `src/connection/cache.ts` keeps client-runtime's shell, thread and server-config records as files
   under `Library/Caches` (the RN app keeps them in SQLite), so a thread opened after a relaunch
@@ -80,7 +80,7 @@ whose native inputs match. Install it instead of building:
 vp run mobile:install ios [simulator-udid] --app nitro
 # Or: vp run mobile:install android [emulator-or-phone-serial] --app nitro
 vp run start   # in apps/mobile-nitro
-xcrun simctl launch <udid> com.t3tools.nitrotrial.dev -NitroUIDevServerURL http://localhost:8081
+xcrun simctl launch <udid> io.niranjan.kinako.nitro.dev -NitroUIDevServerURL http://localhost:8081
 ```
 
 It works like `apps/mobile`'s `mobile:install` (see that README for the cache, `--session`,

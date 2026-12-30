@@ -1,9 +1,6 @@
+import type { ConversationSummaryItem } from "@t3tools/client-runtime/state/conversationSummary";
 import type { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type {
-  OrchestrationV2CompactionRange,
-  OrchestrationV2ConversationSummaryDirection,
-  OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
+import type { OrchestrationV2ConversationSummaryDirection } from "@t3tools/contracts/orchestrationV2";
 import { plural, part, msg, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View, type ColorValue } from "react-native";
@@ -14,18 +11,6 @@ import { Menu } from "../../components/ui/Menu";
 import { useRunHistory } from "../../state/queries";
 import { ThreadContextDivider } from "./thread-context-divider";
 import type { ConversationSummaryFeedControls } from "./use-conversation-summary";
-
-type ConversationSummaryItem = Extract<OrchestrationV2TurnItem, { readonly type: "compaction" }> & {
-  readonly range: OrchestrationV2CompactionRange;
-};
-
-export function conversationSummaryItem(
-  item: OrchestrationV2TurnItem,
-): ConversationSummaryItem | null {
-  return item.type === "compaction" && item.range !== undefined
-    ? { ...item, range: item.range }
-    : null;
-}
 
 const DIRECTIONS: ReadonlyArray<{
   readonly id: OrchestrationV2ConversationSummaryDirection;
@@ -44,10 +29,7 @@ export function UserMessageSummarizeButton(props: {
   const gt = useGT();
   const resolve = useMessages();
   const actions = DIRECTIONS.map((direction) => {
-    const reason =
-      direction.id === "from_here"
-        ? props.controls.fromHereUnavailableReason(props.messageId)
-        : props.controls.upToHereUnavailableReason(props.messageId);
+    const reason = props.controls.unavailableReason(props.messageId, direction.id);
     return {
       id: direction.id,
       title: resolve(direction.title),

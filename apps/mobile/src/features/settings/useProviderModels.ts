@@ -24,6 +24,7 @@ import { mobilePreferencesAtom } from "../../state/preferences";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useSyncModelSettings } from "../threads/useSyncModelSettings";
 import { type SettingsTarget, useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { useProviderInstanceEditor } from "./useProviderInstanceEditor";
 
@@ -46,6 +47,7 @@ export function useProviderModels(
     reportFailure: false,
     reportDefect: false,
   });
+  const syncModelSettings = useSyncModelSettings(environmentId);
   const [storedWrites, setWrites] = useState<ReadonlyArray<ModelPreferenceWrite>>([]);
   const writes = outstandingModelWrites(storedWrites, settings);
   if (writes !== storedWrites) setWrites(writes);
@@ -55,14 +57,15 @@ export function useProviderModels(
     { config: serverConfig, providers, row, projectIds },
     m,
   );
+  const legacyFavorites = AsyncResult.isSuccess(preferences)
+    ? preferences.value.modelFavorites
+    : undefined;
   const lists = providerModelLists({
     description,
     providers,
     settings,
     writes,
-    legacyFavorites: AsyncResult.isSuccess(preferences)
-      ? preferences.value.modelFavorites
-      : undefined,
+    legacyFavorites,
   });
   return {
     description,
@@ -85,7 +88,11 @@ export function useProviderModels(
       setWrites((current) =>
         settleModelWrite(current, patch, result._tag === "Success" ? (latest ?? settings) : null),
       );
-      if (result._tag === "Success") return;
+      if (result._tag === "Success") {
+        // Without the legacy favorites, a first write would drop them on the other environments.
+        if (AsyncResult.isSuccess(preferences)) syncModelSettings(patch, legacyFavorites ?? []);
+        return;
+      }
       Dialog.alert(
         gt`Model preferences not saved`,
         providerInstanceFailureText(result, m) ?? gt`The connection dropped before this finished.`,

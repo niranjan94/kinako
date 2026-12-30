@@ -13,7 +13,7 @@ import {
   updateComposerDraftSettings,
   useComposerDraftSettings,
 } from "../../state/use-composer-drafts";
-import { runtimeModeChoicesForSupportedModes } from "./thread-settings-options";
+import { runtimeModeChoicesForSupportedModes } from "@t3tools/client-runtime/runtime-mode-choices";
 
 /**
  * Shown while a thread's mode is above its environment's managed ceiling, where the server

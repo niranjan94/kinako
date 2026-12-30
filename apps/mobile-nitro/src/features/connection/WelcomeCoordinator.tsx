@@ -9,6 +9,7 @@ import {
   useNavigation,
 } from "nitro-ui-navigation";
 
+import { hasCloudPublicConfig } from "../../cloud/config.ts";
 import { useMessages } from "../../i18n/messages.ts";
 import { PresentedGroup } from "../../navigation/createSheetStackNavigator.tsx";
 import { activeNavigationRouteAtom } from "../../navigation/rootNavigation.ts";
@@ -39,7 +40,7 @@ function Welcome() {
   const navigation = useNavigation<StackNavigationProp<WelcomeRoutes>>();
   return (
     <WelcomeScreen
-      onSignIn={openAccount}
+      {...(hasCloudPublicConfig() ? { onSignIn: openAccount } : {})}
       onPair={() => navigation.navigate("AddEnvironment", { mode: "direct" })}
     />
   );

@@ -15,6 +15,7 @@ import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { IssueInvolvement, IssueListSort, IssueListState } from "@t3tools/contracts/issue";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
+import { HostResourcesLiveIntervalMs } from "@t3tools/contracts/resourceTelemetry";
 import {
   DiffColorScheme,
   SidebarProjectGroupingMode,
@@ -276,6 +277,8 @@ const Preferences = Schema.Struct({
   workingShelfEnabled: Schema.Boolean,
   boringSidebarEnabled: Schema.Boolean,
   foldBackgroundUpdates: Schema.Boolean,
+  /** Whether the composer shows the context window ring. */
+  contextWindowIndicatorEnabled: Schema.Boolean,
   /** Set once the Labs page's experimental-features notice is dismissed. */
   labsWarningAccepted: Schema.Boolean,
   useLastProjectForNewThreads: Schema.Boolean,
@@ -324,6 +327,8 @@ const Preferences = Schema.Struct({
   openThreadsAtLastUserMessage: Schema.Boolean,
   /** Fill usage limit bars from 0% to 100% used instead of draining remaining allowance. */
   usageLimitsShowUsed: Schema.Boolean,
+  /** How often the usage page samples a machine; `null` follows the default. */
+  machineSampleIntervalMs: Schema.NullOr(HostResourcesLiveIntervalMs),
 });
 export type Preferences = typeof Preferences.Type;
 
@@ -358,6 +363,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   workingShelfEnabled: true,
   boringSidebarEnabled: false,
   foldBackgroundUpdates: false,
+  contextWindowIndicatorEnabled: true,
   labsWarningAccepted: false,
   useLastProjectForNewThreads: true,
   lastThreadProject: null,
@@ -390,6 +396,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   resizeImageAttachments: true,
   openThreadsAtLastUserMessage: false,
   usageLimitsShowUsed: false,
+  machineSampleIntervalMs: null,
 };
 
 const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
@@ -561,6 +568,10 @@ export function decodePreferences(raw: string | undefined): Preferences {
       record.foldBackgroundUpdates,
       DEFAULT_PREFERENCES.foldBackgroundUpdates,
     ),
+    contextWindowIndicatorEnabled: boolOr(
+      record.contextWindowIndicatorEnabled,
+      DEFAULT_PREFERENCES.contextWindowIndicatorEnabled,
+    ),
     labsWarningAccepted: boolOr(
       record.labsWarningAccepted,
       DEFAULT_PREFERENCES.labsWarningAccepted,
@@ -678,6 +689,11 @@ export function decodePreferences(raw: string | undefined): Preferences {
     usageLimitsShowUsed: boolOr(
       record.usageLimitsShowUsed,
       DEFAULT_PREFERENCES.usageLimitsShowUsed,
+    ),
+    machineSampleIntervalMs: nullableFieldOr(
+      HostResourcesLiveIntervalMs,
+      record.machineSampleIntervalMs,
+      DEFAULT_PREFERENCES.machineSampleIntervalMs,
     ),
   };
 }

@@ -1,6 +1,6 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
 import { rememberModelOptions } from "@t3tools/client-runtime/model-option-memory";
+import { resolveNewThreadRuntimeMode } from "@t3tools/client-runtime/runtime-mode-choices";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import {
   CommandId,
@@ -19,17 +19,21 @@ import {
 } from "@t3tools/contracts/providerPolicy";
 import type { ServerConfig } from "@t3tools/contracts/server";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
-import {
-  modelSelectionsEqual,
-  normalizeSelectionOptions,
-  trimMessageText,
-} from "@t3tools/shared/model";
+import { T3_PROJECT_FILE_NAME } from "@t3tools/contracts/t3ProjectFile";
+import { FORK_PROJECT_FILE_NAME } from "@t3tools/shared/forkBrand";
+import { modelSelectionsEqual, trimMessageText } from "@t3tools/shared/model";
 import { resolveNewThreadEnvMode, resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 
-import { buildModelOptions, findModelOption } from "../features/modelPicker/modelOptions.ts";
+import {
+  buildModelOptions,
+  findModelOption,
+  withModelDefaults,
+} from "../features/modelPicker/modelOptions.ts";
 import { armLiveActivityForLocalWork } from "../features/notifications/pushRegistration.ts";
 import { m as mNow } from "../i18n/messages.ts";
 import { randomUUID } from "../platform/native.ts";
@@ -50,9 +54,11 @@ import {
   setNewChatTarget,
   waitForComposerDraftsLoaded,
 } from "./composerDrafts.ts";
+import { filesystemReadAccessAtom } from "./filesystem.ts";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { readNewChatSeed } from "./newThreadProject.ts";
 import { readPreferences, savePreferences } from "./preferences.ts";
+import { projectEnvironment } from "./projects.ts";
 import { appAtomRegistry } from "./registry.ts";
 import { serverEnvironment } from "./server.ts";
 import {
@@ -373,8 +379,7 @@ export function projectSettingsOf(config: ServerConfig | null, project: Environm
 /**
  * The model a new thread starts on when the composer has no pick, as apps/mobile resolves it:
  * the project's default, else the model last used for a new chat (`lastUsed`), else the provider
- * default. A default is swapped for the fallback while its limit is spent. The t3.json project
- * file's overrides are not read.
+ * default. A default is swapped for the fallback while its limit is spent.
  */
 export function defaultNewThreadModel(
   config: ServerConfig | null,
@@ -384,16 +389,17 @@ export function defaultNewThreadModel(
   const settings = projectSettingsOf(config, project);
   const options = buildModelOptions(config, null, project?.id ?? null);
   const projectDefault = settings.defaultModelSelection ?? null;
+  const defaultOption = findModelOption(config, options, projectDefault);
   const usableDefault =
-    projectDefault !== null && findModelOption(config, options, projectDefault) !== null
-      ? projectDefault
+    projectDefault !== null && defaultOption !== null
+      ? withModelDefaults(config, defaultOption, projectDefault)
       : null;
   const lastOption = findModelOption(config, options, lastUsed);
   const usableLast =
     lastUsed !== null &&
     lastOption !== null &&
     (!lastOption.isLegacy || lastOption.driver === "antigravity")
-      ? normalizeSelectionOptions(lastUsed, lastOption.driver, lastOption.capabilities)
+      ? withModelDefaults(config, lastOption, lastUsed)
       : null;
   const defaultSelection =
     usableDefault ??
@@ -409,6 +415,22 @@ export function defaultNewThreadModel(
     ...(config ? { settings: config.settings } : {}),
     projectId: project?.id ?? null,
   }).selection;
+}
+
+/** The model a new thread runs on: the composer's `pick`, else the default. */
+export function newThreadModel(
+  config: ServerConfig | null,
+  project: EnvironmentProject | null,
+  pick: ModelSelection | null | undefined,
+  lastUsed: ModelSelection | null,
+): ModelSelection | null {
+  if (!pick) return defaultNewThreadModel(config, project, lastUsed);
+  const option = findModelOption(
+    config,
+    buildModelOptions(config, pick, project?.id ?? null),
+    pick,
+  );
+  return option === null ? pick : withModelDefaults(config, option, pick);
 }
 
 /** Keeps a pick's options for its model and, in a new chat, the pick for the next new chat. */
@@ -428,17 +450,77 @@ export function defaultNewThreadRuntimeMode(
   return projectSettingsOf(config, project).defaultRuntimeMode;
 }
 
-/** Where a project's new thread runs unless the draft picks: its first may stay in a new folder. */
+const projectFileReads = (get: Atom.AtomContext, project: EnvironmentProject) => {
+  const read = (relativePath: string) =>
+    projectEnvironment.readFile({
+      environmentId: project.environmentId,
+      input: { cwd: project.workspaceRoot, relativePath, allowMissing: true },
+    });
+  const forkAtom = read(FORK_PROJECT_FILE_NAME);
+  const fork = get(forkAtom);
+  const forkFile = AsyncResult.getOrElse(fork, () => null);
+  // Older servers ignore allowMissing and fail the read of an absent file instead.
+  if (fork.waiting || (forkFile !== null && forkFile.exists !== false)) {
+    return { file: forkFile, pending: fork.waiting, failed: null };
+  }
+  const upstreamAtom = read(T3_PROJECT_FILE_NAME);
+  const upstream = get(upstreamAtom);
+  return {
+    file: AsyncResult.getOrElse(upstream, () => null),
+    pending: upstream.waiting,
+    failed:
+      fork._tag === "Failure"
+        ? forkAtom
+        : upstream._tag === "Failure" && !upstream.waiting
+          ? upstreamAtom
+          : null,
+  };
+};
+
+/** The project's own defaults: kinako.json, or t3.json when it has none. */
+const projectFileAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.family((projectId: ProjectId) =>
+    Atom.make((get) => {
+      const project = get(environmentProjects.projectAtom({ environmentId, projectId }));
+      if (project === null || project.workspaceRoot === "") {
+        return { file: null, pending: false, failed: null };
+      }
+      const access = get(filesystemReadAccessAtom(environmentId))(mNow);
+      if (!access.canReadFiles) return { file: null, pending: access.isPending, failed: null };
+      const { file, pending, failed } = projectFileReads(get, project);
+      return {
+        file:
+          file === null || file.exists === false || file.truncated
+            ? null
+            : parseT3ProjectFile(file.contents),
+        pending,
+        failed,
+      };
+    }).pipe(Atom.withLabel(`nitro:project-file:${environmentId}:${projectId}`)),
+  ),
+);
+
+/** Reads a project file again whose last read failed; a new draft would keep that failure. */
+export function retryFailedProjectFile(environmentId: EnvironmentId, projectId: ProjectId): void {
+  const { failed } = appAtomRegistry.get(projectFileAtom(environmentId)(projectId));
+  if (failed !== null) appAtomRegistry.refresh(failed);
+}
+
+/**
+ * Where a project's new thread runs unless the draft picks: its first may stay in a new folder.
+ * Until `settled`, the project's file may still replace the mode.
+ */
 export const defaultWorkspaceModeAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.family((projectId: ProjectId) =>
     Atom.make((get) => {
       const config = get(serverEnvironment.configValueAtom(environmentId));
       const project = get(environmentProjects.projectAtom({ environmentId, projectId }));
+      const projectFile = get(projectFileAtom(environmentId)(projectId));
       const projectSettings = resolveProjectSettings(
         config?.settings ?? DEFAULT_SERVER_SETTINGS,
         projectId,
         project,
-        null,
+        projectFile.file,
       );
       const modeWhen = (projectHasThreads: boolean) =>
         resolveNewThreadEnvMode({
@@ -450,9 +532,13 @@ export const defaultWorkspaceModeAtom = Atom.family((environmentId: EnvironmentI
       const first = modeWhen(false);
       const later = modeWhen(true);
       // Grouping every thread by project is only worth it when the answer depends on it.
-      return first !== later && get(projectHasThreadsAtom(environmentId)(projectId))
-        ? later
-        : first;
+      const mode =
+        first !== later && get(projectHasThreadsAtom(environmentId)(projectId)) ? later : first;
+      return {
+        mode,
+        settled:
+          projectSettings.sources.defaultThreadEnvMode !== "environment" || !projectFile.pending,
+      };
     }).pipe(Atom.withLabel(`nitro:default-workspace-mode:${environmentId}:${projectId}`)),
   ),
 );
@@ -491,20 +577,19 @@ export async function startNewChat(input: {
     composerSettingsAtom({ environmentId, threadId: draft.threadId }),
   );
   const lastModel = readPreferences().lastModelSelection;
-  const modelSelection =
-    settings.modelSelection ?? defaultNewThreadModel(config, project, lastModel);
+  const modelSelection = newThreadModel(config, project, settings.modelSelection, lastModel);
   if (modelSelection === null) {
     return { failure: mNow(msg("No model is available on this environment.")) };
   }
-  const runtimeMode =
-    settings.runtimeMode !== undefined &&
-    managedRuntimeModeDenial(config?.managedPolicy, settings.runtimeMode) === undefined
-      ? settings.runtimeMode
-      : defaultNewThreadRuntimeMode(config, project);
+  const runtimeMode = resolveNewThreadRuntimeMode(
+    settings.runtimeMode,
+    defaultNewThreadRuntimeMode(config, project),
+    config?.managedPolicy,
+  );
   const canWorktree = input.isGitRepo !== false || input.tracksGitRepositories;
   const workspaceMode = canWorktree
     ? (draft.workspaceMode ??
-      appAtomRegistry.get(defaultWorkspaceModeAtom(environmentId)(project.id)))
+      appAtomRegistry.get(defaultWorkspaceModeAtom(environmentId)(project.id)).mode)
     : "local";
   const branch =
     workspaceMode === "worktree" ? (draft.baseBranch ?? input.currentBranch) : input.currentBranch;

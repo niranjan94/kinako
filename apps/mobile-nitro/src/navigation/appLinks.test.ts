@@ -55,6 +55,8 @@ describe("parseAppLink", () => {
       screen: { name: "Environment", environmentId: "env" },
     });
     expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://wrapped`)).toEqual({ kind: "wrapped" });
+    // Connect is not built into this fork.
+    expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://connect-onboarding`)).toBeNull();
     expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://workflows`)).toEqual({ kind: "workflows" });
     expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://workflows/env/run`)).toEqual({
       kind: "workflow-run",
@@ -114,6 +116,11 @@ describe("parseAppLink", () => {
       environmentId: "env-1",
       threadId: "thread-1",
       tabId: "tab-2",
+    });
+    expect(parseAppLink(`${FORK_URL_SCHEME}://threads/env-1/thread-1/database`)).toEqual({
+      kind: "thread-database",
+      environmentId: "env-1",
+      threadId: "thread-1",
     });
     expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://threads/env-1/thread-1/git`)).toEqual({
       kind: "thread-git",

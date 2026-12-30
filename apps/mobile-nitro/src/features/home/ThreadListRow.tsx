@@ -50,6 +50,8 @@ import {
 } from "@t3tools/client-runtime/state/thread-provider-instance";
 import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
+import { turnRecapPreview } from "@t3tools/client-runtime/state/turn-recap";
+import { resolveThreadCliResumeCommand } from "@t3tools/client-runtime/providerCliResume";
 import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
 import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
@@ -835,6 +837,27 @@ function threadCardError(
     : null;
 }
 
+/** The last turn's one-line recap, below the title. */
+function renderTurnRecap(
+  recap: string,
+  inset: boolean,
+  tone: ThreadRowTone,
+  style: { readonly opacity: number },
+) {
+  return (
+    <Text
+      fontSize={12}
+      color={tone.muted}
+      numberOfLines={1}
+      iosRenderer="core-text"
+      layout={inset ? SEARCH_INSET_LAYOUT : SEARCH_FLUSH_LAYOUT}
+      style={style}
+    >
+      {recap}
+    </Text>
+  );
+}
+
 /**
  * The card in a customized layout, as apps/mobile's ThreadRowLines draws every card. The Thread
  * rows preview draws its samples with it. A function, not a component: a row stays one fiber and
@@ -850,6 +873,7 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
   const fadeStyle = card.fade ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE;
   const hostPressure = live?.hostPressure ?? null;
   const project = context.project;
+  const recap = turnRecapPreview(thread);
   const tone = props.tone ?? themeRowStyles(theme).screenTone;
   const statusColor =
     tone.status ?? (card.showsWoke ? theme.working : (card.entry?.color(theme) ?? tone.time));
@@ -958,16 +982,21 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
       }
       error={threadCardError(thread, card.status, theme, tone)}
       belowTitle={
-        context.searchMatch === undefined ? undefined : (
-          <View layout={project === null ? SEARCH_FLUSH_LAYOUT : SEARCH_INSET_LAYOUT}>
-            <SearchMatchExcerpt
-              match={context.searchMatch}
-              query={context.searchQuery}
-              fontSize={13}
-              tone={tone}
-              style={fadeStyle}
-            />
-          </View>
+        recap === null && context.searchMatch === undefined ? undefined : (
+          <>
+            {recap === null ? null : renderTurnRecap(recap, project !== null, tone, fadeStyle)}
+            {context.searchMatch === undefined ? null : (
+              <View layout={project === null ? SEARCH_FLUSH_LAYOUT : SEARCH_INSET_LAYOUT}>
+                <SearchMatchExcerpt
+                  match={context.searchMatch}
+                  query={context.searchQuery}
+                  fontSize={13}
+                  tone={tone}
+                  style={fadeStyle}
+                />
+              </View>
+            )}
+          </>
         )
       }
     />
@@ -1049,6 +1078,7 @@ function defaultThreadCard(
   const project = context.project;
   const tone = props.tone ?? themeRowStyles(theme).screenTone;
   const error = threadCardError(thread, card.status, theme, tone);
+  const recap = turnRecapPreview(thread);
   return (
     <>
       <View layout={TOP_ROW_LAYOUT}>
@@ -1122,6 +1152,7 @@ function defaultThreadCard(
           })}
         </View>
       </View>
+      {recap === null ? null : renderTurnRecap(recap, project !== null, tone, fadeStyle)}
       {context.searchMatch === undefined ? null : (
         <View layout={project === null ? SEARCH_FLUSH_LAYOUT : SEARCH_INSET_LAYOUT}>
           <SearchMatchExcerpt
@@ -1333,6 +1364,14 @@ function ThreadListRowView(props: ThreadRowData) {
 
   const outline = item.item.outline;
 
+  // Read when the menu opens, so a config push does not render every row.
+  const resolveCliResumeCommand = () =>
+    resolveThreadCliResumeCommand({
+      nativeThread: thread.activeNativeThread,
+      cwd: thread.worktreePath ?? project?.workspaceRoot ?? null,
+      serverConfig: appAtomRegistry.get(environmentServerConfigsAtom).get(thread.environmentId),
+    });
+
   const handleAction = (
     id: string,
     displayedPresets: RowSnoozePresets,
@@ -1364,6 +1403,11 @@ function ThreadListRowView(props: ThreadRowData) {
       case "copy-thread-id":
         copyText(thread.id);
         return;
+      case "copy-cli-resume": {
+        const command = resolveCliResumeCommand();
+        if (command !== null) copyText(command);
+        return;
+      }
       case "settle":
         return Actions.settleThread(thread);
       case "unsettle":
@@ -1526,6 +1570,7 @@ function ThreadListRowView(props: ThreadRowData) {
         config?.environment.capabilities.threadProjectFromScratch === true,
       canGroupThreads,
       threadGroups,
+      canCopyCliResume: resolveCliResumeCommand() !== null,
       resolve: m,
     });
     return triageOnly ? filterMenu(menu, (id) => TRIAGE_ACTION_IDS.has(id)) : menu;
@@ -2016,6 +2061,7 @@ function threadRowMenu(input: {
   readonly canTurnIntoProject: boolean;
   readonly canGroupThreads: boolean;
   readonly threadGroups: ReadonlyArray<ThreadGroup>;
+  readonly canCopyCliResume: boolean;
   readonly resolve: MessageResolver;
 }): MenuEntry[] {
   const { thread, context, resolve: m } = input;
@@ -2197,6 +2243,15 @@ function threadRowMenu(input: {
   const copy: RowMenuAction[] = [
     { id: "copy-thread", title: m(msg("Copy thread")), image: "text.bubble" },
     { id: "copy-thread-id", title: m(msg("Copy thread ID")), image: "doc.on.doc" },
+    ...(input.canCopyCliResume
+      ? [
+          {
+            id: "copy-cli-resume",
+            title: m(msg("Copy CLI resume command")),
+            image: "terminal",
+          },
+        ]
+      : []),
   ];
   const shared = {
     secondary: groupsUnderMore ? [...secondaryMeta, ...groupMenuItems] : secondaryMeta,

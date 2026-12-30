@@ -1,20 +1,12 @@
 import { StackActions, useNavigation } from "@react-navigation/native";
 import {
-  askAboutIssueContext,
+  issueComposerContext,
   sendIssueToAgentPrompt,
   type HandoffIssue,
 } from "@t3tools/client-runtime/issue-handoff";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import {
-  COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
-  ComposerContextId,
-  type ReviewCommentContextRecord,
-} from "@t3tools/contracts/composerContext";
 import { type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
-import {
-  formatComposerContextReference,
-  sanitizeComposerContextLabel,
-} from "@t3tools/shared/composerContextReferences";
+import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT } from "gt-react-native";
@@ -64,15 +56,7 @@ export function useIssueHandoff(params: {
       if (kind === "send") setComposerDraftText(draftKey, sendIssueToAgentPrompt(issue));
       else {
         updateComposerDraftSettings(draftKey, { runtimeMode: "approval-required" });
-        const fields = askAboutIssueContext(issue);
-        const context: ReviewCommentContextRecord = {
-          version: 1,
-          kind: "review-comment",
-          contextId: ComposerContextId.make(uuidv4()),
-          label: sanitizeComposerContextLabel(issue.displayKey, "issue"),
-          ...fields,
-          text: fields.text.slice(0, COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS),
-        };
+        const context = issueComposerContext(issue, uuidv4());
         if (
           !insertComposerDraftContext(
             draftKey,
