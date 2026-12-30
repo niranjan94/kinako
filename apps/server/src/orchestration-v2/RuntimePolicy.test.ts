@@ -109,6 +109,19 @@ const snapshotsByInstance = new Map<
   ],
   [ProviderInstanceId.make("acp"), { driver: "acpRegistry" }],
   [
+    ProviderInstanceId.make("opencode"),
+    {
+      driver: "opencode",
+      supportedRuntimeModes: [
+        "approval-required",
+        "auto-accept-edits",
+        "auto",
+        "host-auto",
+        "full-access",
+      ],
+    },
+  ],
+  [
     ProviderInstanceId.make("cursor"),
     {
       driver: "cursor",
@@ -353,6 +366,7 @@ it.layer(layerTest)("RuntimePolicyV2", (it) => {
       assert.equal(yield* baseFor("claude"), "auto-accept-edits");
       assert.equal(yield* baseFor("grok-host"), "auto");
       assert.equal(yield* baseFor("acp"), "approval-required");
+      assert.equal(yield* baseFor("opencode"), "approval-required");
       assert.equal(yield* baseFor("pi"), "auto-accept-edits");
       assert.equal(yield* baseFor("kiro"), "approval-required");
       // Providers that do not advertise host review run Supervised, never wider.

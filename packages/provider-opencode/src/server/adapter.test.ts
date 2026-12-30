@@ -1549,6 +1549,7 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
             "part-read",
           ),
           ev.perm("read-permission", "root", { messageID: "late-asst", callID: "call-read" }),
+          ev.perm("bash-permission", "root", { messageID: "late-asst", callID: "call-exit" }),
           ev.text("part-text", "late-asst", "Tool results received", "root", {
             time: { start: 4 },
           }),
@@ -1557,6 +1558,11 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
         );
         yield* harness.awaitEventOf("turn_item.updated", (e) => e.turnItem.type === "compaction");
         const items = harness.eventsOf("turn_item.updated").map((e) => e.turnItem);
+        assert.equal(
+          harness.requests().find((r) => r.nativeRequestRef?.nativeId === "bash-permission")
+            ?.inspection?.command,
+          "vp test",
+        );
         const cmds = items.filter((i) => i.type === "command_execution");
         assert.deepEqual(
           cmds.map((i) => i.status),

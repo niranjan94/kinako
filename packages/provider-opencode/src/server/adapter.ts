@@ -462,7 +462,7 @@ interface ActiveOpenCodeTurn {
   readonly itemOrdinals: Map<string, number>;
   readonly parts: Map<string, Exclude<OpenCodePart, ToolPart>>;
   readonly partIdsByMessage: Map<string, Set<string>>;
-  readonly toolNamesByCallId: Map<string, string>;
+  readonly toolsByCallId: Map<string, { name: string; command: string | undefined }>;
   mcpServerNames?: ReadonlyArray<string>;
   providerTurn: OrchestrationV2ProviderTurn;
   // The last running text or reasoning node sent; deltas repeat it until the part completes.
@@ -791,24 +791,38 @@ export function openCodePermissionRequestKind(
   return "command";
 }
 
+const OPENCODE_PATH_PERMISSIONS = new Set([
+  "read",
+  "edit",
+  "write",
+  "patch",
+  "apply_patch",
+  "external_directory",
+]);
+
 export function openCodePermissionInspection(input: {
   readonly permission: string;
   readonly toolName?: string | undefined;
   readonly patterns: ReadonlyArray<string>;
   readonly metadata?: Readonly<Record<string, unknown>> | undefined;
+  /** What the shell tool will run; `patterns` drops the operators between commands. */
+  readonly command?: string | undefined;
 }): OrchestrationV2RuntimeRequest["inspection"] {
   const requestKind = openCodePermissionRequestKind(input.permission, input.toolName);
+  const permission = input.permission.toLowerCase();
   const isShell =
-    input.permission.toLowerCase() === "bash" || input.toolName?.toLowerCase() === "bash";
+    permission === "bash" || permission === "shell" || input.toolName?.toLowerCase() === "bash";
   const metadataString = (key: string) => {
     const value = input.metadata?.[key];
     return typeof value === "string" ? value : undefined;
   };
-  const isFileRequest = requestKind === "file-read" || requestKind === "file-change";
-  return ProviderAdapter.runtimeRequestInspection({
+  // Searches name a pattern, not a path.
+  const namesPaths = OPENCODE_PATH_PERMISSIONS.has(permission);
+  const command = input.command ?? metadataString("command");
+  const inspection = ProviderAdapter.runtimeRequestInspection({
     toolName: input.permission,
-    ...(isShell ? { command: metadataString("command") ?? input.patterns.join("\n") } : {}),
-    ...(isFileRequest
+    ...(isShell ? { command: command ?? input.patterns.join("\n") } : {}),
+    ...(namesPaths
       ? {
           paths: [
             metadataString("filepath"),
@@ -820,6 +834,9 @@ export function openCodePermissionInspection(input: {
       : {}),
     toolInput: { patterns: input.patterns, metadata: input.metadata },
   });
+  return isShell && requestKind === "command" && command === undefined
+    ? { ...inspection, truncated: true }
+    : inspection;
 }
 
 const OPENCODE_ALWAYS_ALLOWED_PERMISSIONS = [
@@ -2588,12 +2605,13 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
           });
           const nodeId = idAllocator.derive.approvalNode({ requestId });
           const turnItemId = idAllocator.derive.approvalTurnItem({ requestId });
-          const permissionToolName =
+          const permissionTool =
             request.type === "permission" && request.value.tool !== undefined
               ? threads
                   .get(request.value.sessionID)
-                  ?.activeTurn?.toolNamesByCallId.get(request.value.tool.callID)
+                  ?.activeTurn?.toolsByCallId.get(request.value.tool.callID)
               : undefined;
+          const permissionToolName = permissionTool?.name;
           const permissionRequestKind =
             request.type === "permission"
               ? openCodePermissionRequestKind(request.value.permission, permissionToolName)
@@ -2624,6 +2642,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
                   toolName: permissionToolName,
                   patterns: request.value.patterns,
                   metadata: request.value.metadata,
+                  command: permissionTool?.command,
                 })
               : undefined;
           const runtimeRequest: OrchestrationV2RuntimeRequest = {
@@ -3080,7 +3099,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
             usage: makeOpenCodeTurnTokenUsageAccumulator(),
             parts: new Map(),
             partIdsByMessage: new Map(),
-            toolNamesByCallId: new Map(),
+            toolsByCallId: new Map(),
             providerTurn,
             lastRunningTextNode: null,
             nextItemOrdinal: 1,
@@ -3326,7 +3345,10 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
             return;
           }
           if (part.type === "tool") {
-            turn.toolNamesByCallId.set(part.callID, part.tool);
+            turn.toolsByCallId.set(part.callID, {
+              name: part.tool,
+              command: recordString(part.state.input, "command"),
+            });
           } else {
             turn.parts.set(part.id, part);
             const ids = turn.partIdsByMessage.get(part.messageID) ?? new Set<string>();
@@ -5104,7 +5126,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
                 usage: makeOpenCodeTurnTokenUsageAccumulator(),
                 parts: new Map(),
                 partIdsByMessage: new Map(),
-                toolNamesByCallId: new Map(),
+                toolsByCallId: new Map(),
                 providerTurn,
                 lastRunningTextNode: null,
                 nextItemOrdinal: turnInput.providerTurnOrdinal * 100 + 1,

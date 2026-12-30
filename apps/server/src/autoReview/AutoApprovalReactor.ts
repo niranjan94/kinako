@@ -134,6 +134,7 @@ const make = Effect.gen(function* () {
       request,
       command:
         request.inspection?.command ?? (request.kind === "command" ? card?.prompt : undefined),
+      commandIsPrompt: request.kind === "command" && request.inspection?.command === undefined,
       paths,
       options: card?.options,
       fullAccessOverride: card?.fullAccessOverride,

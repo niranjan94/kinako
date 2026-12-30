@@ -61,10 +61,12 @@ export const isRuntimeModeAbove = (mode: RuntimeMode, ceiling: RuntimeMode | und
 // Codex's and Claude's own reviewers settle requests inside the provider instead of handing them
 // to the host, so host review runs over Auto-accept edits. ACP Registry agents have no shared
 // reviewer and allow edits anywhere under Auto-accept edits, so every request comes to the host.
+// OpenCode lists Auto but reviews nothing in it, so its requests are raw too.
 const HOST_AUTO_BASE_BY_DRIVER: Readonly<Record<string, ProviderAdapterRuntimeMode>> = {
   codex: "auto-accept-edits",
   claudeAgent: "auto-accept-edits",
   acpRegistry: "approval-required",
+  opencode: "approval-required",
 };
 
 /**
