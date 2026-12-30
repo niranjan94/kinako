@@ -24,8 +24,8 @@ const encodeRatesCache = Schema.encodeEffect(Schema.fromJsonString(RatesCacheFil
 export const makeUsageRateSource = Effect.fnUntraced(function* (options: {
   readonly cachePath: string;
   readonly parse: (document: unknown) => RateTable;
-  /** The document to save, or null when it could not be fetched. */
-  readonly fetchDocument: Effect.Effect<unknown>;
+  /** Tried in order until one yields rates. A failed fetch yields null. */
+  readonly fetchDocuments: readonly Effect.Effect<unknown>[];
   readonly writeCacheFile: (
     filePath: string,
     contents: string,
@@ -75,8 +75,13 @@ export const makeUsageRateSource = Effect.fnUntraced(function* (options: {
 
   const fetchAndSave = Effect.fn("UsageRateSource.fetchAndSave")(function* () {
     const now = yield* Clock.currentTimeMillis;
-    const document = yield* options.fetchDocument;
-    const parsed = parse(document);
+    let document: unknown = null;
+    let parsed: RateTable = new Map();
+    for (const fetchDocument of options.fetchDocuments) {
+      document = yield* fetchDocument;
+      parsed = parse(document);
+      if (parsed.size > 0) break;
+    }
     if (parsed.size === 0) {
       lastFailedAtMs = yield* Clock.currentTimeMillis;
       if (state.rates.size > 0) state.status = "cached";

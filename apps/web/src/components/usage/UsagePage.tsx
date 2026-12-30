@@ -741,9 +741,6 @@ function UsageOverview({
     (peak, model) => Math.max(peak, metric === "tokens" ? model.totalTokens : model.costUsd),
     0,
   );
-  const unpricedProviders = new Set(
-    merged.providers.filter(isCostUnknown).map((entry) => entry.provider),
-  );
   const rankedProviders = rankProvidersByMetric(activeProviders, merged.providers, metric);
 
   return (
@@ -810,7 +807,7 @@ function UsageOverview({
           {rankedProviders.map((provider) => {
             const totals = merged.providers.find((entry) => entry.provider === provider);
             const share = metric === "cost" ? (totals?.costShare ?? 0) : (totals?.tokenShare ?? 0);
-            const costUnknown = unpricedProviders.has(provider);
+            const costUnknown = totals !== undefined && isCostUnknown(totals);
             const cost = costUnknown ? gt`Unpriced` : formatUsd(totals?.costUsd ?? 0, locale);
             const tokens = formatTokens(totals?.totalTokens ?? 0, locale);
             const providerSessions = totals?.sessions ?? 0;
@@ -1136,19 +1133,22 @@ function UsageOverview({
                             )
                           : formatDayShort(period.day, locale)}
                       </td>
-                      {activeProviders.map((provider) => (
-                        <td
-                          key={provider}
-                          className={cn(
-                            "py-2 pl-4 text-right text-muted-foreground tabular-nums",
-                            figureClass(loadingProviders.has(provider)),
-                          )}
-                        >
-                          {unpricedProviders.has(provider) && period.byProvider.has(provider)
-                            ? gt`Unpriced`
-                            : formatUsd(period.byProvider.get(provider)?.costUsd ?? 0, locale)}
-                        </td>
-                      ))}
+                      {activeProviders.map((provider) => {
+                        const totals = period.byProvider.get(provider);
+                        return (
+                          <td
+                            key={provider}
+                            className={cn(
+                              "py-2 pl-4 text-right text-muted-foreground tabular-nums",
+                              figureClass(loadingProviders.has(provider)),
+                            )}
+                          >
+                            {totals !== undefined && isCostUnknown(totals)
+                              ? gt`Unpriced`
+                              : formatUsd(totals?.costUsd ?? 0, locale)}
+                          </td>
+                        );
+                      })}
                       <td
                         className={cn(
                           "py-2 pl-4 text-right text-foreground tabular-nums",

@@ -1833,9 +1833,8 @@ describe("UsageService", () => {
         yield* service.awaitPersisted;
 
         modelsDevInput = null;
-        const restarted = yield* UsageService.make;
-        yield* restarted.readSummary(WINDOW);
         yield* TestClock.adjust("61 seconds");
+        const restarted = yield* UsageService.make;
         yield* restarted.refreshRates;
         assert.strictEqual(modelsDevFetches, 3);
         assert.strictEqual(cost(yield* restarted.readSummary(WINDOW)), 0.5);

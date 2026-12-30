@@ -39,6 +39,11 @@ export interface ModelTotals {
   readonly tokenShare: number;
 }
 
+export type PeriodProviderTotals = Pick<
+  ProviderTotals,
+  "costUsd" | "totalTokens" | "records" | "unpricedRecords"
+>;
+
 /** When every record lacks rates, costUsd is unknown and must not be displayed as a dollar figure. */
 export function isCostUnknown(
   totals: Pick<ModelTotals | ProviderTotals, "records" | "unpricedRecords">,
@@ -55,7 +60,7 @@ export interface DailyTotals {
   readonly day: string;
   readonly costUsd: number;
   readonly totalTokens: number;
-  readonly byProvider: ReadonlyMap<UsageProviderKind, { costUsd: number; totalTokens: number }>;
+  readonly byProvider: ReadonlyMap<UsageProviderKind, PeriodProviderTotals>;
 }
 
 export interface HourlyTotals {
@@ -63,7 +68,7 @@ export interface HourlyTotals {
   readonly hourStart: string;
   readonly costUsd: number;
   readonly totalTokens: number;
-  readonly byProvider: ReadonlyMap<UsageProviderKind, { costUsd: number; totalTokens: number }>;
+  readonly byProvider: ReadonlyMap<UsageProviderKind, PeriodProviderTotals>;
 }
 
 export interface CostQuality {
@@ -449,6 +454,20 @@ const EMPTY_MERGED: MergedUsage = {
   contractMismatches: [],
 };
 
+function addToPeriodProvider(
+  byProvider: Map<UsageProviderKind, PeriodProviderTotals>,
+  bucket: UsageBucket,
+  tokens: number,
+): void {
+  const held = byProvider.get(bucket.provider);
+  byProvider.set(bucket.provider, {
+    costUsd: (held?.costUsd ?? 0) + bucket.costUsd,
+    totalTokens: (held?.totalTokens ?? 0) + tokens,
+    records: (held?.records ?? 0) + bucket.records,
+    unpricedRecords: (held?.unpricedRecords ?? 0) + bucket.unpricedRecords,
+  });
+}
+
 export function mergeUsage(
   environments: readonly EnvironmentUsage[],
   expectedContractVersion: number,
@@ -527,7 +546,7 @@ export function mergeUsage(
     {
       costUsd: number;
       totalTokens: number;
-      byProvider: Map<UsageProviderKind, { costUsd: number; totalTokens: number }>;
+      byProvider: Map<UsageProviderKind, PeriodProviderTotals>;
     }
   >();
   const hourlyAccumulator = new Map<
@@ -537,7 +556,7 @@ export function mergeUsage(
       hourStart: string;
       costUsd: number;
       totalTokens: number;
-      byProvider: Map<UsageProviderKind, { costUsd: number; totalTokens: number }>;
+      byProvider: Map<UsageProviderKind, PeriodProviderTotals>;
     }
   >();
   const contributingEnvironments: EnvironmentId[] = [];
@@ -639,14 +658,11 @@ export function mergeUsage(
       const day = dailyAccumulator.get(bucket.day) ?? {
         costUsd: 0,
         totalTokens: 0,
-        byProvider: new Map<UsageProviderKind, { costUsd: number; totalTokens: number }>(),
+        byProvider: new Map<UsageProviderKind, PeriodProviderTotals>(),
       };
       day.costUsd += bucket.costUsd;
       day.totalTokens += tokens;
-      const dayProvider = day.byProvider.get(bucket.provider) ?? { costUsd: 0, totalTokens: 0 };
-      dayProvider.costUsd += bucket.costUsd;
-      dayProvider.totalTokens += tokens;
-      day.byProvider.set(bucket.provider, dayProvider);
+      addToPeriodProvider(day.byProvider, bucket, tokens);
       dailyAccumulator.set(bucket.day, day);
 
       if (bucket.hourStart !== undefined) {
@@ -655,17 +671,11 @@ export function mergeUsage(
           hourStart: bucket.hourStart,
           costUsd: 0,
           totalTokens: 0,
-          byProvider: new Map<UsageProviderKind, { costUsd: number; totalTokens: number }>(),
+          byProvider: new Map<UsageProviderKind, PeriodProviderTotals>(),
         };
         hour.costUsd += bucket.costUsd;
         hour.totalTokens += tokens;
-        const hourProvider = hour.byProvider.get(bucket.provider) ?? {
-          costUsd: 0,
-          totalTokens: 0,
-        };
-        hourProvider.costUsd += bucket.costUsd;
-        hourProvider.totalTokens += tokens;
-        hour.byProvider.set(bucket.provider, hourProvider);
+        addToPeriodProvider(hour.byProvider, bucket, tokens);
         hourlyAccumulator.set(bucket.hourStart, hour);
       }
     }

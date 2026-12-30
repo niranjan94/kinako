@@ -623,18 +623,16 @@ export const make = Effect.gen(function* () {
     cachePath: ratesCachePath,
     parse: parseRateTable,
     writeCacheFile,
-    fetchDocument: fetchRates(LITELLM_RATES_URL).pipe(
-      Effect.filterOrElse(
-        (document) => parseRateTable(document).size > 0,
-        () => fetchRates(LITELLM_RATES_API_URL, "application/vnd.github.raw+json"),
-      ),
-    ),
+    fetchDocuments: [
+      fetchRates(LITELLM_RATES_URL),
+      fetchRates(LITELLM_RATES_API_URL, "application/vnd.github.raw+json"),
+    ],
   });
   const modelsDev = yield* makeUsageRateSource({
     cachePath: modelsDevCachePath,
     parse: parseModelsDevRateTable,
     writeCacheFile,
-    fetchDocument: fetchRates(MODELS_DEV_RATES_URL).pipe(Effect.map(pickModelsDevCosts)),
+    fetchDocuments: [fetchRates(MODELS_DEV_RATES_URL).pipe(Effect.map(pickModelsDevCosts))],
   });
   // Only OpenCode usage reads models.dev, so nothing is downloaded until a scan finds some.
   let modelsDevUsed = false;
@@ -674,11 +672,17 @@ export const make = Effect.gen(function* () {
     for (const model of unlisted) checkedUnlistedModels.add(model);
   });
 
-  const refreshRates = Effect.suspend(() =>
-    Effect.all([liteLlm.ensure(true), modelsDevUsed ? modelsDev.ensure(true) : Effect.void], {
-      concurrency: 2,
-    }),
-  ).pipe(Effect.map(pricing), Effect.withSpan("UsageService.refreshRates"));
+  // A saved copy means an earlier run used models.dev.
+  const refreshModelsDev = modelsDev.loadSaved.pipe(
+    Effect.andThen(
+      Effect.suspend(() =>
+        modelsDevUsed || modelsDev.state.rates.size > 0 ? modelsDev.ensure(true) : Effect.void,
+      ),
+    ),
+  );
+  const refreshRates = Effect.all([liteLlm.ensure(true), refreshModelsDev], {
+    concurrency: 2,
+  }).pipe(Effect.map(pricing), Effect.withSpan("UsageService.refreshRates"));
 
   const readRates = liteLlm.ensure(false).pipe(
     Effect.map(() => (liteLlm.state.rates.size > 0 ? liteLlm.state.rates : null)),

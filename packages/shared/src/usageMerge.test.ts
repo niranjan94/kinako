@@ -123,7 +123,12 @@ describe("mergeUsage", () => {
             [
               bucket({ ...unpriced, provider: "opencode", model: "no-rate-1" }),
               bucket({ ...unpriced, provider: "opencode", model: "no-rate-2" }),
-              bucket({ ...unpriced, provider: "claude", model: "no-rate-1" }),
+              bucket({
+                ...unpriced,
+                provider: "claude",
+                model: "no-rate-1",
+                day: "2026-08-08" as UsageDay,
+              }),
               bucket({ provider: "claude" }),
               bucket({ provider: "pi", costUsd: 0, costSource: "providerReported" }),
             ],
@@ -146,6 +151,11 @@ describe("mergeUsage", () => {
         ]),
       ),
     ).toEqual({ opencode: [0, 10, true], claude: [10, 5, false], pi: [0, 0, false] });
+    // A partly unpriced provider can still have days with no known price.
+    expect(merged.daily.map(({ byProvider }) => isCostUnknown(byProvider.get("claude")!))).toEqual([
+      false,
+      true,
+    ]);
   });
 
   it("counts a shared transcript directory once", () => {
