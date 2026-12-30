@@ -26,7 +26,8 @@ import {
 
 import {
   isCompatibleUsageContractVersion,
-  isModelCostUnknown,
+  isCostUnknown,
+  isPeriodCostUnknown,
   type DailyTotals,
   type HourlyTotals,
   type MergedUsage,
@@ -807,6 +808,9 @@ function UsageOverview({
           {rankedProviders.map((provider) => {
             const totals = merged.providers.find((entry) => entry.provider === provider);
             const share = metric === "cost" ? (totals?.costShare ?? 0) : (totals?.tokenShare ?? 0);
+            const costUnknown = totals !== undefined && isCostUnknown(totals);
+            const cost = costUnknown ? gt`Unpriced` : formatUsd(totals?.costUsd ?? 0, locale);
+            const tokens = formatTokens(totals?.totalTokens ?? 0, locale);
             const providerSessions = totals?.sessions ?? 0;
             const formatted = formatCount(providerSessions, locale);
             const sessionLabel = gt`${plural(
@@ -846,11 +850,7 @@ function UsageOverview({
                       figureClass(providerLoading),
                     )}
                   >
-                    {awaitingData
-                      ? "-"
-                      : metric === "cost"
-                        ? formatUsd(totals?.costUsd ?? 0, locale)
-                        : formatTokens(totals?.totalTokens ?? 0, locale)}
+                    {awaitingData ? "-" : metric === "cost" ? cost : tokens}
                   </dd>
                 </dl>
                 <p
@@ -860,15 +860,20 @@ function UsageOverview({
                     awaitingData && "invisible",
                   )}
                 >
-                  {metric === "cost"
-                    ? gt`${{ share: formatPercent(share, undefined, locale) }} of cost · ${{ tokens: formatTokens(totals?.totalTokens ?? 0, locale) }} ${plural(
-                        { n: Math.round(totals?.totalTokens ?? 0) },
-                        {
-                          one: "token",
-                          other: "tokens",
-                        },
-                      )}`
-                    : gt`${{ share: formatPercent(share, undefined, locale) }} of tokens · ${{ cost: formatUsd(totals?.costUsd ?? 0, locale) }}`}
+                  {metric === "tokens"
+                    ? gt`${{ share: formatPercent(share, undefined, locale) }} of tokens · ${{ cost }}`
+                    : costUnknown
+                      ? gt`${plural(
+                          { count: Math.round(totals?.totalTokens ?? 0) },
+                          { one: part`${{ tokens }} token`, other: part`${{ tokens }} tokens` },
+                        )}`
+                      : gt`${{ share: formatPercent(share, undefined, locale) }} of cost · ${{ tokens }} ${plural(
+                          { n: Math.round(totals?.totalTokens ?? 0) },
+                          {
+                            one: "token",
+                            other: "tokens",
+                          },
+                        )}`}
                 </p>
               </div>
             );
@@ -1055,7 +1060,7 @@ function UsageOverview({
                         ) : null}
                       </td>
                       <td className={cn("py-2.5 pl-6 text-foreground", rowFigures)}>
-                        {isModelCostUnknown(model) ? (
+                        {isCostUnknown(model) ? (
                           <span className="text-muted-foreground">
                             <T>Unpriced</T>
                           </span>
@@ -1129,24 +1134,31 @@ function UsageOverview({
                             )
                           : formatDayShort(period.day, locale)}
                       </td>
-                      {activeProviders.map((provider) => (
-                        <td
-                          key={provider}
-                          className={cn(
-                            "py-2 pl-4 text-right text-muted-foreground tabular-nums",
-                            figureClass(loadingProviders.has(provider)),
-                          )}
-                        >
-                          {formatUsd(period.byProvider.get(provider)?.costUsd ?? 0, locale)}
-                        </td>
-                      ))}
+                      {activeProviders.map((provider) => {
+                        const totals = period.byProvider.get(provider);
+                        return (
+                          <td
+                            key={provider}
+                            className={cn(
+                              "py-2 pl-4 text-right text-muted-foreground tabular-nums",
+                              figureClass(loadingProviders.has(provider)),
+                            )}
+                          >
+                            {totals !== undefined && isCostUnknown(totals)
+                              ? gt`Unpriced`
+                              : formatUsd(totals?.costUsd ?? 0, locale)}
+                          </td>
+                        );
+                      })}
                       <td
                         className={cn(
                           "py-2 pl-4 text-right text-foreground tabular-nums",
                           figureClass(loadingPartial),
                         )}
                       >
-                        {formatUsd(period.costUsd, locale)}
+                        {isPeriodCostUnknown(period)
+                          ? gt`Unpriced`
+                          : formatUsd(period.costUsd, locale)}
                       </td>
                       <td
                         className={cn(

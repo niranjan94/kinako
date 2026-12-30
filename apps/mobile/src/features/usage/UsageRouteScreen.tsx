@@ -17,7 +17,7 @@ import {
 } from "@t3tools/client-runtime/state/usage-progress";
 import {
   isCompatibleUsageContractVersion,
-  isModelCostUnknown,
+  isCostUnknown,
   splitOutputTokens,
   type DailyTotals,
   type MergedUsage,
@@ -743,7 +743,7 @@ function UsageRows({
       {ordered.map((entry, index) => {
         const { provider } = entry;
         const model = "model" in entry;
-        const unpriced = model && isModelCostUnknown(entry);
+        const unpriced = isCostUnknown(entry);
         const amount = unpriced
           ? gt({ context: "model with no known price" })`Unpriced`
           : formatUsd(entry.costUsd, locale);

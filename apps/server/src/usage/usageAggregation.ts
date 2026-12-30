@@ -120,6 +120,8 @@ export interface AggregateOptions {
   readonly sinceDay: string;
   readonly untilDay: string;
   readonly rates: RateTable;
+  /** Exact rates by inference provider and model, for records that name a `rateProvider`. */
+  readonly providerRates?: RateTable;
   readonly priceOverrides?: RateTable;
   readonly modelAliases?: ReadonlyMap<string, string>;
   readonly rateModel?: (provider: UsageRecord["provider"], model: string) => string | undefined;
@@ -349,8 +351,9 @@ function accumulateRecord(
   record: UsageRecord,
   rates: RateTable,
   priceOverrides?: RateTable,
+  providerRates?: RateTable,
 ): void {
-  const priced = priceUsageWithCacheSavings(rates, record, priceOverrides);
+  const priced = priceUsageWithCacheSavings(rates, record, priceOverrides, providerRates);
 
   const totals = bucket.totals;
   totals.uncachedInputTokens += record.totals.uncachedInputTokens;
@@ -629,7 +632,8 @@ export class UsageAggregator {
 
   #accumulate(bucket: MutableBucket, record: UsageRecord, ranByT3: boolean): void {
     const before = bucket.costUsd;
-    accumulateRecord(bucket, record, this.#options.rates, this.#options.priceOverrides);
+    const { rates, priceOverrides, providerRates } = this.#options;
+    accumulateRecord(bucket, record, rates, priceOverrides, providerRates);
     if (ranByT3) bucket.t3CostUsd += bucket.costUsd - before;
   }
 

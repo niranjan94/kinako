@@ -3,7 +3,12 @@ import type { UsageProviderKind } from "@t3tools/contracts/usage";
 import { T, useGT, useLocale, useMessages } from "gt-react";
 import { useLayoutEffect, useRef, useState } from "react";
 
-import type { DailyTotals, HourlyTotals } from "@t3tools/shared/usageMerge";
+import {
+  isCostUnknown,
+  isPeriodCostUnknown,
+  type DailyTotals,
+  type HourlyTotals,
+} from "@t3tools/shared/usageMerge";
 import {
   formatDayShort,
   formatHourShort,
@@ -41,8 +46,10 @@ export interface DayColumn {
   readonly bands: readonly {
     readonly provider: UsageProviderKind;
     readonly value: number;
+    readonly unpriced: boolean;
   }[];
   readonly total: number;
+  readonly unpriced: boolean;
 }
 
 interface Point {
@@ -67,11 +74,19 @@ function buildPeriodColumns(
 ): readonly DayColumn[] {
   return periods.map((period) => {
     const entry = byPeriod.get(period);
-    const bands = PROVIDER_ORDER.map((provider) => ({
-      provider,
-      value: valueFor(entry, provider, metric),
-    }));
-    return { bands, total: bands.reduce((sum, band) => sum + band.value, 0) };
+    const bands = PROVIDER_ORDER.map((provider) => {
+      const totals = entry?.byProvider.get(provider);
+      return {
+        provider,
+        value: valueFor(entry, provider, metric),
+        unpriced: metric === "cost" && totals !== undefined && isCostUnknown(totals),
+      };
+    });
+    return {
+      bands,
+      total: bands.reduce((sum, band) => sum + band.value, 0),
+      unpriced: metric === "cost" && entry !== undefined && isPeriodCostUnknown(entry),
+    };
   });
 }
 
@@ -246,6 +261,7 @@ function UsageChartTooltip({
   readonly loadingProviders: ReadonlySet<UsageProviderKind>;
   readonly format: (value: number) => string;
 }) {
+  const gt = useGT();
   const partial = providers.some((provider) => loadingProviders.has(provider));
   return (
     <div
@@ -259,6 +275,7 @@ function UsageChartTooltip({
       <div className="mb-1 text-muted-foreground">{label}</div>
       {providers.map((provider) => {
         const { label: providerLabel, driverKind } = PROVIDER_PRESENTATION[provider];
+        const band = column?.bands.find((entry) => entry.provider === provider);
         return (
           <div key={provider} className="flex items-center justify-between gap-3">
             <span className="flex items-center gap-1.5 text-muted-foreground">
@@ -275,7 +292,7 @@ function UsageChartTooltip({
                 loadingProviders.has(provider) ? "text-muted-foreground" : "text-foreground",
               )}
             >
-              {format(column?.bands.find((band) => band.provider === provider)?.value ?? 0)}
+              {band?.unpriced ? gt`Unpriced` : format(band?.value ?? 0)}
             </span>
           </div>
         );
@@ -285,7 +302,7 @@ function UsageChartTooltip({
           <T>Total</T>
         </span>
         <span className={cn("tabular-nums", partial ? "text-muted-foreground" : "text-foreground")}>
-          {format(column?.total ?? 0)}
+          {column?.unpriced ? gt`Unpriced` : format(column?.total ?? 0)}
         </span>
       </div>
     </div>
@@ -577,12 +594,17 @@ export function UsageProviderChart({
               return (
                 <tr key={period}>
                   <th scope="row">{formatTooltipPeriod(period)}</th>
-                  {providers.map((provider) => (
-                    <td key={provider}>
-                      {format(column?.bands.find((band) => band.provider === provider)?.value ?? 0)}
-                    </td>
-                  ))}
-                  {providers.length > 1 ? <td>{format(column?.total ?? 0)}</td> : null}
+                  {providers.map((provider) => {
+                    const band = column?.bands.find((entry) => entry.provider === provider);
+                    return (
+                      <td key={provider}>
+                        {band?.unpriced ? gt`Unpriced` : format(band?.value ?? 0)}
+                      </td>
+                    );
+                  })}
+                  {providers.length > 1 ? (
+                    <td>{column?.unpriced ? gt`Unpriced` : format(column?.total ?? 0)}</td>
+                  ) : null}
                 </tr>
               );
             })}

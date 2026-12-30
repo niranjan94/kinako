@@ -1776,6 +1776,72 @@ describe("UsageService", () => {
       }),
   );
 
+  it.effect("prices OpenCode from models.dev and keeps the saved copy when a fetch fails", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-08-02T00:00:00Z"));
+      const { settings, home } = yield* setup;
+      const message = yield* encodeUnknownJson({
+        id: "msg_1",
+        sessionID: "session-1",
+        role: "assistant",
+        providerID: "host-a",
+        modelID: "open-model",
+        cost: 0,
+        time: { created: Date.parse("2026-08-01T10:00:00Z") },
+        tokens: { input: 1_000_000, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+      });
+      yield* Effect.promise(async () => {
+        const directory = NodePath.join(home, "opencode", "storage", "message", "session-1");
+        await NodeFSP.mkdir(directory, { recursive: true });
+        await NodeFSP.writeFile(NodePath.join(directory, "msg_1.json"), message);
+      });
+      let modelsDevInput: number | null = null;
+      let modelsDevFetches = 0;
+      const serviceLayer = layerService({
+        prefix: "usage-service-models-dev",
+        home,
+        settings: withDefaultInstances(settings, "opencode"),
+        ratesResponse: (request) => {
+          if (!request.url.startsWith("https://models.dev/")) {
+            return Effect.succeed(Response.json({ "open-model": COPY_RATES["claude-fable-5"] }));
+          }
+          modelsDevFetches += 1;
+          return Effect.succeed(
+            modelsDevInput === null
+              ? new Response("down", { status: 503 })
+              : Response.json({
+                  "host-a": {
+                    name: "Host A",
+                    models: { "open-model": { cost: { input: modelsDevInput, output: 1 } } },
+                  },
+                }),
+          );
+        },
+      });
+      yield* Effect.gen(function* () {
+        const cost = (summary: UsageSummary) => {
+          assert.strictEqual(summary.pricing.status, "fresh");
+          return summary.buckets[0]?.costUsd;
+        };
+        const service = yield* UsageService.make;
+        const bareNameCost = 1_000_000 * COPY_RATES["claude-fable-5"].input_cost_per_token;
+        assert.strictEqual(cost(yield* service.readSummary(WINDOW)), bareNameCost);
+
+        modelsDevInput = 0.5;
+        yield* TestClock.adjust("61 seconds");
+        assert.strictEqual(cost(yield* service.readSummary(WINDOW)), 0.5);
+        yield* service.awaitPersisted;
+
+        modelsDevInput = null;
+        yield* TestClock.adjust("61 seconds");
+        const restarted = yield* UsageService.make;
+        yield* restarted.refreshRates;
+        assert.strictEqual(modelsDevFetches, 3);
+        assert.strictEqual(cost(yield* restarted.readSummary(WINDOW)), 0.5);
+      }).pipe(Effect.scoped, Effect.provide(serviceLayer));
+    }),
+  );
+
   it.effect("reads Antigravity history from the default instance's T3-managed profile", () =>
     Effect.gen(function* () {
       const { settings, home } = yield* setup;

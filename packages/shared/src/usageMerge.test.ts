@@ -10,7 +10,12 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
-import { mergeUsage, type EnvironmentUsage } from "./usageMerge.ts";
+import {
+  isCostUnknown,
+  isPeriodCostUnknown,
+  mergeUsage,
+  type EnvironmentUsage,
+} from "./usageMerge.ts";
 
 const decodeSummary = Schema.decodeUnknownSync(UsageSummary);
 
@@ -111,6 +116,52 @@ describe("mergeUsage", () => {
     // An older server's mixed bucket: model-priced records split by category beside an unsplit charge.
     const mixed = bucket({ categoryCostUsd: { ...split, output: 1 } });
     expect(costs(mixed).cacheSavingsStatus).toBe("partial");
+  });
+
+  it("marks a provider's cost unknown only when none of its records have a price", () => {
+    const unpriced = { costUsd: 0, costSource: "unpriced", unpricedRecords: 5 } as const;
+    const merged = mergeUsage(
+      [
+        environment(
+          "env-a",
+          summary(
+            [
+              bucket({ ...unpriced, provider: "opencode", model: "no-rate-1" }),
+              bucket({ ...unpriced, provider: "opencode", model: "no-rate-2" }),
+              bucket({
+                ...unpriced,
+                provider: "claude",
+                model: "no-rate-1",
+                day: "2026-08-08" as UsageDay,
+              }),
+              bucket({ provider: "claude" }),
+              bucket({ provider: "pi", costUsd: 0, costSource: "providerReported" }),
+            ],
+            (["opencode", "claude", "pi"] as const).map((provider) => ({
+              provider,
+              hostId: "host-a",
+              homePath: `/home/theo/${provider}`,
+            })),
+          ),
+        ),
+      ],
+      USAGE_CONTRACT_VERSION,
+    );
+
+    expect(
+      Object.fromEntries(
+        merged.providers.map((totals) => [
+          totals.provider,
+          [totals.costUsd, totals.unpricedRecords, isCostUnknown(totals)],
+        ]),
+      ),
+    ).toEqual({ opencode: [0, 10, true], claude: [10, 5, false], pi: [0, 0, false] });
+    // A partly unpriced provider can still have days with no known price.
+    expect(merged.daily.map(({ byProvider }) => isCostUnknown(byProvider.get("claude")!))).toEqual([
+      false,
+      true,
+    ]);
+    expect(merged.daily.map(isPeriodCostUnknown)).toEqual([false, true]);
   });
 
   it("counts a shared transcript directory once", () => {

@@ -19,7 +19,7 @@ import { formatCacheSavings, usageSourceMessages } from "@t3tools/shared/usageFo
 import { CHATGPT_USAGE_URL } from "@t3tools/shared/usageLimits";
 import { collectExternalUsageLinks } from "@t3tools/shared/usageLimitsCopy";
 import {
-  isModelCostUnknown,
+  isCostUnknown,
   splitOutputTokens,
   type DailyTotals,
   type MergedUsage,
@@ -731,7 +731,7 @@ function UsageRows(props: {
       {ordered.map((entry) => {
         const { provider } = entry;
         const model = "model" in entry;
-        const unpriced = model && isModelCostUnknown(entry);
+        const unpriced = isCostUnknown(entry);
         const amount = unpriced
           ? m(msg({ context: "model with no known price" })`Unpriced`)
           : formatUsd(entry.costUsd, locale);
