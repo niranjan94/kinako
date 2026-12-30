@@ -34,7 +34,6 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import {
-  compatibleRuntimeModeForChoices,
   runtimeModeLabel,
   runtimeModeChoicesForSupportedModes,
 } from "@t3tools/client-runtime/runtime-mode-choices";
@@ -584,10 +583,9 @@ function ScheduledTaskEditor(props: {
       managedRuntimeModeDenial(config?.managedPolicy, choice.mode) === undefined ||
       choice.mode === draft.runtimeMode,
   );
-  const effectiveRuntimeMode = compatibleRuntimeModeForChoices(
-    clampManagedRuntimeMode(config?.managedPolicy, draft.runtimeMode) ?? draft.runtimeMode,
-    allowedRuntimeModes,
-  );
+  // Stays as saved when the provider stops offering it; only a pick or a model switch changes it.
+  const runtimeMode =
+    clampManagedRuntimeMode(config?.managedPolicy, draft.runtimeMode) ?? draft.runtimeMode;
 
   // Bumped when the form replaces text programmatically (e.g. webhook prompt or project switch).
   const [promptRevision, setPromptRevision] = useState(0);
@@ -752,7 +750,7 @@ function ScheduledTaskEditor(props: {
                 baseRef: worktreeBaseRef,
                 startFromOrigin: currentDraft.startFromOrigin,
               },
-      runtimeMode: effectiveRuntimeMode,
+      runtimeMode,
       interactionMode: task?.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
       ...(offersGateScripts ? { gateScript: currentDraft.gateScript.trim() || null } : {}),
       creationSource: task?.creationSource ?? "mobile",
@@ -940,7 +938,7 @@ function ScheduledTaskEditor(props: {
               environmentId,
               projectId: draft.projectId,
               selection: draft.modelSelection,
-              runtimeMode: effectiveRuntimeMode,
+              runtimeMode,
               onSelectModel: (modelSelection) =>
                 updateDraft((current) => ({
                   ...current,
@@ -954,16 +952,16 @@ function ScheduledTaskEditor(props: {
         />
         <ValueRow
           label={m(msg("Permissions"))}
-          value={m(runtimeModeLabel(effectiveRuntimeMode))}
+          value={m(runtimeModeLabel(runtimeMode))}
           chevron="menu"
-          disabled={disabled || allowedRuntimeModes.length <= 1}
+          disabled={disabled || allowedRuntimeModes.every(({ mode }) => mode === runtimeMode)}
           menu={
             <MenuOverlay
               items={allowedRuntimeModes.map((choice) => ({
                 id: choice.mode,
                 title: m(choice.label),
                 group: "runtime",
-                on: choice.mode === effectiveRuntimeMode,
+                on: choice.mode === runtimeMode,
               }))}
               onSelect={(id) => {
                 const match = allowedRuntimeModes.find((choice) => choice.mode === id);
