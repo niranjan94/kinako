@@ -92,6 +92,16 @@
       "android": {
         "track": "internal"
       }
+    },
+    "nitro": {
+      "ios": {
+        "ascAppId": "6853993693",
+        "bundleIdentifier": "io.niranjan.kinako.nitro"
+      },
+      "android": {
+        "applicationId": "io.niranjan.kinako.nitro",
+        "track": "internal"
+      }
     }
   }
 }

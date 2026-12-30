@@ -147,7 +147,7 @@ Telemetry is opt-in and has no default destination. `DEFAULT_TELEMETRY_TIER` is 
 
 Pull request watch notices marked `failureBatch` replace an earlier queued one (`combineQueuedCheckNotice` in `pullRequestWatch.ts`). An auto-fix request (`checks-failed` with a `fixAttempt`) must never carry that mark: a later notice would overwrite its instructions and the message id the watch tracks as `fixMessageId`.
 
-`fork-ios.yml` and `fork-android.yml` copy setup steps from upstream's `mobile-eas-*.yml`, which the fork keeps disabled. Git never flags the copies and no CI job runs them, so read `git diff HEAD...MERGE_HEAD -- .github/workflows` and carry over any change to a step they share, such as Expose pnpm.
+`fork-ios.yml` and `fork-android.yml` copy setup steps from upstream's `mobile-eas-*.yml`, which the fork keeps disabled. `fork-nitro.yml` does the same with `mobile-nitro-cd.yml` and `.github/actions/build-nitro-android`. Git never flags the copies and no CI job runs them, so read `git diff HEAD...MERGE_HEAD -- .github/workflows` and carry over any change to a step they share, such as Expose pnpm.
 
 Settings section headings come from `SETTINGS_SUBSECTIONS` in `settingsSearch.ts`, and search finds a row by its section's heading. List fork rows shown inside an upstream section there (`context-window-indicator`, `syncthing`), and leave out rows the fork removed (`mobile-app`).
 

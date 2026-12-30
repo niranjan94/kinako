@@ -192,6 +192,36 @@ async function exportApplicationIcons(outputs: Outputs, variant: Variant) {
   }
 }
 
+const nitroApp = "apps/mobile-nitro";
+
+function exportNitroIosMarks(outputs: Outputs) {
+  const mark = svg(monoMark("black"), FORK_MARK_VIEWBOX, 80);
+  outputs.set(`${nitroApp}/ios/ReactNitro/AppIcon.icon/Assets/text.svg`, svg(colorMark));
+  outputs.set(`${nitroApp}/ios/ReactNitro/Assets.xcassets/T3Wordmark.imageset/wordmark.svg`, mark);
+  outputs.set(`${nitroApp}/ios/ReactNitroWidgets/Assets.xcassets/T3Mark.imageset/T3Mark.svg`, mark);
+}
+
+function androidVectorMark(size: number) {
+  const [x, y, width, height] = FORK_MARK_VIEWBOX.split(" ").map(Number) as [
+    number,
+    number,
+    number,
+    number,
+  ];
+  return `<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="${size}dp"
+  android:height="${size}dp"
+  android:viewportWidth="${width}"
+  android:viewportHeight="${height}">
+  <group android:translateX="${-x}" android:translateY="${-y}">
+    <path
+      android:fillColor="#FFFFFFFF"
+      android:pathData="${FORK_MARK_STEM_PATH} ${FORK_MARK_BRANCH_PATH}" />
+  </group>
+</vector>
+`;
+}
+
 async function exportAndroidIcons(outputs: Outputs) {
   const directory = "apps/mobile/assets";
   // Android masks the center 72dp of the 108dp canvas. Keep the mark in that area.
@@ -201,6 +231,13 @@ async function exportAndroidIcons(outputs: Outputs) {
     `${directory}/android-icon-foreground.png`,
     await render(foreground, androidCanvas).png().toBuffer(),
   );
+  const nitroResources = `${nitroApp}/android/app/src/main/res`;
+  outputs.set(
+    `${nitroResources}/drawable-nodpi/ic_launcher_foreground.png`,
+    outputs.get(`${directory}/android-icon-foreground.png`)!,
+  );
+  outputs.set(`${nitroResources}/drawable/ic_t3_wordmark.xml`, androidVectorMark(15));
+  outputs.set(`${nitroResources}/drawable/agent_activity_mark.xml`, androidVectorMark(24));
   outputs.set(
     `${directory}/android-icon-mark.png`,
     await render(svg(monoMark("white"), adaptiveViewBox), androidCanvas)
@@ -362,6 +399,7 @@ async function exportBrandIcons(check: boolean, androidOnly: boolean) {
       "apps/mobile/assets/widget/T3Mark.svg",
       svg(monoMark("black"), FORK_MARK_VIEWBOX, 80),
     );
+    exportNitroIosMarks(outputs);
     await exportWelcomeArt(outputs);
   }
   await exportAndroidIcons(outputs);

@@ -1,0 +1,281 @@
+name: Fork Nitro
+
+# Builds the Nitro mobile client (io.niranjan.kinako.nitro) and submits it to TestFlight and
+# Google Play Internal testing. With `submit` off it only checks that the release builds, and
+# needs no signing secrets. See FORK.md "Nitro releases".
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build
+        required: true
+        default: all
+        type: choice
+        options: [all, ios, android]
+      submit:
+        description: Submit to TestFlight and Play (off only checks that the release builds)
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-nitro
+  cancel-in-progress: false
+
+env:
+  NODE_OPTIONS: --max-old-space-size=8192
+
+jobs:
+  ios:
+    name: iOS TestFlight
+    if: github.ref == 'refs/heads/main' && inputs.platform != 'android'
+    # Nitro UI's Swift packages need Xcode 27, which ships on its own image.
+    runs-on: xcode-27
+    timeout-minutes: 120
+    environment: nitro-release
+    env:
+      APP_VARIANT: production
+      EAS_VERSION: 27.11.0
+    steps:
+      - name: Check signing secrets
+        if: inputs.submit
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          NITRO_IOS_CERTIFICATE_BASE64: ${{ secrets.NITRO_IOS_CERTIFICATE_BASE64 }}
+          NITRO_IOS_CERTIFICATE_PASSWORD: ${{ secrets.NITRO_IOS_CERTIFICATE_PASSWORD }}
+          NITRO_IOS_APP_PROFILE_BASE64: ${{ secrets.NITRO_IOS_APP_PROFILE_BASE64 }}
+          NITRO_IOS_WIDGET_PROFILE_BASE64: ${{ secrets.NITRO_IOS_WIDGET_PROFILE_BASE64 }}
+          NITRO_IOS_SHARE_PROFILE_BASE64: ${{ secrets.NITRO_IOS_SHARE_PROFILE_BASE64 }}
+        run: |
+          for name in EXPO_TOKEN NITRO_IOS_CERTIFICATE_BASE64 NITRO_IOS_CERTIFICATE_PASSWORD \
+            NITRO_IOS_APP_PROFILE_BASE64 NITRO_IOS_WIDGET_PROFILE_BASE64 NITRO_IOS_SHARE_PROFILE_BASE64; do
+            [ -n "${!name}" ] || { echo "::error::$name is not set."; exit 1; }
+          done
+
+      # Full checkout: the Nitro modules link sources from apps/mobile.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Drop checkout credentials
+        uses: ./.github/actions/drop-checkout-credentials
+
+      - name: Check the App Store Connect app ID
+        if: inputs.submit
+        run: |
+          jq -e '.submit.nitro.ios.ascAppId' apps/mobile/eas.json > /dev/null || {
+            echo "::error::Set submit.nitro.ios.ascAppId in apps/mobile/eas.json."; exit 1; }
+
+      - name: Select Xcode 27.1
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
+          xcodebuild -version
+
+      # Before prepare:native, which records this Bun as the one that bundles the app.
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      # EAS submits from apps/mobile, whose app config needs that app's dependencies.
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: |
+            args:
+              - --filter=@t3tools/mobile-nitro...
+              - --filter=@t3tools/mobile...
+
+      - name: Expose pnpm
+        run: dirname "$(vp env which pnpm | head -n 1)" >> "$GITHUB_PATH"
+
+      - name: Prepare native iOS project
+        run: vp run --filter @t3tools/mobile-nitro prepare:native
+
+      # Signed ad hoc to keep the entitlements; the export re-signs with the distribution
+      # certificate. Minutes since the epoch always increase, so build numbers need no lookup.
+      - name: Archive
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          build_number="$(( $(date +%s) / 60 ))"
+          xcodebuild archive \
+            -project apps/mobile-nitro/ios/ReactNitro.xcodeproj \
+            -scheme ReactNitro \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/ReactNitro.xcarchive" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="-" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            PROVISIONING_PROFILE_REQUIRED=NO \
+            PROVISIONING_PROFILE_SUPPORTED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            AppIdentifierPrefix="${APPLE_TEAM_ID}." \
+            CURRENT_PROJECT_VERSION="$build_number"
+          echo "- iOS build number: \`$build_number\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sign
+        if: inputs.submit
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          NITRO_IOS_CERTIFICATE_BASE64: ${{ secrets.NITRO_IOS_CERTIFICATE_BASE64 }}
+          NITRO_IOS_CERTIFICATE_PASSWORD: ${{ secrets.NITRO_IOS_CERTIFICATE_PASSWORD }}
+          NITRO_IOS_APP_PROFILE_BASE64: ${{ secrets.NITRO_IOS_APP_PROFILE_BASE64 }}
+          NITRO_IOS_WIDGET_PROFILE_BASE64: ${{ secrets.NITRO_IOS_WIDGET_PROFILE_BASE64 }}
+          NITRO_IOS_SHARE_PROFILE_BASE64: ${{ secrets.NITRO_IOS_SHARE_PROFILE_BASE64 }}
+        run: |
+          signing="$RUNNER_TEMP/nitro-signing"
+          keychain="$signing/signing.keychain-db"
+          profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          trap 'security delete-keychain "$keychain" || true; rm -rf "$signing"' EXIT
+          (umask 077 && mkdir -p "$signing")
+          mkdir -p "$profiles"
+
+          printf '%s' "$NITRO_IOS_CERTIFICATE_BASE64" | base64 --decode > "$signing/certificate.p12"
+          password="$(openssl rand -hex 16)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$signing/certificate.p12" -k "$keychain" \
+            -P "$NITRO_IOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          # shellcheck disable=SC2046 # one argument per keychain
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity="$(security find-identity -v -p codesigning "$keychain" | awk '$1 == "1)" { print $2 }')"
+          [ -n "$identity" ] || { echo "::error::The certificate file has no valid signing identity."; exit 1; }
+
+          options="$signing/ExportOptions.plist"
+          plutil -create xml1 "$options"
+          plutil -insert destination -string export "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert signingStyle -string manual "$options"
+          plutil -insert signingCertificate -string "$identity" "$options"
+          plutil -insert teamID -string "$APPLE_TEAM_ID" "$options"
+          plutil -insert manageAppVersionAndBuildNumber -bool NO "$options"
+          plutil -insert uploadSymbols -bool YES "$options"
+          plutil -insert provisioningProfiles -dictionary "$options"
+          for name in NITRO_IOS_APP_PROFILE_BASE64 NITRO_IOS_WIDGET_PROFILE_BASE64 NITRO_IOS_SHARE_PROFILE_BASE64; do
+            printf '%s' "${!name}" | base64 --decode > "$signing/profile"
+            security cms -D -i "$signing/profile" > "$signing/profile.plist"
+            uuid="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$signing/profile.plist")"
+            app_id="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$signing/profile.plist")"
+            cp "$signing/profile" "$profiles/$uuid.mobileprovision"
+            /usr/libexec/PlistBuddy \
+              -c "Add :provisioningProfiles:${app_id#"$APPLE_TEAM_ID."} string $uuid" "$options"
+          done
+
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/ReactNitro.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$options"
+          mv "$RUNNER_TEMP"/export/*.ipa "$RUNNER_TEMP/kinako-nitro.ipa"
+
+      - name: Submit to TestFlight
+        if: inputs.submit
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: >-
+          pnpm dlx --allow-build=dtrace-provider "eas-cli@$EAS_VERSION"
+          submit --platform ios --profile nitro --non-interactive
+          --path "$RUNNER_TEMP/kinako-nitro.ipa"
+
+  android:
+    name: Android Play Internal testing
+    if: github.ref == 'refs/heads/main' && inputs.platform != 'ios'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    environment: nitro-release
+    env:
+      APP_VARIANT: production
+      EAS_VERSION: 27.11.0
+    steps:
+      # Without the keystore Gradle falls back to the debug key, which Play rejects.
+      - name: Check signing secrets
+        if: inputs.submit
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          NITRO_ANDROID_KEYSTORE_BASE64: ${{ secrets.NITRO_ANDROID_KEYSTORE_BASE64 }}
+          NITRO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.NITRO_ANDROID_KEYSTORE_PASSWORD }}
+          NITRO_ANDROID_KEY_ALIAS: ${{ secrets.NITRO_ANDROID_KEY_ALIAS }}
+          NITRO_ANDROID_KEY_PASSWORD: ${{ secrets.NITRO_ANDROID_KEY_PASSWORD }}
+        run: |
+          for name in EXPO_TOKEN NITRO_ANDROID_KEYSTORE_BASE64 NITRO_ANDROID_KEYSTORE_PASSWORD \
+            NITRO_ANDROID_KEY_ALIAS NITRO_ANDROID_KEY_PASSWORD; do
+            [ -n "${!name}" ] || { echo "::error::$name is not set."; exit 1; }
+          done
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Drop checkout credentials
+        uses: ./.github/actions/drop-checkout-credentials
+
+      # Before prepare:native, which records this Bun as the one that bundles the app.
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      # EAS submits from apps/mobile, whose app config needs that app's dependencies.
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: |
+            args:
+              - --filter=@t3tools/mobile-nitro...
+              - --filter=@t3tools/mobile...
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Prepare native Android project
+        run: vp run --filter @t3tools/mobile-nitro prepare:native
+
+      # Minutes since the epoch always increase, so version codes need no lookup.
+      - name: Build Android bundle
+        working-directory: apps/mobile-nitro/android
+        env:
+          KEYSTORE: ${{ inputs.submit && secrets.NITRO_ANDROID_KEYSTORE_BASE64 || '' }}
+          NITRO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.NITRO_ANDROID_KEYSTORE_PASSWORD }}
+          NITRO_ANDROID_KEY_ALIAS: ${{ secrets.NITRO_ANDROID_KEY_ALIAS }}
+          NITRO_ANDROID_KEY_PASSWORD: ${{ secrets.NITRO_ANDROID_KEY_PASSWORD }}
+        run: |
+          version_code="$(( $(date +%s) / 60 ))"
+          if [ -n "$KEYSTORE" ]; then
+            keystore="$RUNNER_TEMP/nitro-upload.jks"
+            trap 'rm -f "$keystore"' EXIT
+            (umask 077 && printf '%s' "$KEYSTORE" | base64 --decode > "$keystore")
+            export NITRO_ANDROID_KEYSTORE_PATH="$keystore"
+          fi
+          ./gradlew :app:bundleRelease --no-daemon \
+            -PnitroVersionCode="$version_code" -PnitroUIAbis=arm64-v8a
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/kinako-nitro.aab"
+          echo "- Android version code: \`$version_code\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the Android bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kinako-nitro-android-aab-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/kinako-nitro.aab
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Submit to Google Play
+        if: inputs.submit
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: >-
+          pnpm dlx --allow-build=dtrace-provider "eas-cli@$EAS_VERSION"
+          submit --platform android --profile nitro --non-interactive
+          --path "$RUNNER_TEMP/kinako-nitro.aab"

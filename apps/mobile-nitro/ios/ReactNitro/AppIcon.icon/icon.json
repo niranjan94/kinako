@@ -26,11 +26,12 @@
     {
       "layers": [
         {
+          "glass": false,
           "image-name": "text.svg",
-          "name": "Text",
+          "name": "Mark",
           "position": {
-            "scale": 8.5,
-            "translation-in-points": [0, -40]
+            "scale": 7.5,
+            "translation-in-points": [-30, -40]
           }
         }
       ],
