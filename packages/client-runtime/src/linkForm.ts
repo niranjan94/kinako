@@ -1,6 +1,7 @@
 import type { AuthMcpClientAccess } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { PeerLinkCreateInput } from "@t3tools/contracts/peerLink";
+import { shownAddress } from "@t3tools/shared/irohAddress";
 import { mSource, msg, part, plural, type M } from "gt-i18n";
 
 import { linkBatchFailureLabel, linkFailure } from "./linkBatch.ts";
@@ -55,8 +56,12 @@ export function linkFormInput(
   pairingCode: string,
 ): PeerLinkCreateInput | null {
   const address = draft.address.trim();
-  const renews = machine === null && draft.renews?.urls[0] === address ? draft.renews : null;
-  const known = machine !== null && !needsAddress ? machine : renews;
+  const renewed = draft.renews?.urls[0];
+  const renews =
+    machine === null && renewed !== undefined && shownAddress(renewed) === address
+      ? draft.renews
+      : null;
+  const known = machine !== null && !needsAddress ? machine : (renews ?? null);
   const [url, ...alternateUrls] = known?.urls ?? [address];
   if (!url || pairingCode.trim() === "") return null;
   return {
@@ -124,7 +129,7 @@ export function renewLinkDraft(
     ? { choice: link.environmentId, address: "", access: link.access }
     : {
         choice: ANOTHER_ADDRESS,
-        address: link.urls[0] ?? "",
+        address: shownAddress(link.urls[0] ?? ""),
         access: link.access,
         renews: { environmentId: link.environmentId, label: link.label, urls: link.urls },
       };

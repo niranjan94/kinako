@@ -45,6 +45,21 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   [`PeerThreadRelay`](../../apps/server/src/peer/PeerThreadRelay.ts) proxies the same stream format
   read-only so there is no second transcript schema to maintain.
 
+## iroh runs in a process of its own
+
+A host accepts iroh connections, and servers and desktops dial them, through the
+[iroh worker](../../packages/iroh/src/worker.ts), a hidden subcommand of the server binary.
+
+- **Never load the addon in the server or Electron main.** It frees a closed endpoint's UDP port only
+  when garbage collected, can crash its process on teardown, and can lose its socket for good when
+  that process forks. The supervisor replaces a worker that ends.
+- **Handed-over sockets have no address on purpose.** The worker passes streams to the HTTP server
+  over a local socket, so `remoteAddress` is undefined and nothing takes an iroh client for a local
+  one. Proxying to the loopback port instead would.
+- **A dialing client talks to a loopback proxy.** Its prepared connection is marked `proxied`; check
+  that before treating a loopback address as this machine.
+- **The saved address is `iroh://`, never the proxy's.** The proxy port changes with every worker.
+
 ## Hosted web is a client
 
 The hosted web app stores its connection catalog in the browser and connects directly to each

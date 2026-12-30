@@ -8,11 +8,12 @@ import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { readPreparedConnection } from "../../state/session";
 
 /**
- * Whether the server runs on this client's machine. An SSH tunnel also gives a loopback URL, but
+ * Whether the server runs on this client's machine. SSH and iroh also give a loopback URL, but
  * only for the forwarded API port, so the provider's callback port on the remote stays unreachable.
  */
 export const isLocalConnection = (connection: PreparedConnection | null) =>
   connection !== null &&
+  connection.proxied === undefined &&
   connection.target._tag !== "SshConnectionTarget" &&
   isLoopbackHost(new URL(connection.httpBaseUrl).hostname);
 

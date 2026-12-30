@@ -3,6 +3,7 @@ import { detailFromError, translatableDetail } from "../errors/translatable.ts";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
 import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts/ipc";
+import { irohHostKey, isIrohUrl } from "@t3tools/shared/irohAddress";
 import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -50,6 +51,7 @@ import * as EnvironmentRegistry from "./registry.ts";
 import * as EnvironmentSupervisor from "./supervisor.ts";
 import { executeConnectedEnvironmentHttpRequest } from "../state/environmentHttpAuth.ts";
 import { orchestrationProtocolCompatibilityError } from "./compatibility.ts";
+import { dialAddress } from "./iroh.ts";
 import {
   connectionRouteId,
   connectionRoutes,
@@ -134,7 +136,7 @@ const resolvePairingTarget = Effect.fn("clientRuntime.connection.onboarding.reso
 );
 
 function bearerConnectionId(environmentId: EnvironmentId, httpBaseUrl: string): string {
-  return `bearer:${environmentId}:${new URL(httpBaseUrl).origin}`;
+  return `bearer:${environmentId}:${irohHostKey(httpBaseUrl) ?? new URL(httpBaseUrl).origin}`;
 }
 
 function differentMachineError(label: string) {
@@ -151,8 +153,9 @@ const preparePairingRegistration = Effect.fn(
 )(function* (input: PairingConnectionInput) {
   const target = yield* resolvePairingTarget(input);
   const presentation = yield* ClientCapabilities.ClientPresentation;
+  const dialed = yield* dialAddress(target);
   const descriptor = yield* fetchRemoteEnvironmentDescriptor({
-    httpBaseUrl: target.httpBaseUrl,
+    httpBaseUrl: dialed.httpBaseUrl,
   }).pipe(Effect.mapError(mapRemoteEnvironmentError));
   // Checked before redeeming the one-time code, so a wrong link is not spent.
   if (
@@ -194,13 +197,13 @@ const preparePairingRegistration = Effect.fn(
       ? yield* signer.value
           .createProof({
             method: "POST",
-            url: environmentEndpointUrl(target.httpBaseUrl, "/oauth/token"),
+            url: environmentEndpointUrl(dialed.httpBaseUrl, "/oauth/token"),
           })
           .pipe(Effect.option)
       : Option.none<string>();
   if (Option.isSome(dpopProof)) {
     const access = yield* exchangeRemoteDpopAccessToken({
-      httpBaseUrl: target.httpBaseUrl,
+      httpBaseUrl: dialed.httpBaseUrl,
       credential: target.credential,
       clientMetadata: presentation.metadata,
       dpopProof: dpopProof.value,
@@ -221,7 +224,7 @@ const preparePairingRegistration = Effect.fn(
     });
   }
   const access = yield* bootstrapRemoteBearerSession({
-    httpBaseUrl: target.httpBaseUrl,
+    httpBaseUrl: dialed.httpBaseUrl,
     credential: target.credential,
     clientMetadata: presentation.metadata,
   }).pipe(Effect.mapError(mapRemoteEnvironmentError));
@@ -374,15 +377,16 @@ const REACHABILITY_TIMEOUT_MS = 6_000;
 const reachesEnvironment = Effect.fn("clientRuntime.connection.onboarding.reachesEnvironment")(
   function* (input: { readonly host: string; readonly environmentId: EnvironmentId }) {
     const httpBaseUrl = yield* Effect.try({
-      try: () => normalizeHttpBaseUrl(input.host),
+      try: () => (isIrohUrl(input.host) ? input.host : normalizeHttpBaseUrl(input.host)),
       catch: () =>
         new ConnectionBlockedError({
           reason: "configuration",
           ...translatableDetail(msg("The environment URL is invalid.")),
         }),
     });
+    const dialed = yield* dialAddress({ httpBaseUrl, wsBaseUrl: httpBaseUrl });
     const descriptor = yield* fetchRemoteEnvironmentDescriptor({
-      httpBaseUrl,
+      httpBaseUrl: dialed.httpBaseUrl,
       timeoutMs: REACHABILITY_TIMEOUT_MS,
     });
     return descriptor.environmentId === input.environmentId;
@@ -425,7 +429,8 @@ export const prepareBearerConnectionUpdate = Effect.fn(
     entry === null ||
     entry.target._tag !== "BearerConnectionTarget" ||
     Option.isNone(entry.profile) ||
-    !isBearerProfile(entry.profile.value)
+    !isBearerProfile(entry.profile.value) ||
+    isIrohUrl(entry.profile.value.httpBaseUrl)
   ) {
     return yield* new ConnectionBlockedError({
       reason: "configuration",

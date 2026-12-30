@@ -3,10 +3,12 @@ import type { ServerConfig } from "@t3tools/contracts/server";
 import type { RelayEnvironmentStatusResponse } from "@t3tools/contracts/relay";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
+import { formatIrohAddress } from "@t3tools/shared/irohAddress";
 
 import { BearerConnectionProfile } from "./connection/catalog.ts";
 import { BearerConnectionTarget, RelayConnectionTarget } from "./connection/model.ts";
 import type { EnvironmentPresentation } from "./connection/presentation.ts";
+import { linkFormInput, linkFormTarget, renewLinkDraft } from "./linkForm.ts";
 import type { RelayDiscoveredEnvironment } from "./relay/discovery.ts";
 import {
   ANOTHER_ADDRESS,
@@ -25,6 +27,23 @@ const item = {
   id: TurnItemId.make("turn-item:link-request:1"),
   threadId: ThreadId.make("thread-1"),
 };
+
+it("renews an iroh link through its full address while the form shows it without the relay token", () => {
+  const url = formatIrohAddress({
+    endpointId: "ab".repeat(32),
+    hints: { relays: ["https://relay.example.com"], relayToken: "relay-secret" },
+  });
+  const environmentId = EnvironmentId.make("environment-vps");
+  const draft = renewLinkDraft(
+    { environmentId, label: "VPS", urls: [url], access: "approval-required" },
+    false,
+  );
+  expect(draft.address).toBe("iroh://ababababab…");
+  expect(linkFormInput(linkFormTarget([], draft), draft, "CODE")).toMatchObject({
+    url,
+    expectedEnvironmentId: environmentId,
+  });
+});
 
 describe("linkRequestAnswerInput", () => {
   const vps = {

@@ -43,7 +43,10 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as HostPowerMonitor from "./background/HostPowerMonitor.ts";
 import * as KeepAwake from "./background/KeepAwake.ts";
+import * as IrohHandoff from "./iroh/IrohHandoff.ts";
+import * as IrohRoute from "./iroh/IrohRoute.ts";
 import * as PublicRoute from "./publicRoute/PublicRoute.ts";
+import { layerPublicRouteGate } from "./publicRoute/publicRouteGate.ts";
 import * as HostTimeZone from "./scheduling/HostTimeZone.ts";
 import * as ServerConfig from "./config.ts";
 import { withRootRequestSpans, withUntracedRequests } from "./http.ts";
@@ -479,7 +482,10 @@ const layerHttpServer = Layer.unwrap(
           Layer.provideMerge(layerListen),
         )
       : layerListen;
-    return PrivateNetworkListener.layer(() => httpServer!).pipe(
+    return Layer.merge(
+      PrivateNetworkListener.layer(() => httpServer!),
+      IrohHandoff.layer(() => httpServer!),
+    ).pipe(
       Layer.provideMerge(layerServe),
       Layer.merge(SpawnWorker.layerServer),
       Layer.merge(layerFileSystem),
@@ -707,6 +713,11 @@ const layerPublicRoute = PublicRoute.layer.pipe(
   Layer.provide(ManagedPolicy.layer),
 );
 
+const layerIrohRoute = IrohRoute.layer.pipe(
+  Layer.provide(ServerSecretStore.layer),
+  Layer.provide(ManagedPolicy.layer),
+);
+
 const layerScheduledTaskWebhookOrigin = Layer.effect(
   ScheduledTaskWebhookOrigin,
   Effect.gen(function* () {
@@ -725,7 +736,7 @@ const layerScheduledTaskWebhookOrigin = Layer.effect(
         hookBaseUrl: webhookBaseUrl({
           relayUrl: linked ? new TextDecoder().decode(relayUrl.value) : null,
           tunnelName: Option.isSome(config) ? config.value.tunnelName : undefined,
-          publicBaseUrl: yield* publicRoute.publicBaseUrl,
+          publicBaseUrl: yield* publicRoute.webhookBaseUrl,
         }),
       };
     });
@@ -1031,6 +1042,7 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
       ),
       layerCloudManagedEndpointRuntime,
       layerPublicRoute,
+      layerIrohRoute,
     ),
   ),
 );
@@ -1066,6 +1078,7 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(
     DirectEndpoints.layer.pipe(
       Layer.provide(layerPublicRoute),
+      Layer.provide(layerIrohRoute),
       Layer.provide(layerServerEnvironment),
       Layer.provide(layerCloudManagedEndpointRuntime.pipe(Layer.provide(ManagedPolicy.layer))),
     ),
@@ -1221,7 +1234,12 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(ServerHttp.layerBrowserApiCors),
   Layer.provide(ServerHttp.layerHttpCompression),
   Layer.provide(HttpBodyLimit.layerUnauthenticatedBodyLimit),
-  Layer.provide(HttpForwardedProto.layerForwardedHttps),
+  Layer.provide(
+    Layer.merge(
+      HttpForwardedProto.layerForwardedHttps,
+      layerPublicRouteGate.pipe(Layer.provide(layerPublicRoute)),
+    ),
+  ),
 );
 
 /** `serverStartup.ts` provides the ownership and prepares the environment these services copy. */

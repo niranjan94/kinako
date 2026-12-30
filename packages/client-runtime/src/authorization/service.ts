@@ -102,6 +102,7 @@ export class RemoteEnvironmentAuthorization extends Context.Service<
       readonly connectionId: string;
       readonly httpBaseUrl: string;
       readonly wsBaseUrl: string;
+      readonly connectionMethod?: "direct" | "iroh";
     }) => Effect.Effect<AuthorizedRemoteEnvironment, ConnectionAttemptError>;
     readonly authorizeDirectDpopHttp: (
       connection: DirectDpopConnection,
@@ -885,7 +886,7 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
       const descriptor = yield* verifyDirectEndpoint({
         expectedEnvironmentId: input.expectedEnvironmentId,
         httpBaseUrl: input.httpBaseUrl,
-        connectionMethod: "direct",
+        connectionMethod: input.connectionMethod ?? "direct",
       });
       const connection = { connectionId: input.connectionId, httpBaseUrl: input.httpBaseUrl };
       const openSocket = (credential: DpopConnectionCredential) =>
@@ -902,7 +903,7 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
                 ),
               ),
           clientMetadata: presentation.metadata,
-          connectionMethod: "direct",
+          connectionMethod: input.connectionMethod ?? "direct",
         }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient), Effect.result);
       let credential = yield* directDpopToken(connection);
       let socket = yield* openSocket(credential);

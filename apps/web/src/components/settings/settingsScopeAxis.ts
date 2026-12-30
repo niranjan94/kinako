@@ -1,3 +1,4 @@
+import { isIrohUrl } from "@t3tools/shared/irohAddress";
 import { fileDisplayName } from "@t3tools/shared/path";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import type { EnvironmentPresentation } from "../../state/environments";
@@ -8,6 +9,7 @@ type ScopeEnvironment = Pick<EnvironmentPresentation, "environmentId" | "label" 
 
 export function settingsScopeEnvironmentAddress(environment: ScopeEnvironment) {
   if (!environment.displayUrl) return environment.environmentId;
+  if (isIrohUrl(environment.displayUrl)) return environment.displayUrl;
   try {
     return new URL(environment.displayUrl).host || environment.displayUrl;
   } catch {

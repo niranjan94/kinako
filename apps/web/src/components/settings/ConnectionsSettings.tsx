@@ -59,6 +59,7 @@ import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
 import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
 import { EnvironmentsMap } from "./EnvironmentsMap";
 import { LinkedEnvironmentsSettings } from "./LinkedEnvironmentsSettings";
+import { irohAddressOf, IrohRouteSetting } from "./IrohRouteSettings";
 import { PublicRouteSetting, PublicRoutesSection } from "./PublicRouteSettings";
 import {
   SshNetworkAccessSetting,
@@ -1324,6 +1325,13 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             ) : canManageLocalBackend ? (
               renderDisabledNetworkAccessRow()
             ) : null}
+            {canManageLocalBackend && primaryEnvironmentId ? (
+              <IrohRouteSetting
+                environmentId={primaryEnvironmentId}
+                label={primaryEnvironment?.label ?? gt`this computer`}
+                address={irohAddressOf(primaryServerConfig?.directEndpoints)}
+              />
+            ) : null}
             {!isPrimaryAccess && accessEnvironment ? (
               <RemoteEnvironmentAccessRows environment={accessEnvironment} />
             ) : null}
@@ -1842,6 +1850,11 @@ function RemoteEnvironmentAccessRows({
     <>
       {sshTarget ? <SshNetworkAccessSetting target={sshTarget} label={environment.label} /> : null}
       <PublicRouteSetting environmentId={environment.environmentId} label={environment.label} />
+      <IrohRouteSetting
+        environmentId={environment.environmentId}
+        label={environment.label}
+        address={irohAddressOf(environment.serverConfig?.directEndpoints)}
+      />
     </>
   );
 }

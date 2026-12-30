@@ -17,6 +17,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
+import * as IrohDialer from "../iroh/IrohDialer.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 
 /** The only MCP protocol version a T3 Code `/mcp` registers. */
@@ -189,7 +190,7 @@ const responseJson = (contentType: string | undefined, text: string) =>
 
 const make = Effect.gen(function* () {
   const links = yield* PeerLinks.PeerLinks;
-  const httpClient = yield* HttpClient.HttpClient;
+  const httpClient = IrohDialer.withDirectLoopback(yield* HttpClient.HttpClient);
   const environment = yield* ServerEnvironment.ServerEnvironment;
   // One MCP session per peer and address, reused across calls. The peer keeps
   // sessions in memory, so a restart there answers 404 and we start a new one.
@@ -228,11 +229,11 @@ const make = Effect.gen(function* () {
 
   const openSession = Effect.fn("PeerMcpClient.openSession")(
     function* (
-      { link, url, token }: PeerLinks.ResolvedPeerLink,
+      { link, httpUrl, token }: PeerLinks.ResolvedPeerLink,
       limitHeader: Record<string, string>,
     ) {
       const initialized = yield* post(
-        url,
+        httpUrl,
         token,
         {
           jsonrpc: "2.0",
@@ -262,7 +263,7 @@ const make = Effect.gen(function* () {
       }
       yield* recordLinkExpiry(link, initialized.headers);
       const notified = yield* post(
-        url,
+        httpUrl,
         token,
         { jsonrpc: "2.0", method: "notifications/initialized" },
         { ...limitHeader, "mcp-session-id": sessionId, "mcp-protocol-version": PROTOCOL_VERSION },
@@ -316,7 +317,7 @@ const make = Effect.gen(function* () {
       const sessionKey = `${input.environmentId} ${resolved.url}`;
       const callOnce = (sessionId: string) =>
         post(
-          resolved.url,
+          resolved.httpUrl,
           resolved.token,
           {
             jsonrpc: "2.0",

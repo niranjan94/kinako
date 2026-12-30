@@ -330,6 +330,10 @@ const RPC_AGGREGATES = {
   [WS_METHODS.publicRouteEnable]: "public-route",
   [WS_METHODS.publicRouteDisable]: "public-route",
   [WS_METHODS.publicRouteSubscribeStatus]: "public-route",
+  [WS_METHODS.irohRouteConfigure]: "iroh-route",
+  [WS_METHODS.irohRouteSetDevice]: "iroh-route",
+  [WS_METHODS.irohRouteRotate]: "iroh-route",
+  [WS_METHODS.irohRouteSubscribeStatus]: "iroh-route",
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 
 /** Every RPC method name. A method tag outside this set is not a name from the code. */

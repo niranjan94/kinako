@@ -539,13 +539,28 @@ const layerCapabilities = Layer.effectContext(
       }),
     });
 
-    return Context.make(ClientCapabilities.CloudSession, cloudSession).pipe(
+    const capabilities = Context.make(ClientCapabilities.CloudSession, cloudSession).pipe(
       Context.add(ClientCapabilities.AnalyticsDevice, analyticsDevice),
       Context.add(ClientCapabilities.PrimaryEnvironmentAuth, primaryAuth),
       Context.add(ClientCapabilities.RelayDeviceIdentity, identity),
       Context.add(ClientCapabilities.ClientPresentation, presentation),
       Context.add(ClientCapabilities.SshEnvironmentGateway, ssh),
     );
+    const dialIroh = window.desktopBridge?.dialIroh;
+    if (dialIroh === undefined) return capabilities;
+    return Context.add(capabilities, ClientCapabilities.IrohDialer, {
+      supported: true,
+      httpOrigin: Effect.fn("web.connectionPlatform.iroh.httpOrigin")((url) =>
+        Effect.tryPromise({
+          try: () => dialIroh(url),
+          catch: (cause) =>
+            new ConnectionTransientError({
+              reason: "endpoint-unavailable",
+              detail: cause instanceof Error ? cause.message : String(cause),
+            }),
+        }),
+      ),
+    });
   }),
 );
 

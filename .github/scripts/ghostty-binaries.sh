@@ -26,6 +26,12 @@ tagged="$(git ls-remote https://github.com/ghostty-org/ghostty.git "refs/tags/vt
 curl -fsSL --retry 3 "https://release.files.ghostty.org/libghostty-vt/$version/ghostty-vt-$version.xcframework.zip" -o "$scratch/ios.zip"
 echo "$(sed -n 's/^sha256=//p' "$ios")  $scratch/ios.zip" | sha256sum -c -
 unzip -q "$scratch/ios.zip" 'ghostty-vt.xcframework/ios-*' -d "$scratch/ios"
+# The vendoring script moves the module map, so the same move is made here before comparing.
+for headers in "$scratch"/ios/ghostty-vt.xcframework/*/Headers; do
+  mkdir "$headers/GhosttyVt"
+  sed 's|"ghostty/vt.h"|"../ghostty/vt.h"|' "$headers/module.modulemap" > "$headers/GhosttyVt/module.modulemap"
+  rm "$headers/module.modulemap"
+done
 diff -r --exclude Info.plist "$scratch/ios/ghostty-vt.xcframework" "$module/Vendor/libghostty-vt/ghostty-vt.xcframework" ||
   differs "$module/Vendor/libghostty-vt" "Run scripts/vendor-libghostty-vt-ios.sh."
 

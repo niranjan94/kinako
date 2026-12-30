@@ -11,6 +11,7 @@ import type {
   BrowserImportSourceId,
 } from "./browserImport.ts";
 import { AuthAccessTokenResult, AuthSessionState } from "./auth.ts";
+import { PublicRouteAccess } from "./publicRoute.ts";
 import { AdvertisedEndpoint } from "./remoteAccess.ts";
 import { ExecutionEnvironmentDescriptor } from "./environment.ts";
 import { type ClientSettings, type QuitConfirmationMode, SnapShotShortcut } from "./settings.ts";
@@ -539,6 +540,7 @@ export const DesktopCloudflareProvisionInputSchema = Schema.Struct({
   environmentId: EnvironmentId,
   /** The loopback port the host serves on; the tunnel's ingress points at it. */
   originPort: Schema.Int,
+  access: PublicRouteAccess,
 });
 export type DesktopCloudflareProvisionInput = typeof DesktopCloudflareProvisionInputSchema.Type;
 
@@ -559,6 +561,7 @@ export type DesktopCloudflareTunnel = typeof DesktopCloudflareTunnelSchema.Type;
 export const DesktopCloudflareVerifyInputSchema = Schema.Struct({
   hostname: Schema.String,
   environmentId: EnvironmentId,
+  access: PublicRouteAccess,
 });
 export type DesktopCloudflareVerifyInput = typeof DesktopCloudflareVerifyInputSchema.Type;
 
@@ -1331,6 +1334,8 @@ export interface DesktopBridge {
   /** With a version, installs only that downloaded build. */
   installUpdate: (expectedVersion?: string) => Promise<DesktopUpdateActionResult>;
   onUpdateState: (listener: (state: DesktopUpdateState) => void) => () => void;
+  /** A loopback HTTP origin that carries requests to the host at an `iroh://` address. */
+  dialIroh: (url: string) => Promise<string>;
   /** Public routes on the user's Cloudflare account; the account token stays in the main process. */
   cloudflare: {
     getState: () => Promise<DesktopCloudflareState>;

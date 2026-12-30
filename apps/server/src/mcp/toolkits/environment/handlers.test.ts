@@ -21,6 +21,7 @@ import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
 import * as McpSignIn from "../../../mcpApps/McpSignIn.ts";
 import * as EventSink from "../../../orchestration-v2/EventSink.ts";
 import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
+import * as IrohRoute from "../../../iroh/IrohRoute.ts";
 import * as PublicRoute from "../../../publicRoute/PublicRoute.ts";
 import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
 import * as NativeTelemetryClient from "../../../resourceTelemetry/NativeTelemetryClient.ts";
@@ -162,6 +163,7 @@ const layerEnvironment = (
           Layer.provide(layerSignIn),
         ),
         PublicRoute.layerTest(),
+        IrohRoute.layerTest,
       ),
     ),
   );

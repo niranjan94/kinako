@@ -3,7 +3,14 @@ import { msg, useGT, useMessages } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { ConnectionTraceId } from "./ConnectionTraceId";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { hasSavedBearerRoute, hostFreezeNotice } from "@t3tools/client-runtime/connection";
+import {
+  canEditRouteAddress,
+  connectionRouteId,
+  hasSavedBearerRoute,
+  hostFreezeNotice,
+  routeHttpBaseUrl,
+  typedAddressRoute,
+} from "@t3tools/client-runtime/connection";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
@@ -65,8 +72,18 @@ export function ConnectionEnvironmentRow(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const [localUrl, setLocalUrl] = useState(props.environment.displayUrl);
-  const url = props.draftUrl ?? localUrl;
+  const presentation = useAtomValue(
+    environmentPresentations.presentationAtom(props.environment.environmentId),
+  );
+  // Saving replaces the address someone typed, which need not be the route listed first.
+  const typed = presentation === null ? undefined : typedAddressRoute(presentation.entry);
+  const editable =
+    presentation !== null &&
+    typed !== undefined &&
+    canEditRouteAddress(presentation.entry, connectionRouteId(typed.target));
+  const [localUrl, setLocalUrl] = useState<string | null>(null);
+  const url =
+    props.draftUrl ?? localUrl ?? (typed === undefined ? "" : (routeHttpBaseUrl(typed) ?? ""));
   const setUrl = (nextUrl: string) => {
     setLocalUrl(nextUrl);
     props.onDraftUrlChange?.(props.environment.environmentId, nextUrl);
@@ -75,9 +92,6 @@ export function ConnectionEnvironmentRow(props: {
     serverEnvironment.configValueAtom(props.environment.environmentId),
   );
   const unsupported = props.environment.connectionState === "unsupported";
-  const presentation = useAtomValue(
-    environmentPresentations.presentationAtom(props.environment.environmentId),
-  );
   const canRetry = presentation !== null && hasSavedBearerRoute(presentation.entry);
   const { diagnosis } = useConnectionDiagnosis(props.environment.environmentId, presentation);
   const enabled = props.environment.isEnabled && !unsupported;
@@ -97,7 +111,7 @@ export function ConnectionEnvironmentRow(props: {
       displayUrl: trimmedUrl,
     });
     if (AsyncResult.isSuccess(result)) {
-      setLocalUrl(trimmedUrl);
+      setLocalUrl(null);
       props.onDraftUrlChange?.(props.environment.environmentId, undefined);
       props.onToggle();
       return;
@@ -253,7 +267,7 @@ export function ConnectionEnvironmentRow(props: {
             <Text className="text-sm text-foreground-muted">
               {gt`Managed by ${{ product: "T3 Connect" }}. Tunnel details update automatically.`}
             </Text>
-          ) : (
+          ) : !editable ? null : (
             <ConnectionFormField
               label="URL"
               autoCapitalize="none"
@@ -267,7 +281,7 @@ export function ConnectionEnvironmentRow(props: {
 
           {Platform.OS === "android" ? (
             <View className="flex-row items-center justify-end gap-2">
-              {props.environment.isRelayManaged ? null : (
+              {!editable ? null : (
                 <View className="flex-1">
                   <Button
                     label={gt`Save`}
@@ -295,7 +309,7 @@ export function ConnectionEnvironmentRow(props: {
             </View>
           ) : (
             <View className="flex-row justify-end gap-2">
-              {props.environment.isRelayManaged ? null : (
+              {!editable ? null : (
                 <Pressable
                   className="min-h-[42px] flex-1 flex-row items-center justify-center gap-1.5 rounded-[14px] bg-primary px-3.5 py-2.5 active:opacity-70"
                   onPress={handleSave}

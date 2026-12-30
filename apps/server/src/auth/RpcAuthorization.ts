@@ -285,6 +285,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.vcsSubscribeWorktreeSnapshots]: AuthOrchestrationReadScope,
   [WS_METHODS.agentSessionsList]: AuthOrchestrationReadScope,
   [WS_METHODS.publicRouteSubscribeStatus]: AuthRelayReadScope,
+  [WS_METHODS.irohRouteSubscribeStatus]: AuthRelayReadScope,
 } as const satisfies Readonly<Record<WsRpcMethod, AuthEnvironmentScope>>;
 
 export function requiredScopeForRpcMethod(method: string): AuthEnvironmentScope {

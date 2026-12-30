@@ -2,6 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { PUBLIC_ROUTE_WEBHOOK_PATH } from "@t3tools/shared/cloudflarePublicRoute";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -21,6 +22,7 @@ const ROUTE_HOSTNAME = /^kn-[a-z2-7]{26}\.example\.com$/;
 
 interface IngressRule {
   readonly hostname?: string;
+  readonly path?: string;
   readonly service: string;
 }
 
@@ -159,7 +161,11 @@ describe("DesktopCloudflare", () => {
         expect(yield* cloudflare.connect(" token ")).toHaveLength(1);
         expect((yield* cloudflare.getState).zone?.name).toBe("example.com");
 
-        const route = yield* cloudflare.provision({ environmentId, originPort: 3773 });
+        const route = yield* cloudflare.provision({
+          environmentId,
+          originPort: 3773,
+          access: "full",
+        });
         expect(route.hostname).toMatch(ROUTE_HOSTNAME);
         expect(route.connectorToken).toBe(`connector-${route.tunnelId}`);
         expect([...fake.tunnels.values()]).toEqual(["kinako-environment-1"]);
@@ -171,9 +177,29 @@ describe("DesktopCloudflare", () => {
           { name: route.hostname, content: `${route.tunnelId}.cfargotunnel.com`, proxied: true },
         ]);
 
-        expect(yield* cloudflare.provision({ environmentId, originPort: 3773 })).toEqual(route);
+        expect(
+          yield* cloudflare.provision({ environmentId, originPort: 3773, access: "full" }),
+        ).toEqual(route);
         expect(fake.tunnels.size).toBe(1);
         expect(fake.dns()).toHaveLength(1);
+      }),
+    ),
+  );
+
+  it.effect("keeps a webhooks-only route limited after a rotated hostname is retired", () =>
+    withCloudflare((fake, dnsRecordDeleted) =>
+      Effect.gen(function* () {
+        const cloudflare = yield* DesktopCloudflare.DesktopCloudflare;
+        yield* cloudflare.connect("token");
+        const input = { environmentId, originPort: 3773, access: "webhooks" } as const;
+        yield* cloudflare.provision(input);
+        const rotated = yield* cloudflare.rotate(input);
+        const paths = () => fake.configs.get(rotated.tunnelId)?.map((rule) => rule.path);
+        expect(paths()).toEqual([PUBLIC_ROUTE_WEBHOOK_PATH, PUBLIC_ROUTE_WEBHOOK_PATH, undefined]);
+
+        yield* TestClock.adjust(Duration.minutes(11));
+        yield* Deferred.await(dnsRecordDeleted);
+        expect(paths()).toEqual([PUBLIC_ROUTE_WEBHOOK_PATH, undefined]);
       }),
     ),
   );
@@ -183,8 +209,16 @@ describe("DesktopCloudflare", () => {
       Effect.gen(function* () {
         const cloudflare = yield* DesktopCloudflare.DesktopCloudflare;
         yield* cloudflare.connect("token");
-        const first = yield* cloudflare.provision({ environmentId, originPort: 3773 });
-        const rotated = yield* cloudflare.rotate({ environmentId, originPort: 3773 });
+        const first = yield* cloudflare.provision({
+          environmentId,
+          originPort: 3773,
+          access: "full",
+        });
+        const rotated = yield* cloudflare.rotate({
+          environmentId,
+          originPort: 3773,
+          access: "full",
+        });
 
         expect(rotated.hostname).toMatch(ROUTE_HOSTNAME);
         expect(rotated.hostname).not.toBe(first.hostname);

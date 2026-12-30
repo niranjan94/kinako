@@ -1,3 +1,4 @@
+import { splitIrohPairingUrl } from "@t3tools/shared/irohAddress";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { mSource, msg } from "gt-react";
@@ -16,7 +17,10 @@ import type {
 } from "@t3tools/contracts/ipc";
 import type { AdvertisedEndpoint } from "@t3tools/contracts/remoteAccess";
 import type { ServerDirectEndpoint } from "@t3tools/contracts/server";
-import { createAdvertisedEndpoint } from "@t3tools/shared/advertisedEndpoint";
+import {
+  createAdvertisedEndpoint,
+  irohAdvertisedEndpoint,
+} from "@t3tools/shared/advertisedEndpoint";
 import {
   getDesktopUpdateDownloadedVersion,
   resolveDesktopUpdateButtonAction,
@@ -32,6 +36,7 @@ export function advertisedEndpointsFromDirect(
   return directEndpoints.flatMap((endpoint) => {
     const secure = endpoint.httpBaseUrl.startsWith("https:");
     try {
+      if (endpoint.kind === "iroh") return [irohAdvertisedEndpoint(endpoint.httpBaseUrl)];
       if (endpoint.kind === "public") {
         return [
           createAdvertisedEndpoint({
@@ -250,6 +255,8 @@ export function parsePairingUrlFields(
 ): { readonly host: string; readonly pairingCode: string } | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
+  const iroh = splitIrohPairingUrl(trimmed);
+  if (iroh !== null) return iroh.code ? { host: iroh.host, pairingCode: iroh.code } : null;
 
   try {
     const urlLikeInput =
@@ -321,7 +328,11 @@ export function isServerNetworkAccessible(input: {
   readonly directEndpoints: ReadonlyArray<ServerDirectEndpoint> | undefined;
 }): boolean {
   if (input.authPolicy === "remote-reachable") return true;
-  return input.authPolicy === "loopback-browser" && (input.directEndpoints?.length ?? 0) > 0;
+  return (
+    input.authPolicy === "loopback-browser" &&
+    // iroh reaches a loopback server without opening it to any network.
+    (input.directEndpoints?.some((endpoint) => endpoint.kind !== "iroh") ?? false)
+  );
 }
 
 /** How a T3 Connect device describes itself. It can say anything, so the code is what to trust. */

@@ -340,6 +340,7 @@ export type SettingsRoutes = {
   EnvironmentRoute: { readonly environmentId: EnvironmentId; readonly routeId: string };
   EnvironmentDiagnosis: { readonly environmentId: EnvironmentId };
   PullRequestRouting: undefined;
+  Iroh: { readonly environmentId: EnvironmentId };
   /** `pairingUrl` (from a pairing link) fills in the address and code. */
   AddEnvironment:
     | {

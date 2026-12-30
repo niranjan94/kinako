@@ -4,6 +4,8 @@ import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
+import type { PreparedConnection } from "./connection/model.ts";
+
 export interface WebhookAddress {
   readonly address: string;
   readonly copyable: boolean;
@@ -12,13 +14,14 @@ export interface WebhookAddress {
 
 export function webhookAddress(
   endpoint: ScheduledTaskWebhookEndpoint,
-  httpBaseUrl: string | null,
+  connection: Pick<PreparedConnection, "httpBaseUrl" | "proxied"> | null,
   resolve: M = mSource,
 ): WebhookAddress {
   if (endpoint.url !== null) {
     return { address: endpoint.url, copyable: true, note: null };
   }
-  if (httpBaseUrl === null) {
+  // A proxied connection's address is a loopback port only this client has.
+  if (connection === null || connection.proxied !== undefined) {
     return {
       address: endpoint.path,
       copyable: false,
@@ -27,7 +30,7 @@ export function webhookAddress(
       ),
     };
   }
-  const url = new URL(endpoint.path, httpBaseUrl);
+  const url = new URL(endpoint.path, connection.httpBaseUrl);
   return {
     address: url.href,
     copyable: true,

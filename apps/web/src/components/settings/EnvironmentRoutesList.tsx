@@ -211,7 +211,7 @@ function LivePublicRouteSuggestion({
   const status = usePublicRouteStatus(environmentId);
   const addRoute = useAtomCommand(addRouteOverConnection, { reportFailure: false });
   const [adding, setAdding] = useState(false);
-  if (status?.state !== "live" || !status.hostname) return null;
+  if (status?.state !== "live" || !status.hostname || status.access === "webhooks") return null;
   const url = `https://${status.hostname}`;
   if (savedBaseUrls.some((saved) => saved.replace(/\/+$/, "") === url)) return null;
 

@@ -7,6 +7,7 @@ import {
 import { managedRelayAccountChanges, managedRelaySessionAtom } from "@t3tools/client-runtime/relay";
 import * as Clock from "effect/Clock";
 import { translatableDetail } from "@t3tools/client-runtime/errors";
+import { makeNativeIrohDialer } from "@t3tools/client-runtime/iroh-dialer";
 import { msg } from "gt-react-native";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -14,12 +15,15 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
+import { requireNativeModule } from "expo";
 import Constants from "expo-constants";
+import { getRandomBytes } from "expo-crypto";
 import * as Network from "expo-network";
 import { AppState } from "react-native";
 
 import { authClientMetadata } from "../lib/authClientMetadata";
 import * as Runtime from "../lib/runtime";
+import * as MobileSecureStorage from "../persistence/mobile-secure-storage";
 import * as MobileStorage from "../persistence/mobile-storage";
 import { appAtomRegistry } from "../state/atom-registry";
 import { mobileApplicationActiveWakeup } from "./app-state-wakeups";
@@ -70,9 +74,33 @@ const layerWakeups = Wakeups.layer({
   ),
 });
 
+interface IrohModule {
+  readonly dial: (
+    secretKey: string,
+    endpointId: string,
+    relayUrls: ReadonlyArray<string>,
+    relayToken: string | null,
+    addresses: ReadonlyArray<string>,
+  ) => Promise<number>;
+}
+
 const layerCapabilities = Layer.effectContext(
   Effect.gen(function* () {
     const storage = yield* MobileStorage.MobileStorage;
+    const secureStorage = yield* MobileSecureStorage.MobileSecureStorage;
+    const irohDialer = yield* makeNativeIrohDialer({
+      readKey: secureStorage.getItem,
+      saveKey: secureStorage.setItem,
+      randomBytes: getRandomBytes,
+      dial: (secretKey, endpointId, relayUrls, relayToken, addresses) =>
+        requireNativeModule<IrohModule>("T3Iroh").dial(
+          secretKey,
+          endpointId,
+          relayUrls,
+          relayToken ?? null,
+          addresses,
+        ),
+    });
     return Context.make(
       ClientCapabilities.CloudSession,
       ClientCapabilities.CloudSession.of({
@@ -117,6 +145,7 @@ const layerCapabilities = Layer.effectContext(
           bearerToken: Effect.succeedNone,
         }),
       ),
+      Context.add(ClientCapabilities.IrohDialer, irohDialer),
       Context.add(ClientCapabilities.AnalyticsDevice, {
         id: storage.loadOrCreateAnalyticsDeviceId.pipe(Effect.option),
       }),
@@ -183,7 +212,10 @@ const layerPlatformConnectionSource = Layer.succeed(
 );
 
 const layerProvidedConnectionStorage = ConnectionStorage.layer.pipe(Layer.provide(Runtime.layer));
-const layerProvidedCapabilities = layerCapabilities.pipe(Layer.provide(Runtime.layer));
+const layerProvidedCapabilities = layerCapabilities.pipe(
+  Layer.provide(MobileSecureStorage.layer),
+  Layer.provide(Runtime.layer),
+);
 
 type ConnectionPlatformLayerSource =
   | typeof layerProvidedConnectionStorage

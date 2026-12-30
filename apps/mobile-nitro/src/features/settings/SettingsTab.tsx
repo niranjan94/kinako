@@ -25,6 +25,7 @@ import {
   LicensesScreen,
 } from "./AboutScreens.tsx";
 import { AccessClientScreen } from "./AccessClientScreen.tsx";
+import { IrohScreen } from "./IrohScreen.tsx";
 import { AccessPermissionsScreen, AccessScreen } from "./AccessScreen.tsx";
 import { AddEnvironmentScreen } from "./AddEnvironmentScreen.tsx";
 import { AppearanceScreen } from "./AppearanceScreen.tsx";
@@ -205,6 +206,7 @@ export function SettingsTab() {
         component={AccessClientScreen}
         options={{ title: m(msg("Client")) }}
       />
+      <SettingsStack.Screen name="Iroh" component={IrohScreen} options={{ title: "iroh" }} />
       <SettingsStack.Screen
         name="PairingLink"
         component={PairingLinkScreen}

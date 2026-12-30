@@ -24,6 +24,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import * as ManagedEndpointRuntime from "../cloud/ManagedEndpointRuntime.ts";
 import * as ServerConfig from "../config.ts";
+import * as IrohRoute from "../iroh/IrohRoute.ts";
 import * as PublicRoute from "../publicRoute/PublicRoute.ts";
 import * as DirectEndpoints from "./DirectEndpoints.ts";
 import * as PrivateNetworkListener from "./PrivateNetworkListener.ts";
@@ -300,6 +301,7 @@ const resolveWithServe = (probeStatus: number, publicBaseUrl: string | null = nu
               ),
             ),
             Layer.mock(PublicRoute.PublicRoute)({ publicBaseUrl: Effect.succeed(publicBaseUrl) }),
+            IrohRoute.layerTest,
             NodeFileSystem.layer,
           ),
         ),
@@ -325,6 +327,7 @@ describe("DirectEndpoints Tailscale Serve", () => {
               NodeFileSystem.layer,
               layerTailscaleUp,
               Layer.mock(PublicRoute.PublicRoute)({ publicBaseUrl: Effect.succeed(null) }),
+              IrohRoute.layerTest,
               Layer.succeed(
                 HttpClient.HttpClient,
                 HttpClient.make((request) =>
@@ -430,6 +433,7 @@ describe("DirectEndpoints Tailscale Serve", () => {
               ),
               layerTailscaleUp,
               Layer.mock(PublicRoute.PublicRoute)({ publicBaseUrl: Effect.succeed(null) }),
+              IrohRoute.layerTest,
               Layer.succeed(
                 HttpClient.HttpClient,
                 HttpClient.make((request) => Effect.succeed(serveProbeResponse(request, 200))),
@@ -486,6 +490,7 @@ describe("DirectEndpoints Tailscale Serve", () => {
               layerServeConfig("0.0.0.0", 3773),
               layerConnect(),
               Layer.mock(PublicRoute.PublicRoute)({ publicBaseUrl: Effect.succeed(null) }),
+              IrohRoute.layerTest,
               Layer.succeed(HostProcess.Platform, "darwin"),
               // Without a Tailscale IPv6 address only `tailscale status` identifies the tunnel.
               Layer.succeed(HostProcess.NetworkInterfaces, () => ({
@@ -565,6 +570,7 @@ describe("DirectEndpoints over T3 Connect", () => {
           }),
           layerTailscaleUp,
           Layer.mock(PublicRoute.PublicRoute)({ publicBaseUrl: Effect.succeed(null) }),
+          IrohRoute.layerTest,
           Layer.succeed(
             HttpClient.HttpClient,
             HttpClient.make((request) => Effect.succeed(serveProbeResponse(request, 200))),

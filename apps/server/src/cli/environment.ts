@@ -1,3 +1,4 @@
+import { shownAddress } from "@t3tools/shared/irohAddress";
 import { AuthMcpClientAccess } from "@t3tools/contracts/auth";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ENVIRONMENT_NAME_MAX_LENGTH } from "@t3tools/contracts/environment";
@@ -97,7 +98,7 @@ const formatLinks = (links: ReadonlyArray<PeerLinkSummary>) =>
     : `${links
         .map(
           (link) =>
-            `${link.label} (${link.environmentId})\n  ${link.status}, access ${link.access}, expires ${DateTime.formatIso(link.expiresAt)}\n  ${link.urls.join(", ")}${link.lastError === null ? "" : `\n  last error: ${link.lastError}`}`,
+            `${link.label} (${link.environmentId})\n  ${link.status}, access ${link.access}, expires ${DateTime.formatIso(link.expiresAt)}\n  ${link.urls.map(shownAddress).join(", ")}${link.lastError === null ? "" : `\n  last error: ${link.lastError}`}`,
         )
         .join("\n\n")}\n`;
 
@@ -299,7 +300,13 @@ const environmentListCommand = Command.make("list", { ...authLocationFlags, json
       (links) =>
         Effect.gen(function* () {
           const listed = yield* links.list;
-          yield* Console.log(flags.json ? `${yield* encodeLinks(listed)}\n` : formatLinks(listed));
+          yield* Console.log(
+            flags.json
+              ? `${yield* encodeLinks(
+                  listed.map((link) => ({ ...link, urls: link.urls.map(shownAddress) })),
+                )}\n`
+              : formatLinks(listed),
+          );
         }),
       { quietLogs: flags.json },
     ),

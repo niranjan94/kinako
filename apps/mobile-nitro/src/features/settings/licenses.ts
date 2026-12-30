@@ -204,6 +204,14 @@ export const NITRO_LICENSES: ReadonlyArray<LicenseEntry> = [
     source: "https://github.com/square/okhttp",
     noticeText: apacheNotice("Copyright (c) Block, Inc."),
   },
+  {
+    key: "iroh@2.0.0",
+    name: "iroh",
+    version: "2.0.0",
+    license: "MIT",
+    source: "https://github.com/n0-computer/iroh-ffi",
+    noticeText: mitNotice("Copyright 2025 N0, INC."),
+  },
 ];
 
 export function filterNitroLicenses(

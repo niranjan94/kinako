@@ -84,6 +84,8 @@
         "speech-rule-engine",
         "transcribe-cpp",
         // Required by name inside the cleanup tagger's inline worker.
+        // Imported by @t3tools/iroh; listed here so the packaged server installs its addon.
+        "@number0/iroh",
         "onnxruntime-node",
       ],
     },

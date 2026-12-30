@@ -96,7 +96,25 @@ Each route gets a long random address such as `https://kn-….example.com`. Nobo
 
 Anyone who learns the address reaches the environment's sign-in, the same as with T3 Connect; pairing codes and sessions still protect it. If an address leaks, select **Rotate address**. The old address keeps working for ten minutes so connected devices can move over, then stops.
 
+### Webhooks only
+
+If you only need outside services to call your scheduled task and [workflow](./workflows.md) webhooks, choose **Webhooks only** under **Public route**. The address then answers nothing else, so devices, guest links, and hosted agents cannot use it, and you reach the environment another way, such as [iroh](#iroh) or Tailscale. Cloudflare can still read the webhook requests themselves. Changing an existing route keeps its address. The option appears once the environment runs a version that supports it.
+
 To remove a route, turn off **Public route**. The host stops its connector, and the desktop deletes the tunnel and its DNS record, even if the host is offline. **Public routes** also lists every tunnel this app created on the account, including ones whose environment is gone, so you can delete them. Disconnecting Cloudflare leaves existing routes running; delete their tunnels first if you want them gone.
+
+## iroh
+
+[iroh](https://www.iroh.computer) connects the desktop app to an environment directly, encrypted end to end, with no VPN, domain, or account. It works alongside every other route, including a public route. Web browsers cannot use it.
+
+Turn on **iroh** in **Settings → Sharing & access** for the environment. Desktop apps already paired with it learn the address the next time they connect. [Linked environments](#link-another-environment) can use it too: link them while iroh is on, and agents reach the other machine over it.
+
+**Options** covers the rest:
+
+- **Relays** help devices find each other and carry the traffic when no direct path works. They cannot read it, but they see network addresses, times, and amounts. iroh's public relays are rate-limited and meant for light use. You can enter your own instead, or use none, which works only where devices can reach the environment's network address.
+- **UDP port** fixes the port so you can forward it on your router, which makes direct connections more likely.
+- **Who can connect** decides whether an unknown device gets as far as signing in. With **Approved devices only**, a new device or linked environment is turned away once and then listed under **iroh** for you to approve. Removing one cuts it off at once.
+
+**New ID** replaces the environment's identity, so its old address stops working immediately.
 
 ## Desktop-managed SSH
 

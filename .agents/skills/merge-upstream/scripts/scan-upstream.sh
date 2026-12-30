@@ -37,7 +37,8 @@ withAuthenticatedBodyLimit	apps/server/src/mcp/McpHttpServer.ts
 checkRequestDpopProof	apps/server/src/auth/http.ts
 recordDpopProofUse	apps/server/src/auth/EnvironmentAuth.ts
 sessionCookieOptions	apps/server/src/auth/http.ts
-cf-ray	apps/server/src/httpForwardedProto.ts'
+cf-ray	apps/server/src/httpForwardedProto.ts
+layerPublicRouteGate	apps/server/src/server.ts'
 
 if [ "${1:-}" = "--guards" ]; then
   printf '== Fork security guards\n\n'

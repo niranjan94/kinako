@@ -1,3 +1,4 @@
+import { shownAddress } from "@t3tools/shared/irohAddress";
 import { useAtomValue } from "@effect/atom-react";
 import { connectionStatusTitle } from "@t3tools/client-runtime/connection";
 import type { PeerLinkHealth } from "@t3tools/client-runtime/state/peerLinks";
@@ -336,7 +337,7 @@ function LinkButton({
           {m(accessConfig[edge.link.access].label)}
         </span>
         <span className="hidden truncate font-mono text-2xs text-muted-foreground lg:block">
-          {edge.link.urls[0]}
+          {edge.link.urls[0] === undefined ? null : shownAddress(edge.link.urls[0])}
         </span>
         <span
           className={cn(
@@ -431,7 +432,7 @@ function StackDetails({
                     other: part`${n} links in`,
                   },
                 )}`,
-          address: node.address,
+          address: node.address === null ? null : shownAddress(node.address),
           worst: worst ?? null,
         },
       ];
@@ -935,7 +936,7 @@ function LinkDetails({
         <dd className="min-w-0 font-mono text-2xs break-all text-foreground">
           {link.urls.map((url) => (
             <span key={url} className="block">
-              {url}
+              {shownAddress(url)}
             </span>
           ))}
         </dd>

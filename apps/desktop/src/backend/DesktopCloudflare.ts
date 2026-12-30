@@ -11,6 +11,7 @@ import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { PublicRouteHostname } from "@t3tools/contracts/publicRoute";
 import {
   makePublicRouteHostname,
+  PUBLIC_ROUTE_WEBHOOK_PATH,
   PUBLIC_ROUTE_TUNNEL_PREFIX,
   publicRouteTunnelName,
 } from "@t3tools/shared/cloudflarePublicRoute";
@@ -88,6 +89,8 @@ const ZoneResult = Schema.Struct({
 const TunnelResult = Schema.Struct({ id: Schema.String, name: Schema.String });
 const IngressRule = Schema.Struct({
   hostname: Schema.optional(Schema.String),
+  // Cleanups write back the rules they read, so dropping this would widen a webhooks-only route.
+  path: Schema.optional(Schema.String),
   service: Schema.String,
 });
 type IngressRule = typeof IngressRule.Type;
@@ -387,7 +390,11 @@ export const make = Effect.gen(function* () {
       token,
       zone.accountId,
       tunnel.id,
-      [hostname, ...nextRetiring].map((routeHostname) => ({ hostname: routeHostname, service })),
+      [hostname, ...nextRetiring].map((routeHostname) => ({
+        hostname: routeHostname,
+        ...(input.access === "webhooks" ? { path: PUBLIC_ROUTE_WEBHOOK_PATH } : {}),
+        service,
+      })),
     );
     if (rotate && current !== undefined) {
       const now = yield* Clock.currentTimeMillis;
@@ -575,6 +582,13 @@ export const make = Effect.gen(function* () {
   const verify = Effect.fn("DesktopCloudflare.verify")(function* (
     input: DesktopCloudflareVerifyInput,
   ) {
+    if (input.access === "webhooks") {
+      return yield* httpClient.head(`https://${input.hostname}/api/hooks/verify/verify`).pipe(
+        Effect.timeout(VERIFY_TIMEOUT),
+        Effect.map((response) => response.headers["x-t3-hook-outcome"] !== undefined),
+        Effect.orElseSucceed(() => false),
+      );
+    }
     return yield* httpClient.get(`https://${input.hostname}/.well-known/t3/environment`).pipe(
       Effect.flatMap(HttpClientResponse.schemaBodyJson(DescriptorResult)),
       Effect.timeout(VERIFY_TIMEOUT),

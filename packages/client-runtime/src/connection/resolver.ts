@@ -47,6 +47,7 @@ import {
   appendOrchestrationProtocol,
   orchestrationProtocolCompatibilityError,
 } from "./compatibility.ts";
+import { dialAddress } from "./iroh.ts";
 import { credentialConnectionId } from "./routes.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 
@@ -150,24 +151,27 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
         }),
       ),
     );
+    const { httpBaseUrl, wsBaseUrl, connectionMethod } = yield* dialAddress(profile);
     const authorized =
       credential._tag === "DpopConnectionCredential"
         ? yield* remote.authorizeDirectDpop({
             expectedEnvironmentId: target.environmentId,
             connectionId: credentialConnectionId(target.connectionId),
-            httpBaseUrl: profile.httpBaseUrl,
-            wsBaseUrl: profile.wsBaseUrl,
+            httpBaseUrl,
+            wsBaseUrl,
+            connectionMethod,
           })
         : yield* remote.authorizeBearer({
             expectedEnvironmentId: target.environmentId,
-            httpBaseUrl: profile.httpBaseUrl,
-            wsBaseUrl: profile.wsBaseUrl,
+            httpBaseUrl,
+            wsBaseUrl,
             bearerToken: credential.token,
-            connectionMethod: "direct",
+            connectionMethod,
           });
     return {
       ...authorized,
       target,
+      ...(connectionMethod === "iroh" ? { proxied: "iroh" as const } : {}),
     } satisfies PreparedConnection;
   });
 });

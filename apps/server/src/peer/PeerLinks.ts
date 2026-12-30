@@ -41,9 +41,11 @@ import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import * as NodeNet from "node:net";
 import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassification";
+import { formatIrohAddress, shownAddress, splitIrohUrl } from "@t3tools/shared/irohAddress";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as IrohDialer from "../iroh/IrohDialer.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as PeerNameLookup from "./PeerNameLookup.ts";
@@ -91,6 +93,8 @@ export interface ResolvedPeerLink {
   readonly link: PeerLink;
   /** The first address that answered as this peer. */
   readonly url: string;
+  /** Where requests to `url` are sent: `url` itself, or the loopback origin that carries iroh. */
+  readonly httpUrl: string;
   readonly token: string;
   /** What the peer said it can do when it answered. */
   readonly capabilities: ExecutionEnvironmentCapabilities;
@@ -198,27 +202,25 @@ const isLanAddress = (host: string) =>
  * and the tailnet is accepted only to a LAN address. A name is refused: DNS
  * could resolve it to a public address.
  */
-const peerOrigin = (url: string) => {
+const peerOrigin = Effect.fn("PeerLinks.peerOrigin")(function* (url: string) {
+  const iroh = splitIrohUrl(url);
+  if (iroh !== null) return formatIrohAddress(iroh.address);
   const parsed = URL.parse(url);
   if (parsed === null || (parsed.protocol !== "https:" && parsed.protocol !== "http:")) {
-    return Effect.fail(
-      new PeerLinkError({
-        reason: "unreachable",
-        // Never the address as given: it may hold a username, password or query.
-        message: "That address is not an http or https address.",
-      }),
-    );
+    return yield* new PeerLinkError({
+      reason: "unreachable",
+      // Never the address as given: it may hold a username, password or query.
+      message: "That address is not an http, https or iroh address.",
+    });
   }
   if (sendsInClear(parsed) && !isLanAddress(parsed.hostname)) {
-    return Effect.fail(
-      new PeerLinkError({
-        reason: "unreachable",
-        message: `${parsed.origin} is plain http to an address outside the private LAN ranges (10.x, 172.16-31.x, 192.168.x), so the link's credentials could travel unencrypted across networks you don't control. Use its https address, its Tailscale name (.ts.net), or its address on your LAN.`,
-      }),
-    );
+    return yield* new PeerLinkError({
+      reason: "unreachable",
+      message: `${parsed.origin} is plain http to an address outside the private LAN ranges (10.x, 172.16-31.x, 192.168.x), so the link's credentials could travel unencrypted across networks you don't control. Use its https address, its Tailscale name (.ts.net), or its address on your LAN.`,
+    });
   }
-  return Effect.succeed(parsed.origin);
-};
+  return parsed.origin;
+});
 
 /**
  * The origins a link may use. Plain http counts only when nothing encrypted is
@@ -240,7 +242,7 @@ const connectionCode = (cause: unknown) =>
 export const didNotAnswer = (peer: {
   readonly label: string;
   readonly urls: ReadonlyArray<string>;
-}) => `${peer.label} did not answer at ${peer.urls.join(", ")}.`;
+}) => `${peer.label} did not answer at ${peer.urls.map(shownAddress).join(", ")}.`;
 
 /**
  * No address of a linked peer answered as that peer. It names the peer and the addresses tried,
@@ -256,7 +258,7 @@ export class LinkedPeerSilent extends PeerLinkError.extend<LinkedPeerSilent>("Li
       reason: "unreachable",
       message: didNotAnswer(peer),
       label: peer.label,
-      urls: peer.urls,
+      urls: peer.urls.map(shownAddress),
     });
   }
 }
@@ -264,10 +266,11 @@ export const isLinkedPeerSilent = Schema.is(LinkedPeerSilent);
 
 /** Why `origin` did not answer as T3 Code, short enough for a toast. Never echoes a body. */
 const probeFailure = (
-  origin: string,
+  address: string,
   error: HttpClientError.HttpClientError | Schema.SchemaError | Cause.TimeoutError,
   timeout: Duration.Duration,
 ) => {
+  const origin = shownAddress(address);
   const unreachable = (message: string) => new PeerLinkError({ reason: "unreachable", message });
   const certificate = certificateErrorCode(error);
   if (certificate !== undefined) {
@@ -287,6 +290,8 @@ const probeFailure = (
     message: `${origin} answered, but not as a T3 Code environment this version understands.`,
   });
 };
+
+const isPeerLinkError = Schema.is(PeerLinkError);
 
 /** Whether a host is this machine's own loopback. Tests serve their peers there, so they narrow it. */
 export const LoopbackHost = Context.Reference<(host: string) => boolean>(
@@ -336,15 +341,30 @@ const make = Effect.gen(function* () {
     Effect.sync(() => PeerNameLookup.makeFetch(peerNames.lookup)),
     (made) => Effect.promise(() => made.close()),
   );
-  const peerHttpClient = HttpClient.transform(httpClient, (response) =>
-    response.pipe(
-      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
-      Effect.provideService(FetchHttpClient.Fetch, peerFetch.fetch),
-    ),
+  const peerHttpClient = HttpClient.transform(
+    IrohDialer.withDirectLoopback(httpClient),
+    (response) =>
+      response.pipe(
+        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+        Effect.provideService(FetchHttpClient.Fetch, peerFetch.fetch),
+      ),
   );
 
+  const iroh = yield* IrohDialer.make;
+  const httpOrigin = (origin: string) =>
+    iroh.httpOrigin(origin).pipe(
+      Effect.mapError(
+        (error) =>
+          new PeerLinkError({
+            reason: "unreachable",
+            message: `${shownAddress(origin)} could not be dialed: ${error.message}`,
+          }),
+      ),
+    );
+
   const clientFor = (origin: string) =>
-    HttpApiClient.make(PeerHttpApi, { baseUrl: origin }).pipe(
+    httpOrigin(origin).pipe(
+      Effect.flatMap((baseUrl) => HttpApiClient.make(PeerHttpApi, { baseUrl })),
       Effect.provideService(HttpClient.HttpClient, peerHttpClient),
     );
 
@@ -361,7 +381,9 @@ const make = Effect.gen(function* () {
       }),
       Effect.timeout(timeout),
       // No cause: a decode error can carry the response body to the client.
-      Effect.mapError((error) => probeFailure(origin, error, timeout)),
+      Effect.mapError((error) =>
+        isPeerLinkError(error) ? error : probeFailure(origin, error, timeout),
+      ),
     );
   };
 
@@ -433,7 +455,8 @@ const make = Effect.gen(function* () {
         yield* digest.digest(Digest.sha256, new TextEncoder().encode(verifier)).pipe(Effect.orDie),
       );
       const state = Base64Url.encode(yield* random.randomBytes(16));
-      const resource = `${origin}/mcp`;
+      // The peer checks this against the address the request reached it at.
+      const resource = `${yield* httpOrigin(origin)}/mcp`;
       const decided = yield* client.mcpOAuth
         .decision({
           headers: {},
@@ -462,7 +485,7 @@ const make = Effect.gen(function* () {
       if (redirect === null) {
         return yield* new PeerLinkError({
           reason: "incompatible",
-          message: `${origin} answered the sign-in with an address this version cannot read. Update both environments.`,
+          message: `${shownAddress(origin)} answered the sign-in with an address this version cannot read. Update both environments.`,
         });
       }
       const code = redirect.searchParams.get("code");
@@ -505,7 +528,7 @@ const make = Effect.gen(function* () {
             Effect.fail(
               new PeerLinkError({
                 reason: "incompatible",
-                message: `${origin} answered in a shape this version does not understand. Update both environments.`,
+                message: `${shownAddress(origin)} answered in a shape this version does not understand. Update both environments.`,
                 cause,
               }),
             ),
@@ -513,7 +536,7 @@ const make = Effect.gen(function* () {
             Effect.fail(
               new PeerLinkError({
                 reason: "unreachable",
-                message: `${origin} stopped answering while linking.`,
+                message: `${shownAddress(origin)} stopped answering while linking.`,
                 cause,
               }),
             ),
@@ -559,7 +582,7 @@ const make = Effect.gen(function* () {
           if (descriptor.environmentId !== environmentId) {
             return yield* new PeerLinkError({
               reason: "unreachable",
-              message: `${origin} answered as another environment, ${descriptor.label}.`,
+              message: `${shownAddress(origin)} answered as another environment, ${descriptor.label}.`,
               answeredAs: descriptor.label,
             });
           }
@@ -646,7 +669,7 @@ const make = Effect.gen(function* () {
     ) {
       return yield* new PeerLinkError({
         reason: "pairing_rejected",
-        message: `${stored.label} is already linked over an encrypted address (${stored.urls.join(", ")}), so it will not be replaced with plain http (${primary}). Forget that link first if you intend to switch to plain http.`,
+        message: `${stored.label} is already linked over an encrypted address (${stored.urls.map(shownAddress).join(", ")}), so it will not be replaced with plain http (${primary}). Forget that link first if you intend to switch to plain http.`,
       });
     }
     // Anything can answer as a linked machine, so an address alone renews its
@@ -658,7 +681,7 @@ const make = Effect.gen(function* () {
     ) {
       return yield* new PeerLinkError({
         reason: "pairing_rejected",
-        message: `${primary} answers as ${current.label}, which is already linked at another address. If ${current.label} moved, forget that link first.`,
+        message: `${shownAddress(primary)} answers as ${current.label}, which is already linked at another address. If ${current.label} moved, forget that link first.`,
       });
     }
     const self = yield* environment.getDescriptor;
@@ -959,6 +982,7 @@ const make = Effect.gen(function* () {
       return {
         link: yield* withLabel(link, peer.label),
         url,
+        httpUrl: yield* httpOrigin(url),
         token: new TextDecoder().decode(stored.value),
         capabilities: peer.capabilities,
       };

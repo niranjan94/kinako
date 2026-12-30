@@ -29,6 +29,9 @@ export const PUBLIC_ROUTE_TUNNEL_PREFIX = `${FORK_CLI_NAME}-`;
 export const publicRouteTunnelName = (environmentId: string) =>
   `${PUBLIC_ROUTE_TUNNEL_PREFIX}${environmentId}`;
 
+/** The tunnel rule for a webhooks-only route, as the regular expression Cloudflare matches paths with. */
+export const PUBLIC_ROUTE_WEBHOOK_PATH = "^/api/hooks/[^/]+/[^/]+$";
+
 const BASE32_ALPHABET = "abcdefghijklmnopqrstuvwxyz234567";
 
 function encodeBase32(bytes: Uint8Array): string {

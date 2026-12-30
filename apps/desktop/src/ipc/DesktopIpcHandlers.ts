@@ -22,6 +22,7 @@ import {
   cloudflareSelectZone,
   cloudflareVerify,
 } from "./methods/cloudflare.ts";
+import { dialIroh } from "./methods/iroh.ts";
 import { installNotificationBadge } from "./methods/notificationBadge.ts";
 import { getClientSettings, setClientSettings } from "./methods/clientSettings.ts";
 import { getConnectionCatalog, setConnectionCatalog } from "./methods/connectionCatalog.ts";
@@ -183,6 +184,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(setTailscaleServeEnabled);
   yield* ipc.handle(getAdvertisedEndpoints);
 
+  yield* ipc.handle(dialIroh);
   yield* ipc.handle(cloudflareGetState);
   yield* ipc.handle(cloudflareConnect);
   yield* ipc.handle(cloudflareListZones);

@@ -1,3 +1,4 @@
+import { irohHostKey, shownAddress } from "@t3tools/shared/irohAddress";
 import { FORK_CLI_NAME } from "@t3tools/shared/forkBrand";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
@@ -461,19 +462,40 @@ export function AddEnvironmentDialog({
   const renderRemoteFields = () => (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
-        <label className="block">
-          <span className="mb-1.5 block text-xs font-medium text-foreground">
-            <T>Host</T>
-          </span>
-          <Input
-            dir="ltr"
-            value={savedBackendHost}
-            onChange={(event) => handleSavedBackendHostChange(event.target.value)}
-            placeholder="backend.example.com"
-            disabled={isAddingSavedBackend}
-            spellCheck={false}
-          />
-        </label>
+        {irohHostKey(savedBackendHost) === null ? (
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-foreground">
+              <T>Host</T>
+            </span>
+            <Input
+              dir="ltr"
+              value={savedBackendHost}
+              onChange={(event) => handleSavedBackendHostChange(event.target.value)}
+              placeholder="backend.example.com"
+              disabled={isAddingSavedBackend}
+              spellCheck={false}
+            />
+          </label>
+        ) : (
+          <div className="min-w-0">
+            <span className="mb-1.5 block text-xs font-medium text-foreground">
+              <T>Host</T>
+            </span>
+            <div className="flex min-h-8 items-center gap-2">
+              <span className="min-w-0 truncate text-sm text-foreground">
+                {shownAddress(savedBackendHost)}
+              </span>
+              <Button
+                size="xs"
+                variant="ghost"
+                disabled={isAddingSavedBackend}
+                onClick={() => setSavedBackendHost("")}
+              >
+                {gt`Change`}
+              </Button>
+            </div>
+          </div>
+        )}
         <label className="block">
           <span className="mb-1.5 block text-xs font-medium text-foreground">
             <T>Pairing code</T>

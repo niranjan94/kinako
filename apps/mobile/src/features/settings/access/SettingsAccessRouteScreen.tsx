@@ -39,6 +39,7 @@ import {
   EnvironmentMachineSymbol,
 } from "../../../components/EnvironmentMachineSymbol";
 import { PermissionTable } from "./PermissionTable";
+import { IrohRow } from "./IrohRow";
 import { AccessSettingsSection } from "./AccessSettings";
 import {
   CLIENT_ICONS,
@@ -107,6 +108,13 @@ export function SettingsAccessRouteScreen({
               {...(summary === null ? {} : { detail: messages(summary) })}
               onPress={() => pushSettingsPage(navigation, "SettingsAccessPermissions")}
             />
+            {online.map((environment) => (
+              <IrohRow
+                key={environment.environmentId}
+                environment={environment}
+                named={online.length > 1}
+              />
+            ))}
           </AccessSettingsSection>
           <RevokeOthers environments={environments} deviceKey={access.deviceKey} />
         </>

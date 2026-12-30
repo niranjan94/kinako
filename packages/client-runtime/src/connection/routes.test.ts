@@ -1,18 +1,25 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
+import { formatIrohAddress } from "@t3tools/shared/irohAddress";
+import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import {
+  BearerConnectionCredential,
   BearerConnectionProfile,
   type ConnectionCatalogEntry,
   type ConnectionRoute,
 } from "./catalog.ts";
+import { resolveDirectPairingUrl } from "../environmentAccess.ts";
+import { prepareBearerConnectionUpdate } from "./onboarding.ts";
 import { pullRequestRoutingConnectionKey } from "./pullRequestRoutingPermissions.ts";
 import { BearerConnectionTarget, RelayConnectionTarget } from "./model.ts";
 import {
   canEditRouteAddress,
+  connectionRouteAddress,
   connectionRouteId,
   connectionRouteKind,
   connectionRouteLabelText,
@@ -21,6 +28,7 @@ import {
   entryWithRoutes,
   mergeLearnedRoutes,
   isDirectUploadConnection,
+  routeHttpBaseUrl,
   routeKeepsItsHost,
   routesAfterRemoving,
   sendsTokenInClear,
@@ -138,6 +146,71 @@ describe("connection routes", () => {
   it("puts a newly paired route ahead of saved routes of the same kind", () => {
     const pasted = direct("lan-2", "http://192.168.1.11:3773/");
     expect(upsertRoute([LAN, TAILNET], pasted)).toEqual([pasted, LAN, TAILNET]);
+  });
+});
+
+describe("iroh routes", () => {
+  const HOST = "ab".repeat(32);
+  const entry: ConnectionCatalogEntry = { target: LAN.target, profile: LAN.profile, enabled: true };
+  const learn = (from: ConnectionCatalogEntry, address: string, allowIroh: boolean) =>
+    mergeLearnedRoutes({
+      entry: from,
+      activeRoute: LAN,
+      reported: [{ httpBaseUrl: "http://192.168.1.10:3773/" }, { httpBaseUrl: address }],
+      allowInsecure: true,
+      allowIroh,
+    });
+
+  it("learns a host's iroh address only where it can be dialed, and follows its hints", () => {
+    expect(learn(entry, `iroh://${HOST}`, false)).toBeNull();
+    const routes = learn(entry, `iroh://${HOST}`, true)!;
+    expect(routes.map(connectionRouteKind)).toEqual(["lan", "iroh"]);
+    expect(routeKeepsItsHost(routes[1]!)).toBe(true);
+
+    const hinted = formatIrohAddress({
+      endpointId: HOST,
+      hints: { relays: ["https://relay.example.com"], relayToken: "relay-secret" },
+    });
+    const moved = learn(entryWithRoutes(entry, routes), hinted, true)!;
+    expect(moved.map((route) => connectionRouteId(route.target))).toEqual(
+      routes.map((route) => connectionRouteId(route.target)),
+    );
+    expect(routeHttpBaseUrl(moved[1]!)).toBe(hinted);
+    expect(connectionRouteAddress(moved[1]!)).toBe(`iroh://${HOST.slice(0, 10)}…`);
+  });
+
+  it.effect("refuses to replace a paired iroh address with another one", () =>
+    Effect.gen(function* () {
+      const error = yield* prepareBearerConnectionUpdate({
+        input: { environmentId: ENVIRONMENT_ID, httpBaseUrl: "http://100.64.0.2:3773" },
+        entry: Option.some(entryWithRoutes(entry, [direct("paired", `iroh://${HOST}`), LAN])),
+        credential: Option.some(new BearerConnectionCredential({ token: "token" })),
+      }).pipe(Effect.flip);
+      expect(error).toMatchObject({ reason: "configuration" });
+    }),
+  );
+
+  it("refreshes a paired iroh route in place when the host's hints change", () => {
+    const paired = direct("paired", `iroh://${HOST}`);
+    const saved = entryWithRoutes(entry, [paired, LAN]);
+    const hinted = formatIrohAddress({ endpointId: HOST, hints: { addresses: ["10.0.0.4:7000"] } });
+    const routes = learn(saved, hinted, true)!;
+    expect(routes.map((route) => connectionRouteId(route.target))).toEqual(["paired", "lan"]);
+    expect(canEditRouteAddress(saved, "paired")).toBe(false);
+    expect(routeHttpBaseUrl(routes[0]!)).toBe(hinted);
+  });
+
+  it("does not take the local proxy behind an iroh route for a direct connection", () => {
+    const connection = { target: LAN.target, httpBaseUrl: "http://127.0.0.1:41000/" };
+    expect(isDirectUploadConnection(connection)).toBe(true);
+    expect(isDirectUploadConnection({ ...connection, proxied: "iroh" })).toBe(false);
+  });
+
+  it("pairs from the link a host shows for its iroh address", () => {
+    const address = `iroh://${HOST}`;
+    expect(
+      resolveRemotePairingTarget({ pairingUrl: resolveDirectPairingUrl(address, "CODE+1") }),
+    ).toEqual({ credential: "CODE+1", httpBaseUrl: address, wsBaseUrl: address });
   });
 });
 

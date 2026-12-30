@@ -24,6 +24,7 @@ import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import { FORK_CLI_NAME, FORK_DISPLAY_NAME } from "@t3tools/shared/forkBrand";
 import { hostShellWord } from "./cli/invocation.ts";
 import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
+import { isHandedOffSocket } from "./iroh/handedOffSockets.ts";
 import { resolveBaseDir } from "./os-jank.ts";
 
 export interface HeadlessServeAccessInfo {
@@ -88,6 +89,7 @@ export const acceptsPrivateNetworkConnection = (socket: {
   readonly localAddress?: string | undefined;
   readonly remoteAddress?: string | undefined;
 }): boolean =>
+  isHandedOffSocket(socket) ||
   [socket.localAddress, socket.remoteAddress].every(
     (address) => address !== undefined && isPrivateNetworkAddress(address),
   );

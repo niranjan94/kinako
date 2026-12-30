@@ -15,5 +15,11 @@ unzip -q "${scratch}/ghostty.zip" 'ghostty-vt.xcframework/*' -d "$scratch"
 framework="${scratch}/ghostty-vt.xcframework"
 rm -r "${framework}/macos-arm64_x86_64"
 /usr/libexec/PlistBuddy -c 'Delete :AvailableLibraries:0' "${framework}/Info.plist"
+# Xcode copies every static framework's headers into one folder, where iroh has a module map too.
+for headers in "${framework}"/*/Headers; do
+  mkdir "${headers}/GhosttyVt"
+  sed 's|"ghostty/vt.h"|"../ghostty/vt.h"|' "${headers}/module.modulemap" > "${headers}/GhosttyVt/module.modulemap"
+  rm "${headers}/module.modulemap"
+done
 mkdir -p "${module_dir}/Vendor/libghostty-vt"
 rsync -a --delete "${framework}/" "${module_dir}/Vendor/libghostty-vt/ghostty-vt.xcframework/"
