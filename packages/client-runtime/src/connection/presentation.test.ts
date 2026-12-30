@@ -1,5 +1,6 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
+import { formatIrohAddress } from "@t3tools/shared/irohAddress";
 import * as Option from "effect/Option";
 
 import {
@@ -16,6 +17,7 @@ import {
 import {
   connectionStatusText,
   connectionStatusTitle,
+  connectionCatalogDisplayUrl,
   environmentMcpUrl,
   localEnvironmentMcpUrl,
   presentConnectionState,
@@ -94,6 +96,19 @@ describe("connection presentation", () => {
         relayHttpBaseUrl: "https://tunnel.example.test",
       }),
     ).toBe("https://tunnel.example.test/mcp");
+
+    const iroh = route(
+      "iroh",
+      formatIrohAddress({
+        endpointId: "ab".repeat(32),
+        hints: { relays: ["https://relay.example.com"], relayToken: "relay-secret" },
+      }),
+    );
+    const overIroh = { ...entry, target: iroh.target, profile: iroh.profile };
+    expect(environmentMcpUrl({ entry: overIroh, connectedTarget: iroh.target })).toBe(
+      "http://100.115.1.44:3773/mcp",
+    );
+    expect(connectionCatalogDisplayUrl(overIroh)).toBe("iroh://ababababab…");
   });
 
   it("offers loopback and https, but never a plain-http LAN address", () => {

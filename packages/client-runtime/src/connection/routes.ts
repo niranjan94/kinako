@@ -581,11 +581,17 @@ export const typedAddressRoute = (entry: ConnectionCatalogEntry): ConnectionRout
     (route) => route.target._tag === "BearerConnectionTarget" && !isLearned(route),
   );
 
-/** Whether a route's address can be changed here. T3 Connect keeps the ones it knows current. */
+/**
+ * Whether a route's address can be changed here. T3 Connect keeps the ones it knows current, and
+ * an iroh address names one machine and can carry a relay token.
+ */
 export function canEditRouteAddress(entry: ConnectionCatalogEntry, routeId: string): boolean {
   const typed = typedAddressRoute(entry);
   return (
-    typed !== undefined && !hasRelayRoute(entry) && connectionRouteId(typed.target) === routeId
+    typed !== undefined &&
+    !hasRelayRoute(entry) &&
+    connectionRouteKind(typed) !== "iroh" &&
+    connectionRouteId(typed.target) === routeId
   );
 }
 

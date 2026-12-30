@@ -1,3 +1,4 @@
+import { isIrohUrl } from "@t3tools/shared/irohAddress";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { msg, useGT, useMessages } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
@@ -67,6 +68,7 @@ export function ConnectionEnvironmentRow(props: {
   const m = useMessages();
   const [localUrl, setLocalUrl] = useState(props.environment.displayUrl);
   const url = props.draftUrl ?? localUrl;
+  const irohAddress = isIrohUrl(props.environment.displayUrl);
   const setUrl = (nextUrl: string) => {
     setLocalUrl(nextUrl);
     props.onDraftUrlChange?.(props.environment.environmentId, nextUrl);
@@ -253,7 +255,7 @@ export function ConnectionEnvironmentRow(props: {
             <Text className="text-sm text-foreground-muted">
               {gt`Managed by ${{ product: "T3 Connect" }}. Tunnel details update automatically.`}
             </Text>
-          ) : (
+          ) : irohAddress ? null : (
             <ConnectionFormField
               label="URL"
               autoCapitalize="none"
@@ -267,7 +269,7 @@ export function ConnectionEnvironmentRow(props: {
 
           {Platform.OS === "android" ? (
             <View className="flex-row items-center justify-end gap-2">
-              {props.environment.isRelayManaged ? null : (
+              {props.environment.isRelayManaged || irohAddress ? null : (
                 <View className="flex-1">
                   <Button
                     label={gt`Save`}
@@ -295,7 +297,7 @@ export function ConnectionEnvironmentRow(props: {
             </View>
           ) : (
             <View className="flex-row justify-end gap-2">
-              {props.environment.isRelayManaged ? null : (
+              {props.environment.isRelayManaged || irohAddress ? null : (
                 <Pressable
                   className="min-h-[42px] flex-1 flex-row items-center justify-center gap-1.5 rounded-[14px] bg-primary px-3.5 py-2.5 active:opacity-70"
                   onPress={handleSave}

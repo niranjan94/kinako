@@ -182,6 +182,7 @@ describe("iroh routes", () => {
     const hinted = formatIrohAddress({ endpointId: HOST, hints: { addresses: ["10.0.0.4:7000"] } });
     const routes = learn(saved, hinted, true)!;
     expect(routes.map((route) => connectionRouteId(route.target))).toEqual(["paired", "lan"]);
+    expect(canEditRouteAddress(saved, "paired")).toBe(false);
     expect(routeHttpBaseUrl(routes[0]!)).toBe(hinted);
   });
 
