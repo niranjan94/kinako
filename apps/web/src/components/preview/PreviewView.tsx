@@ -532,8 +532,10 @@ export function PreviewView({
 
   const handleOpenInBrowser = () => {
     if (!localApi || !url) return;
-    // A proxied connection's address is this machine's, so it says nothing about the environment's.
-    if (readPreparedConnection(threadRef.environmentId)?.proxied !== undefined) {
+    // With no connection, or a proxied one whose address is this machine's, nothing here says where
+    // the environment's localhost is.
+    const connection = readPreparedConnection(threadRef.environmentId);
+    if (!connection || connection.proxied !== undefined) {
       void openInSystemBrowser(url).catch((error: unknown) => {
         toastManager.add({
           type: "error",
