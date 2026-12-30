@@ -10,7 +10,12 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
-import { isCostUnknown, mergeUsage, type EnvironmentUsage } from "./usageMerge.ts";
+import {
+  isCostUnknown,
+  isPeriodCostUnknown,
+  mergeUsage,
+  type EnvironmentUsage,
+} from "./usageMerge.ts";
 
 const decodeSummary = Schema.decodeUnknownSync(UsageSummary);
 
@@ -156,6 +161,7 @@ describe("mergeUsage", () => {
       false,
       true,
     ]);
+    expect(merged.daily.map(isPeriodCostUnknown)).toEqual([false, true]);
   });
 
   it("counts a shared transcript directory once", () => {

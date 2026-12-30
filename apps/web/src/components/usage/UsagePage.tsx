@@ -27,6 +27,7 @@ import {
 import {
   isCompatibleUsageContractVersion,
   isCostUnknown,
+  isPeriodCostUnknown,
   type DailyTotals,
   type HourlyTotals,
   type MergedUsage,
@@ -1155,7 +1156,9 @@ function UsageOverview({
                           figureClass(loadingPartial),
                         )}
                       >
-                        {formatUsd(period.costUsd, locale)}
+                        {isPeriodCostUnknown(period)
+                          ? gt`Unpriced`
+                          : formatUsd(period.costUsd, locale)}
                       </td>
                       <td
                         className={cn(

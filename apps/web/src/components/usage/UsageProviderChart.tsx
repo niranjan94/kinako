@@ -3,7 +3,12 @@ import type { UsageProviderKind } from "@t3tools/contracts/usage";
 import { T, useGT, useLocale, useMessages } from "gt-react";
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { isCostUnknown, type DailyTotals, type HourlyTotals } from "@t3tools/shared/usageMerge";
+import {
+  isCostUnknown,
+  isPeriodCostUnknown,
+  type DailyTotals,
+  type HourlyTotals,
+} from "@t3tools/shared/usageMerge";
 import {
   formatDayShort,
   formatHourShort,
@@ -44,6 +49,7 @@ export interface DayColumn {
     readonly unpriced: boolean;
   }[];
   readonly total: number;
+  readonly unpriced: boolean;
 }
 
 interface Point {
@@ -76,7 +82,11 @@ function buildPeriodColumns(
         unpriced: metric === "cost" && totals !== undefined && isCostUnknown(totals),
       };
     });
-    return { bands, total: bands.reduce((sum, band) => sum + band.value, 0) };
+    return {
+      bands,
+      total: bands.reduce((sum, band) => sum + band.value, 0),
+      unpriced: metric === "cost" && entry !== undefined && isPeriodCostUnknown(entry),
+    };
   });
 }
 
@@ -292,7 +302,7 @@ function UsageChartTooltip({
           <T>Total</T>
         </span>
         <span className={cn("tabular-nums", partial ? "text-muted-foreground" : "text-foreground")}>
-          {format(column?.total ?? 0)}
+          {column?.unpriced ? gt`Unpriced` : format(column?.total ?? 0)}
         </span>
       </div>
     </div>
@@ -592,7 +602,9 @@ export function UsageProviderChart({
                       </td>
                     );
                   })}
-                  {providers.length > 1 ? <td>{format(column?.total ?? 0)}</td> : null}
+                  {providers.length > 1 ? (
+                    <td>{column?.unpriced ? gt`Unpriced` : format(column?.total ?? 0)}</td>
+                  ) : null}
                 </tr>
               );
             })}

@@ -51,6 +51,10 @@ export function isCostUnknown(
   return totals.records > 0 && totals.unpricedRecords >= totals.records;
 }
 
+export function isPeriodCostUnknown({ byProvider }: Pick<DailyTotals, "byProvider">): boolean {
+  return byProvider.size > 0 && [...byProvider.values()].every(isCostUnknown);
+}
+
 export function splitOutputTokens({ outputTokens, reasoningTokens }: UsageTokenTotals) {
   const thinking = Math.min(outputTokens, reasoningTokens);
   return { thinking, otherOutput: outputTokens - thinking };
