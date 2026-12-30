@@ -81,6 +81,11 @@ export const ProviderAdapterRuntimePolicy = Schema.Struct({
    * it; adapters use it to refuse native mode choices a user makes beside T3 Code's own.
    */
   maxRuntimeMode: Schema.optional(ProviderAdapterRuntimeMode),
+  /**
+   * The thread runs a security engagement. Adapters deny the native shell and network tools so
+   * every command and request goes through the sandbox box's MCP toolkit instead.
+   */
+  securityMode: Schema.optional(Schema.Boolean),
   workspace: Schema.optional(ProviderAdapterRuntimeWorkspace),
   /**
    * Variables the workspace adds to the agent's processes, such as `GH_TOKEN` for the GitHub
@@ -806,6 +811,11 @@ export interface ProviderAdapterRollbackThreadInput {
   readonly providerThreadTurns: ReadonlyArray<OrchestrationV2ProviderTurn>;
   /** Whether files are restored next, which background work left running could overwrite. */
   readonly restoreFiles?: boolean;
+  /**
+   * The thread's current runtime policy. A cold rollback resumes the native thread before any turn,
+   * so it carries the policy (security denies especially) that an in-process resume reads from cache.
+   */
+  readonly runtimePolicy?: ProviderAdapterRuntimePolicy;
 }
 
 export interface ProviderAdapterForkThreadInput {

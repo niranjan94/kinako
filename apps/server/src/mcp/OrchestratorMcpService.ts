@@ -3758,6 +3758,14 @@ const make = Effect.gen(function* () {
           ? undefined
           : PeerForwarding.remoteTarget(callerScope, input.target.environmentId);
       if (input.target !== undefined && environmentId !== undefined) {
+        // A remote child runs as an ordinary thread in the other environment, outside this
+        // engagement's sandbox, so a security engagement may only delegate locally.
+        if (callerScope.capabilities.has("security")) {
+          return yield* failure(
+            "capability_denied",
+            "A security engagement cannot delegate to another environment, which would run the child outside the engagement's sandbox. Delegate locally instead.",
+          );
+        }
         yield* requireCapability(callerScope);
         const scope = yield* requireThreadScope(callerScope, "delegate_task");
         // The task's child runs as an ordinary thread there; this thread keeps the task.
@@ -3771,6 +3779,14 @@ const make = Effect.gen(function* () {
           : readTask(scope, taskId, "delegate_task");
       }
       const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
+      // A worktree child runs host `git worktree add` and the project's setup scripts on the host,
+      // outside the engagement's sandbox, so a security engagement cannot delegate with one.
+      if (callerScope.capabilities.has("security") && input.isolation === "worktree") {
+        return yield* failure(
+          "capability_denied",
+          'A security engagement cannot delegate with isolation "worktree", which runs host git on the host. Use isolation "shared".',
+        );
+      }
       if (
         input.target?.projectId !== undefined &&
         input.target.projectId !== parent.thread.projectId

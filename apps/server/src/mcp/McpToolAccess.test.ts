@@ -424,6 +424,10 @@ const atCeilingClient: McpInvocationContext.McpInvocationScope = {
   },
 };
 const previewOnly = { ...fullAccess, capabilities: new Set(["preview"] as const) };
+const security: McpInvocationContext.McpInvocationScope = {
+  ...supervised,
+  capabilities: new Set(["orchestration", "security"]),
+};
 
 it.layer(probeServer())("local tool access", (it) => {
   it.effect.each([
@@ -599,6 +603,45 @@ it.layer(probeServer())("local tool access", (it) => {
         Effect.provideService(McpInvocationContext.McpInvocationContext, fullAccessClient),
       ),
   );
+
+  it.effect("a security engagement may call only tools on its allowlist", () =>
+    Effect.gen(function* () {
+      const Kit = Toolkit.make(
+        Tool.make("t3_project_read", probe),
+        Tool.make("t3_project_delete", probe),
+      );
+      const built = yield* Kit.pipe(
+        Effect.provide(
+          McpToolAccess.HandlersLayer.layer(
+            McpToolAccess.toLayer(Kit, {
+              t3_project_read: McpToolAccess.reads(() => ran),
+              t3_project_delete: McpToolAccess.reads(() => ran),
+            }),
+          ),
+        ),
+      );
+      const run = (name: "t3_project_read" | "t3_project_delete", scope: typeof fullAccess) =>
+        built
+          .handle(name, {})
+          .pipe(
+            Stream.unwrap,
+            Stream.run(Sink.last()),
+            Effect.flatMap(Effect.fromOption),
+            Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+          );
+      const security: McpInvocationContext.McpInvocationScope = {
+        ...threadCaller(fullAccessThreadId),
+        capabilities: new Set(["orchestration", "security"]),
+      };
+      // On the allowlist it runs; off it the same credential, still carrying orchestration, is refused.
+      expect((yield* run("t3_project_read", security)).result).toMatchObject({ ran: "ran" });
+      expect((yield* run("t3_project_delete", security)).result).toMatchObject({
+        code: "capability_denied",
+      });
+      // Without the security posture the denied tool runs as usual.
+      expect((yield* run("t3_project_delete", fullAccess)).result).toMatchObject({ ran: "ran" });
+    }),
+  );
 });
 
 const box = EnvironmentId.make("environment-box");
@@ -613,6 +656,8 @@ const linkedProbe = {
 };
 const LinkedProbeToolkit = Toolkit.make(
   Tool.make("reads", linkedProbe),
+  // On SECURITY_THREAD_TOOL_ALLOWLIST, so only the remote-forwarding guard can refuse it.
+  Tool.make("t3_thread_read", linkedProbe),
   Tool.make("writes", linkedProbe),
   Tool.make("writes_with_capability", linkedProbe),
   Tool.make("writes_threads", linkedProbe),
@@ -644,6 +689,7 @@ const makeLinkedProbeServer = () => {
     LinkedProbeToolkit,
     McpToolAccess.toLayer(LinkedProbeToolkit, {
       reads: McpToolAccess.reads(ranHere),
+      t3_thread_read: McpToolAccess.reads(ranHere),
       writes: McpToolAccess.writes(ranHere),
       writes_with_capability: McpToolAccess.writesWithCapability(ranHere),
       writes_threads: McpToolAccess.writesThreads((input) => [input.threadId], ranHere),
@@ -662,6 +708,10 @@ it.layer(makeLinkedProbeServer())("linked tool access", (it) => {
     ["reads", supervised, { environmentId: box }, "reads in environment-box"],
     ["reads", supervised, { environmentId: here }, "here"],
     ["reads", supervised, {}, "here"],
+
+    // A security engagement runs an allowlisted tool locally but cannot forward it to a peer.
+    ["t3_thread_read", security, { environmentId: here }, "here"],
+    ["t3_thread_read", security, { environmentId: box }, "capability_denied"],
 
     // The caller is checked here before anything goes.
     ["writes", readOnlyClient, { environmentId: box }, "capability_denied"],

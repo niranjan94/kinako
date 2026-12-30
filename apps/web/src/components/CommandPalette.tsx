@@ -73,6 +73,7 @@ import {
   AppWindowIcon,
   ArrowLeftIcon,
   BotIcon,
+  ShieldAlertIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
   GiftIcon,
@@ -2015,6 +2016,18 @@ function OpenCommandPaletteDialog(props: {
         useRightPanelStore.getState().open(threadRef, "subagents");
       },
     });
+    if (activeThread.securityMode != null) {
+      actionItems.push({
+        kind: "action",
+        value: "action:open-security-findings",
+        searchTerms: ["findings", "security", "vulnerabilities", "cve", "cvss", "owasp", "panel"],
+        title: gt`Show security findings`,
+        icon: <ShieldAlertIcon className={ITEM_ICON_CLASS} />,
+        run: async () => {
+          useRightPanelStore.getState().open(threadRef, "security-findings");
+        },
+      });
+    }
   }
 
   if (activeThread !== null && canShareActiveThreadWithGuest) {

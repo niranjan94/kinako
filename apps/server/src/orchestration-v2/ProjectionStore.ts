@@ -13,6 +13,7 @@ import {
   EnvironmentId,
   ThreadId,
   TurnItemId,
+  FindingId,
   NodeId,
   ProjectId,
 } from "@t3tools/contracts/baseSchemas";
@@ -31,6 +32,7 @@ import {
   OrchestrationV2DelegatedCompletionTaskDeliveryState as OrchestrationV2DelegatedCompletionTaskDeliveryStateSchema,
   OrchestrationV2Subagent as OrchestrationV2SubagentSchema,
   OrchestrationV2CheckpointJson as OrchestrationV2CheckpointJsonSchema,
+  OrchestrationV2FindingJson as OrchestrationV2FindingJsonSchema,
   OrchestrationV2CheckpointScopeJson as OrchestrationV2CheckpointScopeJsonSchema,
   OrchestrationV2ContextHandoffJson as OrchestrationV2ContextHandoffJsonSchema,
   OrchestrationV2ContextTransferJson as OrchestrationV2ContextTransferJsonSchema,
@@ -54,6 +56,7 @@ import {
   type OrchestrationV2AppThread,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2CheckpointScope,
+  type OrchestrationV2Finding,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2PlanArtifact,
   type OrchestrationV2PendingBackgroundTask,
@@ -972,6 +975,13 @@ export interface ProjectionStoreV2Shape {
     readonly threadId: ThreadId;
     readonly itemId: TurnItemId;
   }) => Effect.Effect<OrchestrationV2TurnItem | null, ProjectionStoreV2Error>;
+  readonly getNextFindingOrdinal: (
+    threadId: ThreadId,
+  ) => Effect.Effect<number, ProjectionStoreV2Error>;
+  readonly getFinding: (input: {
+    readonly threadId: ThreadId;
+    readonly findingId: FindingId;
+  }) => Effect.Effect<OrchestrationV2Finding | null, ProjectionStoreV2Error>;
   readonly getMessagesById: (
     threadId: ThreadId,
     messageIds: ReadonlyArray<MessageId>,
@@ -1651,6 +1661,7 @@ export function emptyProjection<
     checkpoints: [],
     contextHandoffs: [],
     contextTransfers: [],
+    findings: [],
     visibleTurnItems: [],
     updatedAt: event.occurredAt,
   };
@@ -1694,6 +1705,7 @@ export function applyToProjection(
     case "thread.metadata-updated":
     case "thread.runtime-mode-updated":
     case "thread.interaction-mode-updated":
+    case "thread.security-mode-updated":
     case "thread.model-selection-updated":
     case "thread.provider-switched":
     case "thread.guest-share-updated":
@@ -1873,6 +1885,12 @@ export function applyToProjection(
       return {
         ...base,
         contextTransfers: upsertById(base.contextTransfers, event.payload),
+      };
+    case "finding.added":
+    case "finding.updated":
+      return {
+        ...base,
+        findings: upsertById(base.findings ?? [], event.payload),
       };
   }
 }
@@ -2099,6 +2117,12 @@ const encodeContextHandoffPayload = Schema.encodeEffect(
 );
 const encodeContextTransferPayload = Schema.encodeEffect(
   Schema.fromJsonString(OrchestrationV2ContextTransferJsonSchema),
+);
+const encodeFindingPayload = Schema.encodeEffect(
+  Schema.fromJsonString(OrchestrationV2FindingJsonSchema),
+);
+const decodeFindingPayload = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(OrchestrationV2FindingJsonSchema),
 );
 
 const PullRequestThread = OrchestrationV2AppThreadJsonSchema.mapFields(
@@ -2721,6 +2745,9 @@ export function threadShellFromProjection(
     modelSelection: projection.thread.modelSelection,
     runtimeMode: projection.thread.runtimeMode,
     interactionMode: projection.thread.interactionMode,
+    ...(projection.thread.securityMode === undefined
+      ? {}
+      : { securityMode: projection.thread.securityMode }),
     branch: projection.thread.branch,
     worktreePath: projection.thread.worktreePath,
     ...(projection.thread.associatedWorktreePath === undefined
@@ -3071,6 +3098,9 @@ function shellFromState(input: {
     modelSelection: input.state.thread.modelSelection,
     runtimeMode: input.state.thread.runtimeMode,
     interactionMode: input.state.thread.interactionMode,
+    ...(input.state.thread.securityMode === undefined
+      ? {}
+      : { securityMode: input.state.thread.securityMode }),
     branch: input.state.thread.branch,
     worktreePath: input.state.thread.worktreePath,
     ...(input.state.thread.associatedWorktreePath === undefined
@@ -3664,6 +3694,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             case "thread.issue-synced":
             case "thread.runtime-mode-updated":
             case "thread.interaction-mode-updated":
+            case "thread.security-mode-updated":
             case "thread.model-selection-updated":
             case "thread.provider-switched":
             case "thread.guest-share-updated": {
@@ -4692,6 +4723,39 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             `);
               break;
             }
+            case "finding.added":
+            case "finding.updated": {
+              const payloadJson = yield* encodeFindingPayload(event.payload);
+              const payload = parseEncodedPayload(payloadJson);
+              writes.push(sql`
+              INSERT INTO projection_thread_findings (
+                thread_id,
+                finding_id,
+                ordinal,
+                severity,
+                status,
+                updated_at,
+                payload_json
+              )
+              VALUES (
+                ${event.payload.threadId},
+                ${event.payload.id},
+                ${event.payload.ordinal},
+                ${event.payload.severity},
+                ${event.payload.status},
+                ${stringField(payload, "updatedAt")},
+                ${payloadJson}
+              )
+              ON CONFLICT(thread_id, finding_id)
+              DO UPDATE SET
+                ordinal = excluded.ordinal,
+                severity = excluded.severity,
+                status = excluded.status,
+                updated_at = excluded.updated_at,
+                payload_json = excluded.payload_json
+            `);
+              break;
+            }
           }
 
           if (
@@ -4724,6 +4788,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             event.type !== "thread.pull-request-link-updated" &&
             event.type !== "thread.runtime-mode-updated" &&
             event.type !== "thread.interaction-mode-updated" &&
+            event.type !== "thread.security-mode-updated" &&
             event.type !== "thread.model-selection-updated" &&
             event.type !== "thread.provider-switched" &&
             event.type !== "thread.guest-share-updated" &&
@@ -6334,6 +6399,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           checkpointRows,
           contextHandoffRows,
           contextTransferRows,
+          findingRows,
         ] = yield* Effect.all([
           (fields !== undefined && !fields.includes("runs")) ||
           (window === undefined &&
@@ -7257,6 +7323,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               AND ${threadId} IN (source_thread_id, target_thread_id)
             ORDER BY rowid ASC
           `,
+          fields !== undefined && !fields.includes("findings")
+            ? Effect.succeed([])
+            : sql<PayloadRow>`
+            SELECT payload_json FROM projection_thread_findings
+            WHERE thread_id = ${threadId}
+            ORDER BY ordinal ASC
+          `,
         ]);
 
         const [
@@ -7274,6 +7347,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           checkpoints,
           contextHandoffs,
           contextTransfers,
+          findings,
         ] = yield* Effect.all([
           decodeRows(decodeRunPayload, threadId)(runRows),
           decodeRows(decodeRunAttemptPayload, threadId)(attemptRows),
@@ -7289,6 +7363,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           decodeRows(decodeCheckpointPayload, threadId)(checkpointRows),
           decodeRows(decodeContextHandoffPayload, threadId)(contextHandoffRows),
           decodeRows(decodeContextTransferPayload, threadId)(contextTransferRows),
+          decodeRows(decodeFindingPayload, threadId)(findingRows),
         ]);
         // Reads of chosen records are server control reads, which need no finished step.
         const nodes =
@@ -7499,6 +7574,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           checkpoints,
           contextHandoffs,
           contextTransfers,
+          findings,
           visibleTurnItems: [],
           updatedAt: thread.updatedAt,
         } satisfies OrchestrationV2ThreadProjection;
@@ -10615,6 +10691,23 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       sql<{ ordinal: number | null }>`SELECT MAX(ordinal) AS ordinal
         FROM orchestration_v2_projection_turn_items WHERE thread_id = ${threadId}`.pipe(
         Effect.map((rows) => (rows[0]?.ordinal ?? 0) + 1),
+        Effect.mapError(controlReadError(threadId)),
+      );
+
+    const getNextFindingOrdinal: ProjectionStoreV2Shape["getNextFindingOrdinal"] = (threadId) =>
+      sql<{ ordinal: number | null }>`SELECT MAX(ordinal) AS ordinal
+        FROM projection_thread_findings WHERE thread_id = ${threadId}`.pipe(
+        Effect.map((rows) => (rows[0]?.ordinal ?? 0) + 1),
+        Effect.mapError(controlReadError(threadId)),
+      );
+
+    const getFinding: ProjectionStoreV2Shape["getFinding"] = ({ threadId, findingId }) =>
+      sql<{ payload_json: string }>`SELECT payload_json
+        FROM projection_thread_findings
+        WHERE finding_id = ${findingId} AND thread_id = ${threadId}`.pipe(
+        Effect.flatMap((rows) =>
+          rows[0] === undefined ? Effect.succeed(null) : decodeFindingPayload(rows[0].payload_json),
+        ),
         Effect.mapError(controlReadError(threadId)),
       );
 
@@ -15702,6 +15795,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       hasPendingDelegatedCompletion: readOnReader(hasPendingDelegatedCompletion),
       getNextTurnItemOrdinal: readOnReader(getNextTurnItemOrdinal),
       getTurnItem: readOnReader(getTurnItem),
+      getNextFindingOrdinal: readOnReader(getNextFindingOrdinal),
+      getFinding: readOnReader(getFinding),
       getMessagesById: readOnReader(getMessagesById),
       getForkSourceRunIds: readOnReader(getForkSourceRunIds),
       getThreadRecords: (threadId, fields, filter) =>

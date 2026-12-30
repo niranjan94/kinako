@@ -21,6 +21,7 @@ import {
   CommandId,
   ContextHandoffId,
   ContextTransferId,
+  FindingId,
   EventId,
   GuestMessageId,
   GuestShareId,
@@ -458,6 +459,11 @@ export const OrchestrationV2ToolCapabilities = Schema.Struct({
   supportsDynamicToolCallbacks: Schema.Boolean,
   /** The agent can mark background work it resumes from, so the thread holds as waiting. */
   supportsBackgroundWait: Schema.optional(Schema.Boolean),
+  /**
+   * The adapter denies the native shell and network tools in security mode. Only such providers
+   * may run a security engagement; the orchestrator refuses to enable it or switch to one otherwise.
+   */
+  supportsSecurityMode: Schema.optional(Schema.Boolean),
 });
 export type OrchestrationV2ToolCapabilities = typeof OrchestrationV2ToolCapabilities.Type;
 
@@ -658,6 +664,110 @@ export const sameThreadGroup = (
   b: ThreadGroup | null | undefined,
 ) => a?.id === b?.id && a?.name === b?.name && iconKey(a?.icon) === iconKey(b?.icon);
 
+/** A thread's security-engagement state; non-null marks the thread for security mode. */
+export const OrchestrationV2SecurityMode = Schema.Struct({
+  /** Project-relative engagement directory, intended as the sandbox box's cwd and artifact root. */
+  engagementDir: NonBlankString,
+});
+export type OrchestrationV2SecurityMode = typeof OrchestrationV2SecurityMode.Type;
+
+/** CVSS v3 qualitative severity bands, highest to lowest. */
+export const OrchestrationV2FindingSeverity = Schema.Literals([
+  "critical",
+  "high",
+  "medium",
+  "low",
+  "info",
+]);
+export type OrchestrationV2FindingSeverity = typeof OrchestrationV2FindingSeverity.Type;
+
+export const OrchestrationV2FindingStatus = Schema.Literals([
+  "open",
+  "confirmed",
+  "false_positive",
+  "fixed",
+]);
+export type OrchestrationV2FindingStatus = typeof OrchestrationV2FindingStatus.Type;
+
+export const OrchestrationV2FindingCvss = Schema.Struct({
+  score: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(10)),
+  vector: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(128))),
+});
+export type OrchestrationV2FindingCvss = typeof OrchestrationV2FindingCvss.Type;
+
+// Findings are concise summaries; large artifacts (PoCs, dumps) belong in the engagement workspace,
+// not the record. Bounds keep the per-thread findings array small on the wire even at dozens of rows.
+export const FindingTitle = TrimmedNonEmptyString.check(Schema.isMaxLength(200));
+export const FindingText = Schema.String.check(Schema.isMaxLength(2_000));
+export const FindingAffected = Schema.String.check(Schema.isMaxLength(500));
+export const FindingCwe = TrimmedNonEmptyString.check(Schema.isMaxLength(32));
+export const FindingOwasp = Schema.Array(TrimmedNonEmptyString.check(Schema.isMaxLength(64))).check(
+  Schema.isMaxLength(8),
+);
+export const FindingCvssScore = Schema.Finite.check(
+  Schema.isGreaterThanOrEqualTo(0),
+  Schema.isLessThanOrEqualTo(10),
+);
+export const FindingCvssVector = TrimmedNonEmptyString.check(Schema.isMaxLength(128));
+
+/**
+ * A vulnerability recorded during a security engagement. Append-only per thread, agent-authored
+ * through the `security_finding` tool. Text fields are length-bounded to keep the thread snapshot
+ * small on the wire.
+ */
+export const OrchestrationV2Finding = Schema.Struct({
+  id: FindingId,
+  threadId: ThreadId,
+  ordinal: NonNegativeInt,
+  title: FindingTitle,
+  severity: OrchestrationV2FindingSeverity,
+  status: OrchestrationV2FindingStatus,
+  cvss: Schema.NullOr(OrchestrationV2FindingCvss),
+  owasp: FindingOwasp,
+  cwe: Schema.NullOr(FindingCwe),
+  description: FindingText,
+  affected: Schema.NullOr(FindingAffected),
+  evidence: Schema.NullOr(FindingText),
+  recommendation: Schema.NullOr(FindingText),
+  createdAt: Schema.DateTimeUtc,
+  updatedAt: Schema.DateTimeUtc,
+});
+export type OrchestrationV2Finding = typeof OrchestrationV2Finding.Type;
+
+const findingContentFields = {
+  title: FindingTitle,
+  severity: OrchestrationV2FindingSeverity,
+  cvss: Schema.optional(Schema.NullOr(OrchestrationV2FindingCvss)),
+  owasp: Schema.optional(FindingOwasp),
+  cwe: Schema.optional(Schema.NullOr(FindingCwe)),
+  description: FindingText,
+  affected: Schema.optional(Schema.NullOr(FindingAffected)),
+  evidence: Schema.optional(Schema.NullOr(FindingText)),
+  recommendation: Schema.optional(Schema.NullOr(FindingText)),
+} as const;
+
+/** Fields the agent supplies when recording a new finding; the server assigns id/ordinal/timestamps. */
+export const OrchestrationV2FindingDraft = Schema.Struct({
+  ...findingContentFields,
+  status: Schema.optional(OrchestrationV2FindingStatus),
+});
+export type OrchestrationV2FindingDraft = typeof OrchestrationV2FindingDraft.Type;
+
+/** A partial update to an existing finding; omitted fields are left unchanged. */
+export const OrchestrationV2FindingPatch = Schema.Struct({
+  title: Schema.optional(findingContentFields.title),
+  severity: Schema.optional(OrchestrationV2FindingSeverity),
+  status: Schema.optional(OrchestrationV2FindingStatus),
+  cvss: findingContentFields.cvss,
+  owasp: findingContentFields.owasp,
+  cwe: findingContentFields.cwe,
+  description: Schema.optional(findingContentFields.description),
+  affected: findingContentFields.affected,
+  evidence: findingContentFields.evidence,
+  recommendation: findingContentFields.recommendation,
+});
+export type OrchestrationV2FindingPatch = typeof OrchestrationV2FindingPatch.Type;
+
 export const OrchestrationV2AppThread = Schema.Struct({
   ...OrchestrationV2CreationFields,
   id: ThreadId,
@@ -667,6 +777,7 @@ export const OrchestrationV2AppThread = Schema.Struct({
   modelSelection: ModelSelection,
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
+  securityMode: Schema.optional(Schema.NullOr(OrchestrationV2SecurityMode)),
   branch: Schema.NullOr(GitRefName),
   worktreePath: Schema.NullOr(NonBlankString),
   associatedWorktreePath: Schema.optional(Schema.NullOr(NonBlankString)),
@@ -2801,6 +2912,7 @@ export const OrchestrationV2DomainEvent = Schema.Union([
       "thread.issue-synced",
       "thread.runtime-mode-updated",
       "thread.interaction-mode-updated",
+      "thread.security-mode-updated",
       "thread.model-selection-updated",
       "thread.provider-switched",
       "thread.guest-share-updated",
@@ -2932,6 +3044,16 @@ export const OrchestrationV2DomainEvent = Schema.Union([
     type: Schema.Literal("context-transfer.updated"),
     payload: OrchestrationV2ContextTransfer,
   }),
+  Schema.Struct({
+    ...OrchestrationV2EventBase.fields,
+    type: Schema.Literal("finding.added"),
+    payload: OrchestrationV2Finding,
+  }),
+  Schema.Struct({
+    ...OrchestrationV2EventBase.fields,
+    type: Schema.Literal("finding.updated"),
+    payload: OrchestrationV2Finding,
+  }),
 ]);
 export type OrchestrationV2DomainEvent = typeof OrchestrationV2DomainEvent.Type;
 
@@ -2952,6 +3074,8 @@ export const OrchestrationV2ThreadProjection = Schema.Struct({
   checkpoints: Schema.Array(OrchestrationV2Checkpoint),
   contextHandoffs: Schema.Array(OrchestrationV2ContextHandoff),
   contextTransfers: Schema.Array(OrchestrationV2ContextTransfer),
+  // Optional so snapshots and fixtures from before this field still decode; readers treat it as [].
+  findings: Schema.optional(Schema.Array(OrchestrationV2Finding)),
   visibleTurnItems: projectedTurnItemArray(
     OrchestrationV2ProjectedTurnItem,
     OrchestrationV2ProjectedTurnItem.mapFields((fields) => ({
@@ -3019,6 +3143,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   modelSelection: ModelSelection,
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
+  securityMode: Schema.optional(Schema.NullOr(OrchestrationV2SecurityMode)),
   branch: Schema.NullOr(GitRefName),
   worktreePath: Schema.NullOr(NonBlankString),
   associatedWorktreePath: Schema.optional(Schema.NullOr(NonBlankString)),
@@ -3137,6 +3262,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   modelSelection: Schema.optionalKey(OrchestrationV2ThreadShell.fields.modelSelection),
   runtimeMode: Schema.optionalKey(OrchestrationV2ThreadShell.fields.runtimeMode),
   interactionMode: Schema.optionalKey(OrchestrationV2ThreadShell.fields.interactionMode),
+  securityMode: Schema.optionalKey(OrchestrationV2ThreadShell.fields.securityMode),
   branch: Schema.optionalKey(OrchestrationV2ThreadShell.fields.branch),
   worktreePath: Schema.optionalKey(OrchestrationV2ThreadShell.fields.worktreePath),
   linkedPullRequest: OrchestrationV2ThreadShell.fields.linkedPullRequest,
@@ -3600,6 +3726,13 @@ export const OrchestrationV2CheckpointJson = OrchestrationV2Checkpoint.mapFields
 }));
 export type OrchestrationV2CheckpointJson = typeof OrchestrationV2CheckpointJson.Type;
 
+export const OrchestrationV2FindingJson = OrchestrationV2Finding.mapFields((fields) => ({
+  ...fields,
+  createdAt: Schema.DateTimeUtcFromString,
+  updatedAt: Schema.DateTimeUtcFromString,
+}));
+export type OrchestrationV2FindingJson = typeof OrchestrationV2FindingJson.Type;
+
 export const OrchestrationV2CheckpointRollbackRequestJson =
   OrchestrationV2CheckpointRollbackRequest.mapFields((fields) => ({
     ...fields,
@@ -3636,6 +3769,7 @@ export const OrchestrationV2ThreadProjectionJson = OrchestrationV2ThreadProjecti
     checkpoints: Schema.Array(OrchestrationV2CheckpointJson),
     contextHandoffs: Schema.Array(OrchestrationV2ContextHandoffJson),
     contextTransfers: Schema.Array(OrchestrationV2ContextTransferJson),
+    findings: Schema.optional(Schema.Array(OrchestrationV2FindingJson)),
     visibleTurnItems: projectedTurnItemArray(
       OrchestrationV2ProjectedTurnItemJson,
       OrchestrationV2ProjectedTurnItemJson.mapFields((fields) => ({
@@ -3752,6 +3886,7 @@ export const OrchestrationV2DomainEventJson = Schema.Union([
       "thread.metadata-updated",
       "thread.runtime-mode-updated",
       "thread.interaction-mode-updated",
+      "thread.security-mode-updated",
       "thread.model-selection-updated",
       "thread.provider-switched",
       "thread.guest-share-updated",
@@ -3882,6 +4017,16 @@ export const OrchestrationV2DomainEventJson = Schema.Union([
     ...OrchestrationV2JsonEventBaseFields,
     type: Schema.Literal("context-transfer.updated"),
     payload: OrchestrationV2ContextTransferJson,
+  }),
+  Schema.Struct({
+    ...OrchestrationV2JsonEventBaseFields,
+    type: Schema.Literal("finding.added"),
+    payload: OrchestrationV2FindingJson,
+  }),
+  Schema.Struct({
+    ...OrchestrationV2JsonEventBaseFields,
+    type: Schema.Literal("finding.updated"),
+    payload: OrchestrationV2FindingJson,
   }),
 ]);
 export type OrchestrationV2DomainEventJson = typeof OrchestrationV2DomainEventJson.Type;
@@ -4216,6 +4361,12 @@ export const OrchestrationV2Command = Schema.Union([
     interactionMode: ProviderInteractionMode,
   }),
   Schema.Struct({
+    type: Schema.Literal("thread.security-mode.set"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    securityMode: Schema.NullOr(OrchestrationV2SecurityMode),
+  }),
+  Schema.Struct({
     type: Schema.Literal("thread.model-selection.set"),
     commandId: CommandId,
     threadId: ThreadId,
@@ -4504,6 +4655,22 @@ const OrchestrationV2InternalCommand = Schema.Union([
     threadId: ThreadId,
     runId: RunId,
     value: Schema.Json,
+  }),
+  // Findings are authored only by the server after the `security_finding` tool checks the security
+  // capability; keeping them internal keeps them off the public WebSocket command surface.
+  Schema.Struct({
+    type: Schema.Literal("thread.finding.add"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    findingId: FindingId,
+    draft: OrchestrationV2FindingDraft,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("thread.finding.update"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    findingId: FindingId,
+    patch: OrchestrationV2FindingPatch,
   }),
   // Guest share commands the server issues after checking T3 Connect and the guest token.
   Schema.Struct({

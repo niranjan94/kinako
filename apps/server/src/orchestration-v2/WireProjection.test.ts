@@ -144,6 +144,60 @@ describe("orchestration V2 wire projection", () => {
     expect(JSON.stringify(shell).length).toBeLessThan(2_000);
   });
 
+  it("carries a thread's security mode onto its shell row", () => {
+    const now = DateTime.makeUnsafe("2026-08-13T00:00:00.000Z");
+    const threadId = ThreadId.make("thread-shell-security");
+    const makeProjection = (
+      securityMode: { readonly engagementDir: string } | null | undefined,
+    ): OrchestrationV2ThreadProjection =>
+      ({
+        thread: {
+          createdBy: "user",
+          creationSource: "web",
+          id: threadId,
+          projectId: ProjectId.make("project-shell-security"),
+          title: "Security shell",
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          modelSelection: null,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          ...(securityMode === undefined ? {} : { securityMode }),
+          branch: null,
+          worktreePath: null,
+          lineage: {
+            parentThreadId: null,
+            relationshipToParent: null,
+            rootThreadId: threadId,
+          },
+          forkedFrom: null,
+          activeProviderThreadId: null,
+          createdAt: now,
+          updatedAt: now,
+          archivedAt: null,
+          settledOverride: null,
+          settledAt: null,
+          deletedAt: null,
+        },
+        runs: [],
+        attempts: [],
+        runtimeRequests: [],
+        messages: [],
+        providerSessions: [],
+        providerThreads: [],
+        turnItems: [],
+        visibleTurnItems: [],
+        plans: [],
+        updatedAt: now,
+      }) as unknown as OrchestrationV2ThreadProjection;
+
+    const engagementDir = "engagements/lightnet/2026-12-lightremit-platform";
+    expect(threadShellFromProjection(makeProjection({ engagementDir })).securityMode).toEqual({
+      engagementDir,
+    });
+    expect(threadShellFromProjection(makeProjection(null)).securityMode).toBeNull();
+    expect(threadShellFromProjection(makeProjection(undefined))).not.toHaveProperty("securityMode");
+  });
+
   it("omits even small dynamic tool results while retaining input", () => {
     const item = { ...base, output: { ok: true } } satisfies OrchestrationV2TurnItem;
     expect(projectTurnItemForWire(item)).toEqual({ ...base, outputOmitted: true });

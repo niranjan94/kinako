@@ -487,11 +487,12 @@ export const layer: Layer.Layer<
         existingSession?.capabilities.threads.canRollbackThread === true &&
         existingSession.capabilities.checkpointing.providerCanRollbackConversation === false;
       let session: ProviderAdapter.ProviderAdapterSessionRuntime | undefined;
+      let resolvedRuntimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy | undefined;
       if (nonTruncatingProvider) {
         yield* ensureProviderCanOpen;
         session = Option.getOrUndefined(yield* sessions.get(providerThread.providerSessionId));
       } else {
-        const resolvedRuntimePolicy = yield* runtimePolicy.resolve({
+        resolvedRuntimePolicy = yield* runtimePolicy.resolve({
           thread: context.thread,
           modelSelection,
         });
@@ -558,6 +559,9 @@ export const layer: Layer.Layer<
                 target: rollbackTarget,
                 providerThreadTurns,
                 restoreFiles,
+                ...(resolvedRuntimePolicy === undefined
+                  ? {}
+                  : { runtimePolicy: resolvedRuntimePolicy }),
               });
       if (restoreFiles) {
         yield* checkpoints.restore({ targets: restoreTargets, scopes: [scope, ...ownTargets] });

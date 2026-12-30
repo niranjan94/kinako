@@ -816,6 +816,29 @@ describe("CodexAdapter session lifecycle & initialize", () => {
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("disables the native shell and web search tools in security mode", () =>
+    Effect.gen(function* () {
+      const { controller } = yield* openCodexHarness({ runtimePolicy: { securityMode: true } });
+      const start = controller.requests().find((request) => request.method === "thread/start")
+        ?.params as { readonly config?: Record<string, unknown> };
+      const config = start?.config ?? {};
+      // The box's MCP toolkit is the sole executor; Codex's native command and web tools are off.
+      assert.equal(config["features.shell_tool"], false);
+      assert.equal(config.web_search, "disabled");
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("keeps the native shell and web search tools without security mode", () =>
+    Effect.gen(function* () {
+      const { controller } = yield* openCodexHarness({});
+      const start = controller.requests().find((request) => request.method === "thread/start")
+        ?.params as { readonly config?: Record<string, unknown> };
+      const config = start?.config ?? {};
+      assert.notProperty(config, "features.shell_tool");
+      assert.notProperty(config, "web_search");
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("retires the shared session when the idle app-server process exits", () =>
     Effect.gen(function* () {
       const { harness, thread, controller } = yield* openCodexHarness({

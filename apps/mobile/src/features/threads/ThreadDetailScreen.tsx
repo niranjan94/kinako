@@ -992,7 +992,24 @@ function ThreadDetailBody(
       },
     };
   })();
-  const statusLines = [userActionLine, lifecycleLine].filter((line) => line !== null);
+  const securityFindingsLine: ThreadStatusLineModel | null =
+    props.selectedThread.securityMode != null && contentPresentationKind === "ready"
+      ? {
+          key: "security-findings",
+          icon: "exclamationmark.shield",
+          label: gt`Security findings`,
+          onOpen: () => {
+            Keyboard.dismiss();
+            navigation.navigate("ThreadSecurityFindings", {
+              environmentId: props.environmentId,
+              threadId: props.selectedThread.id,
+            });
+          },
+        }
+      : null;
+  const statusLines = [userActionLine, securityFindingsLine, lifecycleLine].filter(
+    (line) => line !== null,
+  );
   const goalPresentation =
     props.selectedThread.goal !== null && contentPresentationKind === "ready"
       ? presentProviderGoal(

@@ -474,7 +474,53 @@ const linksUnavailable = new OrchestratorMcpFailure({
 const THREAD_ONLY = new Set<unknown>([
   McpInvocationContext.hiddenFromOutsideClients,
   McpInvocationContext.hiddenWithoutBackgroundWait,
+  McpInvocationContext.securityEngagementsOnly,
 ]);
+
+/**
+ * The only T3 tools a security engagement may call; every other tool is refused so the box stays
+ * the sole executor. Positive by design: a tool added later is denied until listed here
+ * (fail-closed). Posture comes from the credential, so forwarded and code-mode calls are governed
+ * the same way.
+ */
+const SECURITY_THREAD_TOOL_ALLOWLIST: ReadonlySet<string> = new Set([
+  "orchestrator_capabilities",
+  "delegate_task",
+  "task_status",
+  "task_cancel",
+  "t3_background_wait",
+  "request_secret",
+  "t3_thread_list",
+  "t3_thread_read",
+  "t3_thread_update",
+  "t3_thread_send",
+  "t3_thread_wait",
+  "t3_thread_search",
+  "t3_pending_request",
+  "t3_submit_output",
+  "t3_queue",
+  "t3_suggest_follow_up",
+  "send_to_user",
+  "tool_search",
+  "t3_project_list",
+  "t3_project_read",
+  "security_shell",
+  "security_finding",
+]);
+
+const refuseOutsideSecurityEngagement = (name: string) =>
+  McpInvocationContext.McpInvocationContext.pipe(
+    Effect.flatMap((scope) =>
+      scope.capabilities.has("security") && !SECURITY_THREAD_TOOL_ALLOWLIST.has(name)
+        ? Effect.fail(
+            new OrchestratorMcpFailure({
+              code: "capability_denied",
+              message: `${name} is not available in a security engagement. The sandboxed box is the sole executor, so only engagement-scoped tools are offered.`,
+            }),
+          )
+        : Effect.void,
+    ),
+  );
 
 /**
  * Every tool that takes a linked environment runs there the same way: its
@@ -517,6 +563,13 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
         const scope = yield* McpInvocationContext.McpInvocationContext;
         const target = PeerForwarding.remoteTarget(scope, environmentId);
         if (target === undefined) return yield* here(params);
+        // A forwarded call runs in the other environment on the peer link's own credential, outside
+        // this engagement's sandbox, so a security engagement cannot reach another environment.
+        if (scope.capabilities.has("security"))
+          return yield* new OrchestratorMcpFailure({
+            code: "capability_denied",
+            message: `${name} cannot reach another environment from a security engagement.`,
+          });
         if (scope.linkedEnvironments === false) return yield* PeerForwarding.linkedEnvironmentsOff;
         yield* (remote as RemoteCheck<typeof params>)(params);
         if (Option.isNone(forwarding)) return yield* linksUnavailable;
@@ -529,10 +582,13 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
   }
   // The MCP result of a declared failure is its message, so its code is noted here for analytics.
   for (const [name, handle] of Object.entries(handlers)) {
+    const typed = handle as (
+      params: unknown,
+    ) => Effect.Effect<unknown, Tool.Failure<Tools[keyof Tools]>>;
     handlers[name] = (params: unknown) =>
-      (handle as (params: unknown) => Effect.Effect<unknown, Tool.Failure<Tools[keyof Tools]>>)(
-        params,
-      ).pipe(
+      refuseOutsideSecurityEngagement(name).pipe(
+        // A thunk so a denied call never even builds the handler's effect.
+        Effect.andThen(() => typed(params)),
         Effect.tapError(
           Effect.fnUntraced(function* (error) {
             const failure = yield* ToolFailures.ToolCallFailure;

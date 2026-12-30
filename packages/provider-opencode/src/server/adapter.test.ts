@@ -3517,6 +3517,26 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
     assert.equal(openCodeBoundaryAfterProviderTurn([t3, t1, syn], t1.id), "msg-user-3");
     assert.isUndefined(openCodeBoundaryAfterProviderTurn([t1, syn, t3], t3.id));
   });
+
+  it("denies the native shell and network tools in security mode, even under full access", () => {
+    const secureFull = openCodePermissionRules(policyOf("full-access", { securityMode: true }));
+    // The box's MCP toolkit is the sole executor; shell and web tools are off regardless of mode.
+    checkPerms(secureFull, {
+      bash: "deny",
+      webfetch: "deny",
+      websearch: "deny",
+      codesearch: "deny",
+      // Reading and editing engagement files stays available; only exec and network are denied.
+      read: "allow",
+      edit: "allow",
+    });
+    const secureApproval = openCodePermissionRules(
+      policyOf("approval-required", { securityMode: true }),
+    );
+    checkPerms(secureApproval, { bash: "deny", webfetch: "deny", read: "allow" });
+    // Without security mode the native tools follow the ordinary runtime policy.
+    checkPerms(openCodePermissionRules(policyOf("full-access")), { bash: "allow" });
+  });
 });
 
 it.live.each([true, false])("opens an authenticated OpenCode session (external=%s)", (external) =>

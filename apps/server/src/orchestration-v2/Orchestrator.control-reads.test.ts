@@ -583,6 +583,143 @@ it.effect("a change to a thread's tool overrides waits for its work and replaces
   }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect("toggling a thread's security mode replaces its session in both directions", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const outbox = yield* EffectOutbox.EffectOutboxV2;
+    const threadId = ThreadId.make("thread:security-toggle");
+    const now = yield* DateTime.now;
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("create-security-toggle"),
+      threadId,
+      projectId: ProjectId.make("project:security-toggle"),
+      title: "Security",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+    });
+    assert.isUndefined((yield* projections.getThread(threadId)).securityMode);
+
+    const attach = (sessionId: ProviderSessionId, suffix: string) =>
+      projections.apply({
+        id: EventId.make(`session:security-toggle:${suffix}`),
+        type: "provider-session.attached",
+        threadId,
+        occurredAt: now,
+        payload: {
+          id: sessionId,
+          driver: adapter.driver,
+          providerInstanceId: instanceId,
+          status: "ready",
+          cwd: "/repo",
+          model: modelSelection.model,
+          capabilities: CodexProviderCapabilities,
+          createdAt: now,
+          updatedAt: now,
+          lastError: null,
+        },
+      });
+
+    const engagementDir = "engagements/lightnet/2026-12-lightremit-platform";
+    const onSessionId = ProviderSessionId.make("session:security-on");
+    yield* attach(onSessionId, "on");
+    const turnOn = CommandId.make("security-toggle:on");
+    yield* orchestrator.dispatch({
+      type: "thread.security-mode.set",
+      commandId: turnOn,
+      threadId,
+      securityMode: { engagementDir },
+    });
+    assert.deepEqual((yield* projections.getThread(threadId)).securityMode, { engagementDir });
+    assert.deepEqual(
+      (yield* outbox.listByCommandId(turnOn)).map((effect) => effect.request),
+      [
+        {
+          type: "provider-session.detach",
+          providerSessionId: onSessionId,
+          detail: "Security mode changed.",
+          // A posture change revokes the old credential so its capability set cannot linger.
+          revokeMcpCredential: true,
+        },
+      ],
+    );
+    assert.deepEqual((yield* projections.getThreadProviderContext(threadId)).providerSessions, []);
+
+    const offSessionId = ProviderSessionId.make("session:security-off");
+    yield* attach(offSessionId, "off");
+    const turnOff = CommandId.make("security-toggle:off");
+    yield* orchestrator.dispatch({
+      type: "thread.security-mode.set",
+      commandId: turnOff,
+      threadId,
+      securityMode: null,
+    });
+    assert.isNull((yield* projections.getThread(threadId)).securityMode);
+    assert.deepEqual(
+      (yield* outbox.listByCommandId(turnOff)).map((effect) => effect.request),
+      [
+        {
+          type: "provider-session.detach",
+          providerSessionId: offSessionId,
+          detail: "Security mode changed.",
+          revokeMcpCredential: true,
+        },
+      ],
+    );
+    assert.deepEqual((yield* projections.getThreadProviderContext(threadId)).providerSessions, []);
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("refuses to enable security mode on a provider that does not enforce it", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const threadId = ThreadId.make("thread:security-ineligible");
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("create-security-ineligible"),
+      threadId,
+      projectId: ProjectId.make("project:security-ineligible"),
+      title: "No sandbox here",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const result = yield* orchestrator
+      .dispatch({
+        type: "thread.security-mode.set",
+        commandId: CommandId.make("security-ineligible-on"),
+        threadId,
+        securityMode: { engagementDir: "engagements/x/y" },
+      })
+      .pipe(Effect.result);
+    assert.isTrue(Result.isFailure(result));
+    // The flag is not persisted when the provider cannot enforce it.
+    assert.isUndefined((yield* projections.getThread(threadId)).securityMode);
+  }).pipe(
+    Effect.provide(
+      makeTestLayer(undefined, {
+        ...adapter,
+        getCapabilities: () =>
+          Effect.succeed({
+            ...CodexProviderCapabilities,
+            tools: { ...CodexProviderCapabilities.tools, supportsSecurityMode: false },
+          }),
+      }),
+    ),
+  ),
+);
+
 it.effect("marks a never-visited thread's first completion unread", () =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
