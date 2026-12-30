@@ -11732,6 +11732,7 @@
   "5966626a3cd05f14": "Detalles del uso sin precio",
   "a9f93d88f46da966": [["share"], " del coste · ", ["tokens"], " ", ["n", "plural", { "one": "token", "other": "tokens" }]],
   "537e46319d96bb6d": [["share"], " de los tokens · ", ["cost"]],
+  "caba8b8c1ca63a47": [["count", "plural", { "one": [["tokens"], " token"], "other": [["tokens"], " tokens"] }]],
   "68fe54fc4a6d82fb": "Tokens procesados por hora",
   "f1c45cccbcfd7a51": "Coste por hora",
   "0c581a229e4b9f18": "Tokens procesados por día",

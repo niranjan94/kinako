@@ -1,6 +1,6 @@
 import { T, useGT, useLocale, Var, plural, part } from "gt-react";
 import { formatPercent, formatTokens, formatUsd } from "@t3tools/shared/usageFormat";
-import { isModelCostUnknown, type ModelTotals } from "@t3tools/shared/usageMerge";
+import { isCostUnknown, type ModelTotals } from "@t3tools/shared/usageMerge";
 
 import {
   mergeAnsweredUsage,
@@ -60,7 +60,7 @@ export function UsageModelDialog({
   );
   const providers = [model.provider];
   const presentation = PROVIDER_PRESENTATION[model.provider];
-  const costUnknown = isModelCostUnknown(model);
+  const costUnknown = isCostUnknown(model);
   const hitRate = cacheHitRate(model);
   const perMillion = costPerMillionTokens(model);
   const stats = [

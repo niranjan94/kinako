@@ -26,7 +26,7 @@ import {
 
 import {
   isCompatibleUsageContractVersion,
-  isModelCostUnknown,
+  isCostUnknown,
   type DailyTotals,
   type HourlyTotals,
   type MergedUsage,
@@ -741,6 +741,9 @@ function UsageOverview({
     (peak, model) => Math.max(peak, metric === "tokens" ? model.totalTokens : model.costUsd),
     0,
   );
+  const unpricedProviders = new Set(
+    merged.providers.filter(isCostUnknown).map((entry) => entry.provider),
+  );
   const rankedProviders = rankProvidersByMetric(activeProviders, merged.providers, metric);
 
   return (
@@ -807,6 +810,9 @@ function UsageOverview({
           {rankedProviders.map((provider) => {
             const totals = merged.providers.find((entry) => entry.provider === provider);
             const share = metric === "cost" ? (totals?.costShare ?? 0) : (totals?.tokenShare ?? 0);
+            const costUnknown = unpricedProviders.has(provider);
+            const cost = costUnknown ? gt`Unpriced` : formatUsd(totals?.costUsd ?? 0, locale);
+            const tokens = formatTokens(totals?.totalTokens ?? 0, locale);
             const providerSessions = totals?.sessions ?? 0;
             const formatted = formatCount(providerSessions, locale);
             const sessionLabel = gt`${plural(
@@ -846,11 +852,7 @@ function UsageOverview({
                       figureClass(providerLoading),
                     )}
                   >
-                    {awaitingData
-                      ? "-"
-                      : metric === "cost"
-                        ? formatUsd(totals?.costUsd ?? 0, locale)
-                        : formatTokens(totals?.totalTokens ?? 0, locale)}
+                    {awaitingData ? "-" : metric === "cost" ? cost : tokens}
                   </dd>
                 </dl>
                 <p
@@ -860,15 +862,20 @@ function UsageOverview({
                     awaitingData && "invisible",
                   )}
                 >
-                  {metric === "cost"
-                    ? gt`${{ share: formatPercent(share, undefined, locale) }} of cost · ${{ tokens: formatTokens(totals?.totalTokens ?? 0, locale) }} ${plural(
-                        { n: Math.round(totals?.totalTokens ?? 0) },
-                        {
-                          one: "token",
-                          other: "tokens",
-                        },
-                      )}`
-                    : gt`${{ share: formatPercent(share, undefined, locale) }} of tokens · ${{ cost: formatUsd(totals?.costUsd ?? 0, locale) }}`}
+                  {metric === "tokens"
+                    ? gt`${{ share: formatPercent(share, undefined, locale) }} of tokens · ${{ cost }}`
+                    : costUnknown
+                      ? gt`${plural(
+                          { count: Math.round(totals?.totalTokens ?? 0) },
+                          { one: part`${{ tokens }} token`, other: part`${{ tokens }} tokens` },
+                        )}`
+                      : gt`${{ share: formatPercent(share, undefined, locale) }} of cost · ${{ tokens }} ${plural(
+                          { n: Math.round(totals?.totalTokens ?? 0) },
+                          {
+                            one: "token",
+                            other: "tokens",
+                          },
+                        )}`}
                 </p>
               </div>
             );
@@ -1055,7 +1062,7 @@ function UsageOverview({
                         ) : null}
                       </td>
                       <td className={cn("py-2.5 pl-6 text-foreground", rowFigures)}>
-                        {isModelCostUnknown(model) ? (
+                        {isCostUnknown(model) ? (
                           <span className="text-muted-foreground">
                             <T>Unpriced</T>
                           </span>
@@ -1137,7 +1144,9 @@ function UsageOverview({
                             figureClass(loadingProviders.has(provider)),
                           )}
                         >
-                          {formatUsd(period.byProvider.get(provider)?.costUsd ?? 0, locale)}
+                          {unpricedProviders.has(provider) && period.byProvider.has(provider)
+                            ? gt`Unpriced`
+                            : formatUsd(period.byProvider.get(provider)?.costUsd ?? 0, locale)}
                         </td>
                       ))}
                       <td

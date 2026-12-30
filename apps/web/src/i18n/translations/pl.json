@@ -12483,6 +12483,7 @@
   "5966626a3cd05f14": "Szczegóły użycia bez ceny",
   "a9f93d88f46da966": [["share"], " kosztu · ", ["tokens"], " ", ["n", "plural", { "few": "tokeny", "many": "tokenów", "one": "token", "other": "tokena" }]],
   "537e46319d96bb6d": [["share"], " tokenów · ", ["cost"]],
+  "caba8b8c1ca63a47": [["count", "plural", { "few": [["tokens"], " tokeny"], "many": [["tokens"], " tokenów"], "one": [["tokens"], " token"], "other": [["tokens"], " tokena"] }]],
   "68fe54fc4a6d82fb": "Godzinowo przetworzone tokeny",
   "f1c45cccbcfd7a51": "Koszt godzinowy",
   "0c581a229e4b9f18": "Dziennie przetworzone tokeny",
