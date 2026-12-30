@@ -1,8 +1,9 @@
 name: Fork Nitro
 
 # Builds the Nitro mobile client (io.niranjan.kinako.nitro) and submits it to TestFlight and
-# Google Play Internal testing. With `submit` off it only checks that the release builds, and
-# needs no signing secrets. See FORK.md "Nitro releases".
+# Google Play Internal testing. Called by fork-release.yml after a nightly is published. Run by
+# hand with `submit` off, it only checks that the release builds, and needs no signing secrets.
+# See FORK.md "Nitro releases".
 
 on:
   workflow_dispatch:
@@ -15,6 +16,19 @@ on:
         options: [all, ios, android]
       submit:
         description: Submit to TestFlight and Play (off only checks that the release builds)
+        required: false
+        default: true
+        type: boolean
+  workflow_call:
+    inputs:
+      ref:
+        required: true
+        type: string
+      platform:
+        required: false
+        default: all
+        type: string
+      submit:
         required: false
         default: true
         type: boolean
@@ -59,6 +73,8 @@ jobs:
       # Full checkout: the Nitro modules link sources from apps/mobile.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
 
       - name: Drop checkout credentials
         uses: ./.github/actions/drop-checkout-credentials
@@ -213,6 +229,8 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
 
       - name: Drop checkout credentials
         uses: ./.github/actions/drop-checkout-credentials

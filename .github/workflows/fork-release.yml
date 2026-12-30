@@ -453,3 +453,13 @@ jobs:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     with:
       ref: ${{ needs.preflight.outputs.ref }}
+
+  nitro:
+    if: inputs.cli_release_version == ''
+    name: Nitro
+    needs: [preflight, release]
+    uses: ./.github/workflows/fork-nitro.yml
+    # The signing secrets live in the nitro-release environment, which only inheriting reaches.
+    secrets: inherit
+    with:
+      ref: ${{ needs.preflight.outputs.ref }}
