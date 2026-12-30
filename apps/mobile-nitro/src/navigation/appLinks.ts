@@ -118,8 +118,13 @@ export type SettingsLinkScreen =
         | "AccessPermissions"
         | "AccessClient"
         | "PairingLink"
+        | "LinkEnvironment"
+        | "LinkedEnvironments"
+        | "EnvironmentRoute"
+        | "EnvironmentDiagnosis"
         | "AddEnvironment"
         | "ServerSettings"
+        | "TextSetting"
         | "ProviderEnvironments"
         | "Provider"
         | "ProviderModels"
@@ -143,6 +148,10 @@ export type SettingsLinkScreen =
         | "AddProviderVariable"
         | "AddProviderSignIn"
         | "SourceControlProvider"
+        | "SourceControlHost"
+        | "IssueTrackerOverview"
+        | "SourceControlCredential"
+        | "WritingInstructions"
         | "VoiceModels"
         | "CloudVoice"
         | "ScheduledTask"
@@ -221,6 +230,7 @@ const SETTINGS_PAGES: Readonly<Record<string, SettingsLinkScreen>> = {
   diagnostics: { name: "Diagnostics" },
   "open-source-licenses": { name: "Licenses" },
   legal: { name: "Legal" },
+  diffs: { name: "Diffs" },
   labs: { name: "Labs" },
   archive: { name: "Archive" },
 };

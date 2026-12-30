@@ -46,6 +46,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
 import * as ServerSecretStore from "./ServerSecretStore.ts";
 import * as SessionStore from "./SessionStore.ts";
+import * as ConnectRenewal from "./ConnectRenewal.ts";
 import { traceAuthenticatedRelayRequest, traceRelayRequest } from "../cloud/traceRelayRequest.ts";
 import { withAuthenticatedBodyLimit } from "../httpBodyLimit.ts";
 import { isForwardedHttps } from "../httpForwardedProto.ts";
@@ -317,6 +318,7 @@ export const layer = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
     const sessions = yield* SessionStore.SessionStore;
+    const connectRenewal = yield* ConnectRenewal.ConnectRenewal;
 
     return handlers
       .handle(
@@ -437,6 +439,16 @@ export const layer = HttpApiBuilder.group(
                 )
               : undefined;
             yield* appendCredentialResponseHeaders;
+            const requestMetadata = deriveAuthClientMetadata({
+              request,
+              presented: {
+                ...(args.payload.client_label ? { label: args.payload.client_label } : {}),
+                ...(args.payload.client_device_type
+                  ? { deviceType: args.payload.client_device_type }
+                  : {}),
+                ...(args.payload.client_os ? { os: args.payload.client_os } : {}),
+              },
+            });
             if (args.payload.subject_token_type === AuthAccessTokenType) {
               if (requestedScopes !== undefined) {
                 return yield* failEnvironmentInvalidRequest("invalid_scope");
@@ -447,29 +459,42 @@ export const layer = HttpApiBuilder.group(
               }
               const secretStore = yield* ServerSecretStore.ServerSecretStore;
               const digest = yield* Digest.Digest;
+              const consumeProof = recordDpopProofUse(dpopProof).pipe(
+                Effect.provideService(ServerSecretStore.ServerSecretStore, secretStore),
+                Effect.provideService(Digest.Digest, digest),
+              );
+              if (args.payload.account_token !== undefined) {
+                return yield* connectRenewal.renew({
+                  accessToken: args.payload.subject_token,
+                  accountToken: args.payload.account_token,
+                  proofKeyThumbprint: dpopProof.thumbprint,
+                  consumeProof,
+                  requestMetadata,
+                });
+              }
               return yield* serverAuth.renewAccessToken(
                 args.payload.subject_token,
                 dpopProof.thumbprint,
-                recordDpopProofUse(dpopProof).pipe(
-                  Effect.provideService(ServerSecretStore.ServerSecretStore, secretStore),
-                  Effect.provideService(Digest.Digest, digest),
-                ),
+                consumeProof,
               );
             }
             return yield* serverAuth.exchangeBootstrapCredentialForAccessToken(
               args.payload.subject_token,
               requestedScopes,
-              deriveAuthClientMetadata({
-                request,
-                presented: {
-                  ...(args.payload.client_label ? { label: args.payload.client_label } : {}),
-                  ...(args.payload.client_device_type
-                    ? { deviceType: args.payload.client_device_type }
-                    : {}),
-                  ...(args.payload.client_os ? { os: args.payload.client_os } : {}),
-                },
-              }),
-              dpopProof ? { dpopProof } : undefined,
+              requestMetadata,
+              dpopProof
+                ? {
+                    dpopProof,
+                    ...(args.payload.account_session === undefined
+                      ? {}
+                      : {
+                          connectApproval: {
+                            approvedAt: yield* Clock.currentTimeMillis,
+                            signInId: args.payload.account_session,
+                          },
+                        }),
+                  }
+                : undefined,
             );
           },
           traceRelayRequest,

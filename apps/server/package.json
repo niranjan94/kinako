@@ -38,9 +38,9 @@
     "@aws-sdk/client-secrets-manager": "^3.1152.0",
     "@aws-sdk/client-ssm": "^3.1152.0",
     "@aws-sdk/rds-signer": "^3.1152.0",
-    "@betteroffice/docx": "0.7.1",
-    "@betteroffice/pptx": "0.7.1",
-    "@betteroffice/xlsx": "0.7.1",
+    "@betteroffice/docx": "0.8.0",
+    "@betteroffice/pptx": "0.8.0",
+    "@betteroffice/xlsx": "0.8.0",
     "@breezystack/lamejs": "1.2.7",
     "@cursor/sdk": "1.7.0",
     "@effect/platform-node": "catalog:",
@@ -123,6 +123,6 @@
     "vite-plus": "catalog:"
   },
   "engines": {
-    "node": "^22.16 || ^23.11 || >=24.10"
+    "node": "^24.24 || >=26.15"
   }
 }

@@ -100,6 +100,7 @@ Some files cannot import TypeScript and repeat the values. Re-check them when me
 - `apps/desktop/scripts/electron-launcher.mjs`: dev display name, bundle ID, URL scheme, and the dev Info.plist permission descriptions.
 - `apps/desktop/src/compileCache.ts`: compile cache directory.
 - `apps/desktop/gnome-extension/`: extension UUID, D-Bus name and path, allowed client names (mirrored in `apps/desktop/src/snapShot/LinuxSnapShot.ts`).
+- `scripts/build-desktop-artifact.ts`, `assets/`: no compiled macOS icon catalog (`Assets.car`). Upstream's copies contain T3 Code's icon, which macOS 26 would show instead of the `.icns`.
 - `apps/desktop/resources/linux/io.niranjan.kinako.metainfo.xml`, `apps/desktop/package.json` (`productName`).
 - `apps/desktop/resources/installer.nsh`: the stage product names (`Kinako (Alpha)`, `Kinako (Beta)`, `Kinako (Nightly)`) the Windows installer matches against running executables.
 - `apps/mobile/src/widgets/AgentActivity.tsx`, `apps/mobile/src/widgets/AgentActivityWidget.tsx`, `apps/mobile/src/widgets/SubscriptionUsage.tsx`, `apps/mobile/src/widgets/SubscriptionUsage.android.tsx`: widget deep link scheme and widget text (widgets are serialized, so they cannot import).
@@ -114,7 +115,7 @@ Some files cannot import TypeScript and repeat the values. Re-check them when me
 - `scripts/seed-issue-21397.py` and its test: the live `~/.kinako` home it refuses to write into, and the worktree-local `.kinako` source database.
 - `.github/workflows/fork-release.yml`, `.github/workflows/release-desktop.yml`: `kinako-*` archive globs, and the `kinako.exe` and `Kinako*.exe` names the Windows signature check looks for.
 - `scripts/npm-launcher/t3.mjs` stays byte-identical to upstream's. `LAUNCHER_REBRAND` in `scripts/build-npm-launcher.ts` swaps its home directory, archive stem, release URL, executable name, supported platforms, and messages at build time; the generated package names its launcher `bin/kinako.mjs` and updates the `dist/bin.mjs` compatibility import, and the build fails if upstream changed one of those literals. Add new upstream literals to that list.
-- `AGENTS.md`: the Kinako paragraph under the introduction, and the live database path in rule 2 and Test data.
+- `AGENTS.md`: the Kinako paragraph under the introduction, the live database path under "Protect the running app", and the worktree-local `.kinako` paths.
 - `.github/triage/PLAYBOOK.md` and its byte-identical copy in `apps/server/src/cli/triagePrompt.ts`: the fork's repository for playbook updates, source clones, and issues, and the `kinako` CLI.
 - `docs/user/workflows.md` and `skills/t3-workflows/SKILL.md`: the `~/.kinako/workflows/` directory and `kinako workflow` commands.
 - `.agents/skills/launch-video/SKILL.md`: the `kinako-dev` mobile scheme and the warning against editing the live `~/.kinako` home.

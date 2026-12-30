@@ -195,6 +195,7 @@ apps/server/src/httpForwardedProto.ts apps/server/src/httpCors.ts apps/server/sr
 apps/server/src/httpResponseErrorGuard.ts
 apps/server/src/ws.ts apps/server/src/guest apps/server/src/scheduledTasks/webhookRoute.ts
 apps/server/src/cloud/http.ts apps/server/src/cloud/CliTokenManager.ts
+apps/server/src/cloud/ConnectRenewal.ts apps/server/src/cloud/AccountSignIn.ts
 apps/server/src/mcp/McpHttpServer.ts apps/server/src/mcp/McpGatewayHttp.ts apps/server/src/assets/AttachmentUpload.ts
 apps/server/src/device/DeviceHubProxy.ts apps/server/src/preview/ServerBrowserStream.ts
 apps/server/src/preview/PreviewTunnel.ts apps/server/src/peer/http.ts
