@@ -4,7 +4,7 @@
 import json
 
 
-class Dumper:
+class KinakoFlowReader:
     def response(self, flow):
         request = flow.request
         response = flow.response
@@ -24,4 +24,4 @@ class Dumper:
         )
 
 
-addons = [Dumper()]
+addons = [KinakoFlowReader()]
