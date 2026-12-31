@@ -2481,9 +2481,12 @@ export default function ChatView(props: ChatViewProps) {
         environmentId,
         input: { threadId: activeThreadId, securityMode },
       });
-      return AsyncResult.isSuccess(result)
-        ? { ok: true }
-        : { ok: false, message: atomCommandFailureMessage(result, messages) };
+      if (AsyncResult.isSuccess(result)) return { ok: true };
+      const message = atomCommandFailureMessage(result, messages);
+      // Also surface it outside the composer popup, so closing the menu before the rejection returns
+      // does not swallow the reason.
+      toastManager.add({ type: "warning", title: message });
+      return { ok: false, message };
     },
   );
   const securityModeControl: ComposerSecurityModeControl | undefined =

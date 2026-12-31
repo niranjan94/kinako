@@ -122,6 +122,22 @@ const make = Effect.gen(function* () {
     }
   });
 
+  // The CA file persists in the confdir, so its presence alone does not prove this mitmdump is alive
+  // (a fresh one can exit when its port is occupied). Confirm the proxy is actually listening.
+  const waitForListener = Effect.fn("BoxProxy.waitForListener")(function* (handle: BoxHandle) {
+    const start = yield* Clock.currentTimeMillis;
+    while (true) {
+      const probe = yield* sh(
+        handle,
+        `ss -ltnH "sport = :${PROXY_LISTEN_PORT}" 2>/dev/null | grep -q 127.0.0.1 && echo up || echo down`,
+      );
+      if (probe.stdout.trim() === "up") return;
+      if ((yield* Clock.currentTimeMillis) - start >= Duration.toMillis(CA_WAIT_TIMEOUT))
+        return yield* new BoxProxyError({ detail: "the proxy did not start listening in time." });
+      yield* Effect.sleep(POLL_INTERVAL);
+    }
+  });
+
   const trustCa = (handle: BoxHandle) =>
     sh(
       handle,
@@ -164,11 +180,16 @@ const make = Effect.gen(function* () {
           });
         const bringUp = Effect.gen(function* () {
           yield* waitForCa(handle);
+          yield* waitForListener(handle);
           const trusted = yield* trustCa(handle);
           if (trusted.code !== 0)
             return yield* new BoxProxyError({
               detail: `could not trust the proxy CA: ${trusted.stderr.slice(-500)}`,
             });
+          // The session must still be alive now (not just the port bound), so a mitmdump that exited
+          // after binding cannot be marked ready.
+          if (!(yield* isSessionAlive(handle)))
+            return yield* new BoxProxyError({ detail: "the proxy exited during startup." });
           // Mark ready last, so the marker proves the CA is trusted and the listener is up.
           const marked = yield* sh(handle, `touch ${PROXY_READY}`);
           if (marked.code !== 0)

@@ -4,24 +4,28 @@
 import json
 
 
+def _cap(value, limit):
+    if value is None:
+        return None
+    text = str(value)
+    return text[:limit] if len(text) > limit else text
+
+
 class KinakoFlowReader:
     def response(self, flow):
         request = flow.request
         response = flow.response
-        # Cap the URL so a row stays small and a bounded number of rows fits the reader's byte cap.
-        url = request.pretty_url
-        if len(url) > 2048:
-            url = url[:2048]
+        # Cap every string field so a row stays small and a bounded number of rows (the reader's
+        # limit) always fits its byte cap, even against a hostile oversized URL or header.
+        content_type = response.headers.get("content-type") if response is not None else None
         print(
             json.dumps(
                 {
-                    "method": request.method,
-                    "url": url,
-                    "host": request.pretty_host,
+                    "method": _cap(request.method, 16),
+                    "url": _cap(request.pretty_url, 2048),
+                    "host": _cap(request.pretty_host, 256),
                     "status": response.status_code if response is not None else None,
-                    "contentType": (
-                        response.headers.get("content-type") if response is not None else None
-                    ),
+                    "contentType": _cap(content_type, 256),
                 }
             ),
             flush=True,
