@@ -3,11 +3,17 @@ import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import type { OrchestrationV2Finding } from "@t3tools/contracts/orchestrationV2";
 import {
   SecurityMcpFailure,
+  type SecurityBrowserInput,
+  type SecurityBrowserResult,
   type SecurityFindingInput,
   type SecurityFindingResult,
+  type SecurityProxyAction,
+  type SecurityProxyInput,
+  type SecurityProxyResult,
   type SecurityShellInput,
   type SecurityShellResult,
 } from "@t3tools/contracts/securityMcp";
+import * as Clock from "effect/Clock";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -17,6 +23,8 @@ import type { OrchestratorV2DispatchResult } from "../../../orchestration-v2/Orc
 import * as Project from "../../../project/ProjectService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as BoxManagerModule from "../../../security/BoxManager.ts";
+import type { BoxHandle } from "../../../security/BoxManager.ts";
+import * as BoxProxyModule from "../../../security/BoxProxy.ts";
 import { type EngagementDirError } from "../../../security/engagementDir.ts";
 import * as BoxTerminalsModule from "../../../security/BoxTerminals.ts";
 import type { TerminalResult } from "../../../security/BoxTerminals.ts";
@@ -49,6 +57,64 @@ const terminalResult = (
   terminal: TerminalResult,
 ): SecurityShellResult => ({ action, terminal });
 
+const asProxyFailure = (error: BoxProxyModule.ProxyFailure): SecurityMcpFailure => {
+  switch (error._tag) {
+    case "BoxProxyError":
+      return new SecurityMcpFailure({ code: "proxy_error", message: error.message });
+    default:
+      return new SecurityMcpFailure({
+        code: error.reason === "docker_unavailable" ? "docker_unavailable" : "box_failed",
+        message: error.message,
+      });
+  }
+};
+
+const proxyStatusResult = (action: SecurityProxyAction, running: boolean): SecurityProxyResult => ({
+  action,
+  running,
+  ...(running
+    ? { proxyUrl: BoxProxyModule.PROXY_URL, caCertPath: BoxProxyModule.PROXY_CA_CERT }
+    : {}),
+});
+
+// Capability check, security-mode gate, project lookup, and box resolution shared by the box tools.
+const acquireEngagementBox = Effect.fn("security.acquireEngagementBox")(function* () {
+  const scope = yield* McpInvocationContext.requireMcpCapability("security").pipe(
+    Effect.mapError(
+      () =>
+        // oxlint-disable-next-line t3code/require-error-cause -- the denial is encoded to the agent
+        new SecurityMcpFailure({
+          code: "capability_denied",
+          message: "This thread is not a security engagement.",
+        }),
+    ),
+  );
+  const {
+    projection: { thread },
+  } = yield* readThread();
+  if (thread.securityMode == null)
+    return yield* new SecurityMcpFailure({
+      code: "invalid_request",
+      message: "This thread is not a security engagement.",
+    });
+  const projects = yield* Project.ProjectService;
+  const project = yield* projects.getById(thread.projectId).pipe(Effect.mapError(unavailable));
+  if (Option.isNone(project))
+    return yield* new OrchestratorMcpFailure({
+      code: "invalid_request",
+      message: "The project was not found.",
+    });
+  const boxes = yield* BoxManagerModule.BoxManager;
+  const handle = yield* boxes
+    .ensureBox({
+      environmentId: scope.environmentId,
+      workspaceRoot: project.value.workspaceRoot,
+      engagementDir: thread.securityMode.engagementDir,
+    })
+    .pipe(Effect.mapError(asFailure));
+  return { handle } satisfies { handle: BoxHandle };
+});
+
 const findingFromEvents = (
   dispatched: OrchestratorV2DispatchResult,
   type: "finding.added" | "finding.updated",
@@ -63,44 +129,8 @@ const findingFromEvents = (
 const handlers = {
   security_shell: McpToolAccess.actsAsCaller((input: SecurityShellInput) =>
     Effect.gen(function* () {
-      const scope = yield* McpInvocationContext.requireMcpCapability("security").pipe(
-        Effect.mapError(
-          () =>
-            // oxlint-disable-next-line t3code/require-error-cause -- the denial is encoded to the agent
-            new SecurityMcpFailure({
-              code: "capability_denied",
-              message: "This thread is not a security engagement.",
-            }),
-        ),
-      );
-
-      const {
-        projection: { thread },
-      } = yield* readThread();
-      const securityMode = thread.securityMode;
-      if (securityMode == null)
-        return yield* new SecurityMcpFailure({
-          code: "invalid_request",
-          message: "This thread is not a security engagement.",
-        });
-
-      const projects = yield* Project.ProjectService;
-      const project = yield* projects.getById(thread.projectId).pipe(Effect.mapError(unavailable));
-      if (Option.isNone(project))
-        return yield* new OrchestratorMcpFailure({
-          code: "invalid_request",
-          message: "The project was not found.",
-        });
-
-      const boxes = yield* BoxManagerModule.BoxManager;
+      const { handle } = yield* acquireEngagementBox();
       const terminals = yield* BoxTerminalsModule.BoxTerminals;
-      const handle = yield* boxes
-        .ensureBox({
-          environmentId: scope.environmentId,
-          workspaceRoot: project.value.workspaceRoot,
-          engagementDir: securityMode.engagementDir,
-        })
-        .pipe(Effect.mapError(asFailure));
 
       const timeout = (seconds: number | undefined) =>
         seconds === undefined ? undefined : Duration.seconds(seconds);
@@ -284,6 +314,86 @@ const handlers = {
       const finding = findingFromEvents(dispatched, "finding.updated");
       if (finding === undefined) return yield* unavailable();
       return { action: input.action, finding } satisfies SecurityFindingResult;
+    }),
+  ),
+  security_proxy: McpToolAccess.actsAsCaller((input: SecurityProxyInput) =>
+    Effect.gen(function* () {
+      const { handle } = yield* acquireEngagementBox();
+      const proxy = yield* BoxProxyModule.BoxProxy;
+      const px = <A>(effect: Effect.Effect<A, BoxProxyModule.ProxyFailure>) =>
+        effect.pipe(Effect.mapError(asProxyFailure));
+      switch (input.action) {
+        case "start": {
+          const { running } = yield* px(proxy.start(handle));
+          return proxyStatusResult("start", running);
+        }
+        case "status": {
+          const { running } = yield* px(proxy.status(handle));
+          return proxyStatusResult("status", running);
+        }
+        case "stop": {
+          const { running } = yield* px(proxy.stop(handle));
+          return proxyStatusResult("stop", running);
+        }
+        case "requests": {
+          const { running } = yield* px(proxy.status(handle));
+          const requests = yield* px(proxy.requests(handle, input.limit ?? 100));
+          return {
+            ...proxyStatusResult("requests", running),
+            requests,
+          } satisfies SecurityProxyResult;
+        }
+      }
+    }),
+  ),
+  security_browser: McpToolAccess.actsAsCaller((input: SecurityBrowserInput) =>
+    Effect.gen(function* () {
+      if (input.url === undefined)
+        return yield* new SecurityMcpFailure({
+          code: "invalid_request",
+          message: 'action "navigate" requires a url.',
+        });
+      const { handle } = yield* acquireEngagementBox();
+      const boxes = yield* BoxManagerModule.BoxManager;
+      const proxy = yield* BoxProxyModule.BoxProxy;
+      yield* proxy.start(handle).pipe(Effect.mapError(asProxyFailure));
+
+      const now = yield* Clock.currentTimeMillis;
+      const screenshotPath = `/workspace/.proxy/screenshots/page-${now}.png`;
+      const budgetMs = Math.max(1, Math.min(input.timeoutSeconds ?? 20, 120)) * 1000;
+      const execTimeout = Duration.millis(budgetMs + 15_000);
+      const url = input.url;
+      const chromium = (last: string): ReadonlyArray<string> => [
+        "chromium",
+        "--headless=new",
+        "--no-sandbox",
+        "--disable-gpu",
+        "--disable-dev-shm-usage",
+        "--user-data-dir=/tmp/kinako-chrome",
+        `--proxy-server=${BoxProxyModule.PROXY_URL}`,
+        `--virtual-time-budget=${budgetMs}`,
+        last,
+        url,
+      ];
+
+      yield* boxes
+        .exec(handle, ["bash", "-c", "mkdir -p /workspace/.proxy/screenshots"], {
+          timeout: Duration.seconds(15),
+        })
+        .pipe(Effect.mapError(asFailure));
+      const dom = yield* boxes
+        .exec(handle, chromium("--dump-dom"), { timeout: execTimeout, maxOutputBytes: 256 * 1024 })
+        .pipe(Effect.mapError(asFailure));
+      yield* boxes
+        .exec(handle, chromium(`--screenshot=${screenshotPath}`), { timeout: execTimeout })
+        .pipe(Effect.mapError(asFailure));
+
+      return {
+        action: input.action,
+        url,
+        screenshotPath,
+        excerpt: dom.stdout.slice(0, 4_000),
+      } satisfies SecurityBrowserResult;
     }),
   ),
 } satisfies McpToolAccess.Handlers<typeof SecurityToolkit.tools>;

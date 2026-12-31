@@ -506,6 +506,8 @@ const SECURITY_THREAD_TOOL_ALLOWLIST: ReadonlySet<string> = new Set([
   "t3_project_read",
   "security_shell",
   "security_finding",
+  "security_proxy",
+  "security_browser",
 ]);
 
 const refuseOutsideSecurityEngagement = (name: string) =>

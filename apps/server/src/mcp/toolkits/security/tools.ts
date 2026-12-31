@@ -1,8 +1,12 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import {
+  SecurityBrowserInput,
+  SecurityBrowserResult,
   SecurityFindingInput,
   SecurityFindingResult,
   SecurityMcpFailure,
+  SecurityProxyInput,
+  SecurityProxyResult,
   SecurityShellInput,
   SecurityShellResult,
 } from "@t3tools/contracts/securityMcp";
@@ -15,6 +19,7 @@ import * as Toolkit from "effect/ai/Toolkit";
 import * as ProjectService from "../../../project/ProjectService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as BoxManager from "../../../security/BoxManager.ts";
+import * as BoxProxy from "../../../security/BoxProxy.ts";
 import * as BoxTerminals from "../../../security/BoxTerminals.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
@@ -62,4 +67,53 @@ const SecurityFindingTool = Tool.make("security_finding", {
   .annotate(Tool.OpenWorld, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.securityEngagementsOnly);
 
-export const SecurityToolkit = Toolkit.make(SecurityShellTool, SecurityFindingTool);
+const SecurityProxyTool = Tool.make("security_proxy", {
+  description:
+    "Run this engagement's intercepting HTTPS proxy inside the box. `start` it (it mints and trusts a per-engagement CA so TLS traffic can be inspected), check `status`, `stop` it, or list the `requests` captured so far. Point a tool at the returned proxy URL (for example `curl -x`) to capture its traffic.",
+  parameters: SecurityProxyInput,
+  success: SecurityProxyResult,
+  failure: SecurityToolFailure,
+  failureMode: "return",
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+    ProjectService.ProjectService,
+    BoxManager.BoxManager,
+    BoxProxy.BoxProxy,
+  ],
+})
+  .annotate(Tool.Title, "Run the engagement proxy")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.securityEngagementsOnly);
+
+const SecurityBrowserTool = Tool.make("security_browser", {
+  description:
+    "Drive a headless browser inside the box. `navigate` to a URL and it opens in Chromium routed through this engagement's intercepting proxy, so the page's requests are captured, returning a screenshot path and a page excerpt. The proxy is started automatically.",
+  parameters: SecurityBrowserInput,
+  success: SecurityBrowserResult,
+  failure: SecurityToolFailure,
+  failureMode: "return",
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+    ProjectService.ProjectService,
+    BoxManager.BoxManager,
+    BoxProxy.BoxProxy,
+  ],
+})
+  .annotate(Tool.Title, "Browse through the engagement proxy")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.securityEngagementsOnly);
+
+export const SecurityToolkit = Toolkit.make(
+  SecurityShellTool,
+  SecurityFindingTool,
+  SecurityProxyTool,
+  SecurityBrowserTool,
+);

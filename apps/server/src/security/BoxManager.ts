@@ -12,7 +12,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeURL from "node:url";
 import * as NodePath from "node:path";
 
-import { FORK_SECURITY_BOX_IMAGE_NAME } from "@t3tools/shared/forkBrand";
+import { FORK_REPOSITORY, FORK_SECURITY_BOX_IMAGE_NAME } from "@t3tools/shared/forkBrand";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { ProcessRunner, type ProcessRunOutput } from "../processRunner.ts";
 import { type EngagementDirError, resolveEngagementDir } from "./engagementDir.ts";
@@ -21,8 +21,13 @@ import { type EngagementDirError, resolveEngagementDir } from "./engagementDir.t
  * Bump when `containers/security-box/Dockerfile` or the toolkit it installs changes, so a built
  * image from an older definition is rebuilt rather than reused.
  */
-const SECURITY_BOX_IMAGE_VERSION = "1";
+const SECURITY_BOX_IMAGE_VERSION = "2";
 export const SECURITY_BOX_IMAGE = `${FORK_SECURITY_BOX_IMAGE_NAME}:${SECURITY_BOX_IMAGE_VERSION}`;
+
+// Prebuilt image published by CI (fork-security-box.yml). Derived from the fork identity constants,
+// never a new literal (FORK.md). The box pulls this before falling back to a slow local build.
+const SECURITY_BOX_REGISTRY = `ghcr.io/${FORK_REPOSITORY.split("/")[0]}/${FORK_SECURITY_BOX_IMAGE_NAME}`;
+const SECURITY_BOX_REMOTE_IMAGE = `${SECURITY_BOX_REGISTRY}:${SECURITY_BOX_IMAGE_VERSION}`;
 
 const CONTAINER_NAME_PREFIX = "kinako-sec-";
 const BOX_LABEL = "kinako.security-box";
@@ -32,6 +37,7 @@ const MEMORY_LIMIT = "4g";
 const PIDS_LIMIT = "2048";
 
 const IMAGE_BUILD_TIMEOUT = Duration.minutes(30);
+const IMAGE_PULL_TIMEOUT = Duration.minutes(5);
 const RUN_TIMEOUT = Duration.seconds(60);
 const INSPECT_TIMEOUT = Duration.seconds(15);
 const REAP_INTERVAL = Duration.minutes(5);
@@ -164,8 +170,23 @@ const make = Effect.gen(function* () {
       timeout: INSPECT_TIMEOUT,
     });
     if (present.code === 0) return;
+    // Prefer a prebuilt image from GHCR so first use is a pull, not a 30-minute Kali build. A pull
+    // failure (offline, or the published tag is behind this checkout's Dockerfile) is not an error:
+    // fall through to the local build, which stays correct because both are keyed on the version.
+    const pulled = yield* docker(["pull", SECURITY_BOX_REMOTE_IMAGE], {
+      timeout: IMAGE_PULL_TIMEOUT,
+    });
+    if (pulled.code === 0) {
+      const tagged = yield* docker(["tag", SECURITY_BOX_REMOTE_IMAGE, SECURITY_BOX_IMAGE], {
+        timeout: INSPECT_TIMEOUT,
+      });
+      if (tagged.code === 0) {
+        yield* Effect.logInfo(`Pulled prebuilt security box image ${SECURITY_BOX_REMOTE_IMAGE}.`);
+        return;
+      }
+    }
     yield* Effect.logInfo(
-      `Building security box image ${SECURITY_BOX_IMAGE}; first build is slow.`,
+      `Building security box image ${SECURITY_BOX_IMAGE} locally; first build is slow.`,
     );
     const built = yield* docker(["build", "-t", SECURITY_BOX_IMAGE, SECURITY_BOX_CONTEXT_DIR], {
       timeout: IMAGE_BUILD_TIMEOUT,
@@ -218,8 +239,6 @@ const make = Effect.gen(function* () {
         "NET_RAW",
         "--add-host",
         "host.docker.internal:host-gateway",
-        "-e",
-        "STRIX_DISABLE_PROXY=1",
         "--memory",
         MEMORY_LIMIT,
         "--memory-swap",

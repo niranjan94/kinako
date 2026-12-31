@@ -1288,6 +1288,52 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "security-proxy": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Ran ${{ count }} engagement proxy action`,
+                other: part`Ran ${{ count }} engagement proxy actions`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried ${{ count }} engagement proxy action`,
+                other: part`Tried ${{ count }} engagement proxy actions`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "security-browser": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Browsed ${{ count }} page through the engagement proxy`,
+                other: part`Browsed ${{ count }} pages through the engagement proxy`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to browse ${{ count }} page through the engagement proxy`,
+                other: part`Tried to browse ${{ count }} pages through the engagement proxy`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "thread-list": {
       const count = selected.length;
       label = done

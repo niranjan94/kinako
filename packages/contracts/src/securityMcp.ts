@@ -137,6 +137,73 @@ export const SecurityFindingResult = Schema.Struct({
 });
 export type SecurityFindingResult = typeof SecurityFindingResult.Type;
 
+/** Actions the `security_proxy` tool drives against this engagement's intercepting proxy. */
+export const SecurityProxyAction = Schema.Literals(["start", "status", "stop", "requests"]);
+export type SecurityProxyAction = typeof SecurityProxyAction.Type;
+
+export const SecurityProxyInput = Schema.Struct({
+  action: SecurityProxyAction.annotate({
+    description:
+      "start: launch the intercepting proxy and trust its per-engagement CA inside the box. status: report whether it is running and its address. stop: stop it. requests: list the HTTP requests captured so far.",
+  }),
+  limit: Schema.optional(
+    Schema.Int.check(Schema.isGreaterThanOrEqualTo(1), Schema.isLessThanOrEqualTo(1000)).annotate({
+      description: 'Most recent captured requests to return, for action "requests" (default 100).',
+    }),
+  ),
+});
+export type SecurityProxyInput = typeof SecurityProxyInput.Type;
+
+export const SecurityProxyCapturedRequest = Schema.Struct({
+  method: Schema.String,
+  url: Schema.String,
+  host: Schema.String,
+  status: Schema.NullOr(Schema.Number),
+  contentType: Schema.NullOr(Schema.String),
+});
+export type SecurityProxyCapturedRequest = typeof SecurityProxyCapturedRequest.Type;
+
+export const SecurityProxyResult = Schema.Struct({
+  action: SecurityProxyAction,
+  running: Schema.Boolean,
+  /** Proxy address inside the box, e.g. http://127.0.0.1:8080, to point tools and browsers at. */
+  proxyUrl: Schema.optional(Schema.String),
+  /** Path inside the box to the per-engagement CA certificate (public), already trusted in the box. */
+  caCertPath: Schema.optional(Schema.String),
+  requests: Schema.optional(Schema.Array(SecurityProxyCapturedRequest)),
+});
+export type SecurityProxyResult = typeof SecurityProxyResult.Type;
+
+/** Actions the `security_browser` tool drives against a headless browser inside the box. */
+export const SecurityBrowserAction = Schema.Literals(["navigate"]);
+export type SecurityBrowserAction = typeof SecurityBrowserAction.Type;
+
+export const SecurityBrowserInput = Schema.Struct({
+  action: SecurityBrowserAction.annotate({
+    description:
+      "navigate: open a URL in a headless Chromium inside the box, routed through the intercepting proxy so its traffic is captured, and return a screenshot path and a page excerpt.",
+  }),
+  url: Schema.optional(
+    TrimmedNonEmptyString.check(Schema.isMaxLength(2_048)).annotate({
+      description: 'The URL to open, required for action "navigate".',
+    }),
+  ),
+  timeoutSeconds: Schema.optional(
+    Schema.Number.annotate({ description: "How long to allow the page load before giving up." }),
+  ),
+});
+export type SecurityBrowserInput = typeof SecurityBrowserInput.Type;
+
+export const SecurityBrowserResult = Schema.Struct({
+  action: SecurityBrowserAction,
+  url: Schema.String,
+  /** Path inside the box (under the engagement dir) to the captured screenshot. */
+  screenshotPath: Schema.optional(Schema.String),
+  /** Truncated page text/DOM excerpt, so the result stays small. */
+  excerpt: Schema.optional(Schema.String),
+});
+export type SecurityBrowserResult = typeof SecurityBrowserResult.Type;
+
 export class SecurityMcpFailure extends Schema.TaggedError<SecurityMcpFailure>()(
   "SecurityMcpFailure",
   {
@@ -145,6 +212,8 @@ export class SecurityMcpFailure extends Schema.TaggedError<SecurityMcpFailure>()
       "docker_unavailable",
       "box_failed",
       "terminal_error",
+      "proxy_error",
+      "browser_error",
       "invalid_request",
     ]),
     message: Schema.String,
