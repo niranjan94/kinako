@@ -2974,6 +2974,7 @@
   "730483f0d07d3c11": "El cuadro de mensaje está ocupado; vuelve a intentarlo cuando esté listo.",
   "271a3606de81e9f3": "Los mensajes de apps necesitan un hilo iniciado.",
   "94dd8557c6472b2a": "No se pudo enviar el mensaje de la app.",
+  "21832cdead4ba8bb": "Este proveedor no admite compromisos de seguridad.",
   "b0cfab8608b4fb40": ["Abrir la ejecución del flujo de trabajo: ", ["title"]],
   "06833c1a3d034eac": "Hilo de origen",
   "a3bf0c85c10be78d": "Los chats laterales no pueden iniciar chats laterales.",
@@ -12467,6 +12468,10 @@
   "037af14ad60185c7": [["count", "plural", { "one": ["Tried to run ", ["count"], " security box command"], "other": ["Tried to run ", ["count"], " security box commands"] }]],
   "a73fed0ad24a0575": [["count", "plural", { "one": ["Recorded ", ["count"], " security finding"], "other": ["Recorded ", ["count"], " security findings"] }]],
   "eb9cd96d94543c8b": [["count", "plural", { "one": ["Tried to record ", ["count"], " security finding"], "other": ["Tried to record ", ["count"], " security findings"] }]],
+  "f525b69e899d7b4c": [["count", "plural", { "one": ["Ran ", ["count"], " engagement proxy action"], "other": ["Ran ", ["count"], " engagement proxy actions"] }]],
+  "26f4a596cd2c866c": [["count", "plural", { "one": ["Tried ", ["count"], " engagement proxy action"], "other": ["Tried ", ["count"], " engagement proxy actions"] }]],
+  "ef1cd40972859f47": [["count", "plural", { "one": ["Browsed ", ["count"], " page through the engagement proxy"], "other": ["Browsed ", ["count"], " pages through the engagement proxy"] }]],
+  "c412c4a5b7161d56": [["count", "plural", { "one": ["Tried to browse ", ["count"], " page through the engagement proxy"], "other": ["Tried to browse ", ["count"], " pages through the engagement proxy"] }]],
   "0bbbf11cb77ddc50": [
     ["status", "select", { "completed": "Buscó herramientas de T3", "declined": "Se rechazó buscar herramientas de T3", "failed": "No se pudieron buscar herramientas de T3", "inProgress": "Buscando herramientas de T3", "other": "Buscando herramientas de T3", "stopped": "Se dejó de buscar herramientas de T3" }]
   ],

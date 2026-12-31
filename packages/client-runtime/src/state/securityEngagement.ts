@@ -12,6 +12,17 @@ export const securityEngagementDirError = (
   if (trimmed.length === 0) return "blank";
   if (trimmed.startsWith("/") || trimmed.startsWith("\\") || /^[A-Za-z]:[\\/]/.test(trimmed))
     return "absolute";
-  if (trimmed.split(/[\\/]+/).some((segment) => segment === "..")) return "escapes";
+  // Count path depth so an interior `..` that stays inside the root (a/../b) is fine, but one that
+  // climbs above it (../x, a/../../x) escapes, matching the server's normalize-based check.
+  let depth = 0;
+  for (const segment of trimmed.split(/[\\/]+/)) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") {
+      depth -= 1;
+      if (depth < 0) return "escapes";
+    } else {
+      depth += 1;
+    }
+  }
   return undefined;
 };

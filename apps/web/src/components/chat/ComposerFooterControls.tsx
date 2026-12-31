@@ -13,7 +13,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
 import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
-import { securityEngagementDirError } from "./securityEngagementDir";
+import { securityEngagementDirError } from "@t3tools/client-runtime/state/security-engagement";
 import { focusRequestedPermission, useComposerMenuProps } from "./composerEventScope";
 import { ContextWindowMeter, ContextWindowMeterPlaceholder } from "./ContextWindowMeter";
 import { ComposerPrimaryActions, type ComposerStopHandle } from "./ComposerPrimaryActions";

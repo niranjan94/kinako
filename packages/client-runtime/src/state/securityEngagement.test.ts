@@ -3,10 +3,11 @@ import { describe, expect, it } from "@effect/vitest";
 import { securityEngagementDirError } from "./securityEngagement.ts";
 
 describe("securityEngagementDirError", () => {
-  it("accepts a project-relative directory", () => {
+  it("accepts a project-relative directory, including an interior parent that stays inside", () => {
     expect(securityEngagementDirError("engagements/acme")).toBeUndefined();
     expect(securityEngagementDirError("a/b/c")).toBeUndefined();
     expect(securityEngagementDirError(".hidden/work")).toBeUndefined();
+    expect(securityEngagementDirError("a/../b")).toBeUndefined();
   });
 
   it("rejects blank input", () => {
@@ -24,6 +25,6 @@ describe("securityEngagementDirError", () => {
     expect(securityEngagementDirError("..")).toBe("escapes");
     expect(securityEngagementDirError("../secrets")).toBe("escapes");
     expect(securityEngagementDirError("a/../../b")).toBe("escapes");
-    expect(securityEngagementDirError("a\\..\\b")).toBe("escapes");
+    expect(securityEngagementDirError("a\\..\\..\\b")).toBe("escapes");
   });
 });

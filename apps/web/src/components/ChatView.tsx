@@ -2476,14 +2476,14 @@ export default function ChatView(props: ChatViewProps) {
       });
     },
   );
-  // The provider's security-mode support is not on the client snapshot, so the control cannot
-  // pre-disable here; the server rejects an unsupported provider. Once the snapshot carries it,
-  // set disabledReason to gt`This provider does not support security engagements.` when not true.
   const securityModeControl: ComposerSecurityModeControl | undefined =
     isServerThread && activeThreadShell
       ? {
           engagementDir: activeThreadShell.securityMode?.engagementDir ?? null,
-          disabledReason: undefined,
+          disabledReason:
+            activeProviderStatus?.supportsSecurityMode === true
+              ? undefined
+              : gt`This provider does not support security engagements.`,
           onChange: onSecurityModeChangeStable,
         }
       : undefined;
