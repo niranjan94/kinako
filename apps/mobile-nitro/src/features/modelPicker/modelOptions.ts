@@ -33,6 +33,7 @@ export type ModelOption = {
   readonly supportsAudioInput?: boolean;
   readonly capabilities: ModelCapabilities | null;
   readonly supportedRuntimeModes: ReadonlyArray<RuntimeMode> | undefined;
+  readonly supportsSecurityMode: boolean;
   readonly selection: ModelSelection;
 };
 
@@ -181,6 +182,7 @@ function computeModelOptions(
         supportsAudioInput: model.supportsAudioInput === true,
         capabilities: model.capabilities,
         supportedRuntimeModes: provider.supportedRuntimeModes,
+        supportsSecurityMode: provider.supportsSecurityMode === true,
         selection: withModelEffortDefault(
           { instanceId: provider.instanceId, model: model.slug },
           config?.settings?.providerModelPreferences,

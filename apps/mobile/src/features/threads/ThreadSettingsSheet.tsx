@@ -12,6 +12,7 @@ import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/base
 import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@t3tools/contracts/model";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { OrchestrationV2SecurityMode } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
@@ -71,6 +72,10 @@ import {
   withStoredThreadModelOptions,
 } from "../../lib/modelOptions";
 import { textGenerationConfig } from "@t3tools/client-runtime/settings-models";
+import {
+  securityEngagementDirError,
+  type SecurityEngagementDirErrorReason,
+} from "@t3tools/client-runtime/state/security-engagement";
 import { groupModelsBySubProvider } from "@t3tools/client-runtime/providerSubProviders";
 import { applyProviderOptionSelection } from "../../lib/providerOptions";
 import { resolveProviderOptionDescriptors } from "../../lib/providerOptions";
@@ -100,6 +105,8 @@ import { threadAllowsProviderSwitch } from "../../state/thread-provider-switchin
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { threadEnvironment } from "../../state/threads";
+import { ListInputRow } from "../../components/ui/ListInputRow";
 import { useNewTaskFlow } from "./new-task-flow-provider";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import {
@@ -276,6 +283,7 @@ function SwitchRow(props: {
   readonly value: boolean;
   readonly onValueChange: (value: boolean) => void;
   readonly isLast: boolean;
+  readonly disabled?: boolean;
 }) {
   return (
     <View
@@ -284,11 +292,18 @@ function SwitchRow(props: {
         !props.isLast && "border-b border-border-subtle",
       )}
     >
-      <Text className="shrink text-base text-foreground" numberOfLines={1}>
+      <Text
+        className={cn(
+          "shrink text-base",
+          props.disabled ? "text-foreground-muted" : "text-foreground",
+        )}
+        numberOfLines={1}
+      >
         {props.label}
       </Text>
       <ThemedSwitch
         accessibilityLabel={props.label}
+        disabled={props.disabled}
         onValueChange={props.onValueChange}
         value={props.value}
       />
@@ -315,6 +330,9 @@ type ThreadSettingsSessionProps = {
   /** Left out where only a model is chosen. */
   readonly runtimeMode?: RuntimeMode;
   readonly onUpdateRuntimeMode?: (mode: RuntimeMode) => void;
+  /** The thread's current security-engagement state; only wired for an existing server thread. */
+  readonly securityMode?: OrchestrationV2SecurityMode | null;
+  readonly onUpdateSecurityMode?: (value: OrchestrationV2SecurityMode | null) => void;
   /** Lists only models that can write text such as titles. */
   readonly textGeneration?: boolean;
   /** A first row for choosing no model. */
@@ -344,6 +362,9 @@ type ThreadSettingsSessionValue = {
   readonly runtimeMode: RuntimeMode | undefined;
   readonly runtimeModeChoices: ReadonlyArray<RuntimeModeChoice>;
   readonly onUpdateRuntimeMode: ((mode: RuntimeMode) => void) | undefined;
+  readonly securityMode: OrchestrationV2SecurityMode | null | undefined;
+  readonly supportsSecurityMode: boolean;
+  readonly onUpdateSecurityMode: ((value: OrchestrationV2SecurityMode | null) => void) | undefined;
   readonly noModel: NoModelChoice | undefined;
   readonly displayedDescriptors: ReadonlyArray<ProviderOptionDescriptor>;
   readonly promptTraits: ReturnType<typeof getPromptControlledTraits>;
@@ -623,6 +644,9 @@ function ThreadSettingsSessionProvider(
     runtimeMode: compatibleRuntimeMode,
     runtimeModeChoices,
     onUpdateRuntimeMode: props.onUpdateRuntimeMode,
+    securityMode: props.securityMode,
+    supportsSecurityMode: appliedModel?.supportsSecurityMode ?? false,
+    onUpdateSecurityMode: props.onUpdateSecurityMode,
     noModel: props.noModel && {
       ...props.noModel,
       onSelect: () => {
@@ -1002,7 +1026,7 @@ function ThreadSettingsOptionsItem(props: {
         {session.runtimeMode === undefined ? null : (
           <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
             <OptionMenu
-              isLast
+              isLast={session.onUpdateSecurityMode === undefined}
               label={gt({ context: "agent permission mode setting" })`Runtime`}
               value={(() => {
                 const label = session.runtimeModeChoices.find(
@@ -1021,8 +1045,74 @@ function ThreadSettingsOptionsItem(props: {
             />
           </Animated.View>
         )}
+        {session.onUpdateSecurityMode === undefined ? null : <SecurityEngagementSection />}
       </Animated.View>
     </View>
+  );
+}
+
+function SecurityEngagementSection() {
+  const gt = useGT();
+  const session = useThreadSettingsSession();
+  const onUpdate = session.onUpdateSecurityMode;
+  const [enabled, setEnabled] = useState(session.securityMode != null);
+  const [engagementDir, setEngagementDir] = useState(session.securityMode?.engagementDir ?? "");
+  const supported = session.supportsSecurityMode;
+
+  const commit = (value: string) => {
+    const trimmed = value.trim();
+    if (securityEngagementDirError(trimmed) !== undefined) return;
+    onUpdate?.({ engagementDir: trimmed });
+  };
+
+  const errorMessage = (reason: SecurityEngagementDirErrorReason): string => {
+    switch (reason) {
+      case "blank":
+        return gt`Enter a directory inside the project for this engagement.`;
+      case "absolute":
+        return gt`Use a path relative to the project, not an absolute path.`;
+      case "escapes":
+        return gt`The directory must stay inside the project.`;
+    }
+  };
+
+  const reason = enabled ? securityEngagementDirError(engagementDir) : undefined;
+
+  return (
+    <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
+      <SwitchRow
+        isLast={!enabled}
+        disabled={!supported}
+        label={gt({ context: "security engagement thread setting" })`Security engagement`}
+        value={enabled}
+        onValueChange={(next) => {
+          setEnabled(next);
+          if (!next) {
+            onUpdate?.(null);
+            return;
+          }
+          commit(engagementDir);
+        }}
+      />
+      {enabled ? (
+        <View className="border-t border-border-subtle">
+          <ListInputRow
+            label={gt({ context: "security engagement directory field" })`Directory`}
+            accessibilityLabel={gt`Engagement directory`}
+            value={engagementDir}
+            keyboard="verbatim"
+            placeholder="engagements/acme/2027-audit"
+            onChangeText={setEngagementDir}
+            onEndEditing={commit}
+            onSubmit={commit}
+            returnKeyType="done"
+          />
+          {reason === undefined ? null : (
+            <Text className="px-4 pb-3 text-sm text-danger">{errorMessage(reason)}</Text>
+          )}
+        </View>
+      ) : null}
+    </Animated.View>
   );
 }
 
@@ -1391,6 +1481,10 @@ export function ExistingThreadSettingsRouteScreen({
   const draftSettings = useComposerDraftSettings(draftKey);
   const threadDraftSettings = useComposerDraftSettings(threadKey);
   const prompt = useComposerDraft(draftKey).text;
+  const setThreadSecurityMode = useAtomCommand(threadEnvironment.setSecurityMode, {
+    label: "set thread security mode",
+    reportFailure: true,
+  });
 
   if (!selectedThread) {
     return <View className="flex-1 bg-sheet" />;
@@ -1441,6 +1535,13 @@ export function ExistingThreadSettingsRouteScreen({
       }}
       runtimeMode={threadDraftSettings.runtimeMode ?? selectedThread.runtimeMode}
       onUpdateRuntimeMode={(runtimeMode) => updateComposerDraftSettings(threadKey, { runtimeMode })}
+      securityMode={selectedThread.securityMode}
+      onUpdateSecurityMode={(securityMode) =>
+        setThreadSecurityMode({
+          environmentId: selectedThread.environmentId,
+          input: { threadId: selectedThread.id, securityMode },
+        })
+      }
       onClose={() => navigation.goBack()}
     />
   );

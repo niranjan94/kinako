@@ -35,6 +35,7 @@ import {
 import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
 import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { OrchestrationV2SecurityMode } from "@t3tools/contracts/orchestrationV2";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
 import { draftModelPickMatchesThread, modelSelectionsEqual } from "@t3tools/shared/model";
@@ -380,6 +381,20 @@ export function reconcileAnswerModel(ref: ThreadRef, pick: ModelSelection, seque
 /** The permissions the next message runs with; the server records them on the turn. */
 export function setComposerRuntimeMode(ref: ThreadRef, runtimeMode: RuntimeMode) {
   updateComposerSettings(ref, (current) => ({ ...current, runtimeMode }));
+}
+
+/**
+ * Enables or disables the thread's security engagement. Unlike runtime mode this is saved on the
+ * thread at once, since the server enforces it for the whole engagement rather than per message.
+ */
+export function setComposerSecurityMode(
+  ref: ThreadRef,
+  securityMode: OrchestrationV2SecurityMode | null,
+) {
+  return runAtomCommand(appAtomRegistry, threadEnvironment.setSecurityMode, {
+    environmentId: ref.environmentId,
+    input: { threadId: ref.threadId, securityMode },
+  });
 }
 
 const BUSY_THREAD_STATUSES: ReadonlySet<string> = new Set([
