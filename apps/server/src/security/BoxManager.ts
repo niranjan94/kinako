@@ -190,6 +190,17 @@ const make = Effect.gen(function* () {
       yield* Effect.logInfo(`Pulled prebuilt security box image ${SECURITY_BOX_REMOTE_IMAGE}.`);
       return;
     }
+    // Packaged installs (CLI/desktop) ship no build context, so the build fallback only works from a
+    // source checkout. When the context is missing, the real failure is that the registry image was
+    // unreachable; report that rather than a confusing docker build error.
+    const hasBuildContext = yield* fs
+      .exists(NodePath.join(SECURITY_BOX_CONTEXT_DIR, "Dockerfile"))
+      .pipe(Effect.orElseSucceed(() => false));
+    if (!hasBuildContext)
+      return yield* new BoxUnavailableError({
+        reason: "image_build_failed",
+        detail: `could not pull ${SECURITY_BOX_REMOTE_IMAGE} and this install has no build context to fall back to; the registry image must be reachable.`,
+      });
     yield* Effect.logInfo(
       `Building security box image ${SECURITY_BOX_IMAGE} locally; first build is slow.`,
     );

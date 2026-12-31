@@ -147,7 +147,7 @@ export const SecurityProxyInput = Schema.Struct({
       "start: launch the intercepting proxy and trust its per-engagement CA inside the box. status: report whether it is running and its address. stop: stop it. requests: list the HTTP requests captured so far.",
   }),
   limit: Schema.optional(
-    Schema.Int.check(Schema.isGreaterThanOrEqualTo(1), Schema.isLessThanOrEqualTo(1000)).annotate({
+    Schema.Int.check(Schema.isGreaterThanOrEqualTo(1), Schema.isLessThanOrEqualTo(200)).annotate({
       description: 'Most recent captured requests to return, for action "requests" (default 100).',
     }),
   ),

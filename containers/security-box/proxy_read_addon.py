@@ -8,11 +8,15 @@ class KinakoFlowReader:
     def response(self, flow):
         request = flow.request
         response = flow.response
+        # Cap the URL so a row stays small and a bounded number of rows fits the reader's byte cap.
+        url = request.pretty_url
+        if len(url) > 2048:
+            url = url[:2048]
         print(
             json.dumps(
                 {
                     "method": request.method,
-                    "url": request.pretty_url,
+                    "url": url,
                     "host": request.pretty_host,
                     "status": response.status_code if response is not None else None,
                     "contentType": (

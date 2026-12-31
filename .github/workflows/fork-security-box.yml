@@ -48,6 +48,14 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      # A published tag is immutable by policy: changing the box must bump SECURITY_BOX_IMAGE_VERSION
+      # so cached and fresh installs never diverge on the same tag. Refuse to overwrite an existing one.
+      - name: Refuse to overwrite an existing version tag
+        run: |
+          if docker manifest inspect "${IMAGE}:${{ steps.ver.outputs.version }}" >/dev/null 2>&1; then
+            echo "::error::${IMAGE}:${{ steps.ver.outputs.version }} already exists. Bump SECURITY_BOX_IMAGE_VERSION in apps/server/src/security/BoxManager.ts before publishing a box change."
+            exit 1
+          fi
       - name: Build and push the multi-arch image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
