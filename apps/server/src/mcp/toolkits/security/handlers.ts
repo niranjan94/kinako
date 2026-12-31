@@ -126,6 +126,19 @@ const findingFromEvents = (
     : undefined;
 };
 
+// Normalizes to an absolute http(s) URL, or undefined. Pure so it stays out of the Effect generator.
+const parseHttpUrl = (raw: string): string | undefined => {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return undefined;
+  }
+  return parsed.protocol === "http:" || parsed.protocol === "https:"
+    ? parsed.toString()
+    : undefined;
+};
+
 const handlers = {
   security_shell: McpToolAccess.actsAsCaller((input: SecurityShellInput) =>
     Effect.gen(function* () {
@@ -353,16 +366,26 @@ const handlers = {
           code: "invalid_request",
           message: 'action "navigate" requires a url.',
         });
+      // Normalize to an absolute http(s) URL. This rejects a file:// URL and a value Chromium would
+      // read as a command-line switch (a leading '-' is not a valid absolute URL), so only a real
+      // web address reaches the browser.
+      const url = parseHttpUrl(input.url);
+      if (url === undefined)
+        return yield* new SecurityMcpFailure({
+          code: "invalid_request",
+          message: "navigate requires an absolute http or https URL.",
+        });
+
       const { handle } = yield* acquireEngagementBox();
       const boxes = yield* BoxManagerModule.BoxManager;
       const proxy = yield* BoxProxyModule.BoxProxy;
       yield* proxy.start(handle).pipe(Effect.mapError(asProxyFailure));
 
       const now = yield* Clock.currentTimeMillis;
-      const screenshotPath = `/workspace/.proxy/screenshots/page-${now}.png`;
+      // Screenshots are container-private too, off the /workspace bind mount.
+      const screenshotPath = `/app/proxy/screenshots/page-${now}.png`;
       const budgetMs = Math.max(1, Math.min(input.timeoutSeconds ?? 20, 120)) * 1000;
       const execTimeout = Duration.millis(budgetMs + 15_000);
-      const url = input.url;
       const chromium = (last: string): ReadonlyArray<string> => [
         "chromium",
         "--headless=new",
@@ -377,21 +400,27 @@ const handlers = {
       ];
 
       yield* boxes
-        .exec(handle, ["bash", "-c", "mkdir -p /workspace/.proxy/screenshots"], {
+        .exec(handle, ["bash", "-c", "mkdir -p /app/proxy/screenshots"], {
           timeout: Duration.seconds(15),
         })
         .pipe(Effect.mapError(asFailure));
       const dom = yield* boxes
         .exec(handle, chromium("--dump-dom"), { timeout: execTimeout, maxOutputBytes: 256 * 1024 })
         .pipe(Effect.mapError(asFailure));
-      yield* boxes
+      if (dom.code !== 0)
+        return yield* new SecurityMcpFailure({
+          code: "browser_error",
+          message: `the page could not be loaded: ${dom.stderr.slice(-500)}`,
+        });
+      const shot = yield* boxes
         .exec(handle, chromium(`--screenshot=${screenshotPath}`), { timeout: execTimeout })
         .pipe(Effect.mapError(asFailure));
 
       return {
         action: input.action,
         url,
-        screenshotPath,
+        // Only claim a screenshot when the capture actually succeeded.
+        ...(shot.code === 0 ? { screenshotPath } : {}),
         excerpt: dom.stdout.slice(0, 4_000),
       } satisfies SecurityBrowserResult;
     }),

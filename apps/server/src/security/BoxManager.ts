@@ -170,20 +170,25 @@ const make = Effect.gen(function* () {
       timeout: INSPECT_TIMEOUT,
     });
     if (present.code === 0) return;
-    // Prefer a prebuilt image from GHCR so first use is a pull, not a 30-minute Kali build. A pull
-    // failure (offline, or the published tag is behind this checkout's Dockerfile) is not an error:
-    // fall through to the local build, which stays correct because both are keyed on the version.
-    const pulled = yield* docker(["pull", SECURITY_BOX_REMOTE_IMAGE], {
+    // Prefer a prebuilt image from GHCR so first use is a pull, not a 30-minute Kali build. Any pull
+    // or tag failure (offline, a timeout, or a missing/private tag because the published image is
+    // behind this checkout's Dockerfile) is not fatal: fall through to the local build, which stays
+    // correct because both the pull and the build are keyed on the same version.
+    const pulledOk = yield* docker(["pull", SECURITY_BOX_REMOTE_IMAGE], {
       timeout: IMAGE_PULL_TIMEOUT,
-    });
-    if (pulled.code === 0) {
-      const tagged = yield* docker(["tag", SECURITY_BOX_REMOTE_IMAGE, SECURITY_BOX_IMAGE], {
-        timeout: INSPECT_TIMEOUT,
-      });
-      if (tagged.code === 0) {
-        yield* Effect.logInfo(`Pulled prebuilt security box image ${SECURITY_BOX_REMOTE_IMAGE}.`);
-        return;
-      }
+    }).pipe(
+      Effect.flatMap((pulled) =>
+        pulled.code === 0
+          ? docker(["tag", SECURITY_BOX_REMOTE_IMAGE, SECURITY_BOX_IMAGE], {
+              timeout: INSPECT_TIMEOUT,
+            }).pipe(Effect.map((tagged) => tagged.code === 0))
+          : Effect.succeed(false),
+      ),
+      Effect.orElseSucceed(() => false),
+    );
+    if (pulledOk) {
+      yield* Effect.logInfo(`Pulled prebuilt security box image ${SECURITY_BOX_REMOTE_IMAGE}.`);
+      return;
     }
     yield* Effect.logInfo(
       `Building security box image ${SECURITY_BOX_IMAGE} locally; first build is slow.`,
@@ -198,10 +203,18 @@ const make = Effect.gen(function* () {
       });
   });
 
-  const isRunning = (containerName: string) =>
-    docker(["inspect", "-f", "{{.State.Running}}", containerName], {
+  // Reusable only when it is running AND was started from the current image version. A leftover
+  // container from an older version (e.g. after an unclean shutdown) has the same version-independent
+  // name, so without the image check a v1 box could keep serving a v2 client; a mismatch here makes
+  // ensureBox remove and recreate it from the current image.
+  const isReusableBox = (containerName: string) =>
+    docker(["inspect", "-f", "{{.State.Running}} {{.Config.Image}}", containerName], {
       timeout: INSPECT_TIMEOUT,
-    }).pipe(Effect.map((result) => result.code === 0 && result.stdout.trim() === "true"));
+    }).pipe(
+      Effect.map(
+        (result) => result.code === 0 && result.stdout.trim() === `true ${SECURITY_BOX_IMAGE}`,
+      ),
+    );
 
   const resolve = (box: EngagementBox) =>
     resolveEngagementDir(box.workspaceRoot, box.engagementDir).pipe(
@@ -270,7 +283,7 @@ const make = Effect.gen(function* () {
     return yield* lock.withLock(
       containerName,
       Effect.gen(function* () {
-        if (!(yield* isRunning(containerName)))
+        if (!(yield* isReusableBox(containerName)))
           yield* startContainer(box, resolvedDir, containerName);
         yield* touch(containerName);
         return { containerName } satisfies BoxHandle;

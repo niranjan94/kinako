@@ -21,7 +21,9 @@ const PROXY_SESSION = "kinako-proxy";
 const PROXY_CONFDIR = "/app/proxy";
 /** Public CA cert inside the box, already trusted there, for a browser or tool to use. */
 export const PROXY_CA_CERT = `${PROXY_CONFDIR}/mitmproxy-ca-cert.pem`;
-const PROXY_FLOWS = "/workspace/.proxy/flows";
+// Raw flows hold decrypted traffic (cookies, auth headers), so they stay in container-private
+// storage, never on the /workspace bind mount, which may be git-tracked.
+const PROXY_FLOWS = `${PROXY_CONFDIR}/flows`;
 const PROXY_READ_ADDON = "/app/proxy_read_addon.py";
 
 const EXEC_TIMEOUT = Duration.seconds(30);
@@ -118,9 +120,16 @@ const make = Effect.gen(function* () {
       ].join(" && "),
     );
 
+  const killSession = (handle: BoxHandle) =>
+    boxes
+      .exec(handle, ["tmux", "kill-session", "-t", PROXY_SESSION], { timeout: EXEC_TIMEOUT })
+      .pipe(Effect.ignore);
+
   const start: BoxProxyShape["start"] = Effect.fn("BoxProxy.start")(function* (handle) {
+    // A live session always means a successfully trusted proxy: any start that fails to mint or
+    // trust the CA kills the session below, so a surviving one cannot be running-but-untrusted.
     if (yield* isRunning(handle)) return { running: true };
-    yield* sh(handle, `mkdir -p ${PROXY_CONFDIR} /workspace/.proxy`);
+    yield* sh(handle, `mkdir -p ${PROXY_CONFDIR}`);
     const launch = yield* sh(
       handle,
       `tmux new-session -d -s ${PROXY_SESSION} "mitmdump --quiet --set confdir=${PROXY_CONFDIR} ` +
@@ -130,12 +139,17 @@ const make = Effect.gen(function* () {
       return yield* new BoxProxyError({
         detail: `could not start the proxy: ${launch.stderr.slice(-500)}`,
       });
-    yield* waitForCa(handle);
-    const trusted = yield* trustCa(handle);
-    if (trusted.code !== 0)
-      return yield* new BoxProxyError({
-        detail: `could not trust the proxy CA: ${trusted.stderr.slice(-500)}`,
-      });
+    const bringUp = Effect.gen(function* () {
+      yield* waitForCa(handle);
+      const trusted = yield* trustCa(handle);
+      if (trusted.code !== 0)
+        return yield* new BoxProxyError({
+          detail: `could not trust the proxy CA: ${trusted.stderr.slice(-500)}`,
+        });
+    });
+    // Tear the session down on any failure so a retried start begins from a clean state rather than
+    // reusing an untrusted proxy.
+    yield* bringUp.pipe(Effect.onError(() => killSession(handle)));
     return { running: true };
   });
 
@@ -143,13 +157,14 @@ const make = Effect.gen(function* () {
     isRunning(handle).pipe(Effect.map((running) => ({ running })));
 
   const stop: BoxProxyShape["stop"] = Effect.fn("BoxProxy.stop")(function* (handle) {
-    yield* boxes
-      .exec(handle, ["tmux", "kill-session", "-t", PROXY_SESSION], { timeout: EXEC_TIMEOUT })
-      .pipe(Effect.ignore);
+    yield* killSession(handle);
+    if (yield* isRunning(handle))
+      return yield* new BoxProxyError({ detail: "the proxy could not be stopped." });
     return { running: false };
   });
 
-  // Reads a possibly large flow dump through the read-side addon, so the exec output is capped.
+  // Reads the flow dump through the read-side addon and keeps the newest `limit` lines with tail,
+  // so a bounded, oldest-dropped tail is returned rather than a byte-truncated head of old flows.
   const requests: BoxProxyShape["requests"] = Effect.fn("BoxProxy.requests")(
     function* (handle, limit) {
       const read = yield* boxes.exec(
@@ -157,7 +172,7 @@ const make = Effect.gen(function* () {
         [
           "bash",
           "-c",
-          `test -f ${PROXY_FLOWS} && mitmdump -q -n -r ${PROXY_FLOWS} -s ${PROXY_READ_ADDON} 2>/dev/null || true`,
+          `test -f ${PROXY_FLOWS} && mitmdump -q -n -r ${PROXY_FLOWS} -s ${PROXY_READ_ADDON} 2>/dev/null | tail -n ${limit} || true`,
         ],
         { timeout: READ_TIMEOUT, maxOutputBytes: READ_MAX_BYTES },
       );
@@ -168,7 +183,7 @@ const make = Effect.gen(function* () {
         const parsed = parseCapturedLine(trimmed);
         if (parsed !== undefined) captured.push(parsed);
       }
-      return limit >= captured.length ? captured : captured.slice(captured.length - limit);
+      return captured;
     },
   );
 

@@ -27,4 +27,10 @@ describe("securityEngagementDirError", () => {
     expect(securityEngagementDirError("a/../../b")).toBe("escapes");
     expect(securityEngagementDirError("a\\..\\..\\b")).toBe("escapes");
   });
+
+  it("rejects a path that resolves to the project root itself", () => {
+    expect(securityEngagementDirError(".")).toBe("escapes");
+    expect(securityEngagementDirError("a/..")).toBe("escapes");
+    expect(securityEngagementDirError("./.")).toBe("escapes");
+  });
 });

@@ -24,5 +24,7 @@ export const securityEngagementDirError = (
       depth += 1;
     }
   }
+  // Depth 0 (`.`, `a/..`) resolves to the project root itself; the box needs a strict subdirectory.
+  if (depth === 0) return "escapes";
   return undefined;
 };
