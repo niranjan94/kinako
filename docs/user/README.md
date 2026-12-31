@@ -67,7 +67,6 @@ To work from a [phone or browser](./remote-access.md), run `kinako up` on that c
 ### Remote, mobile & integrations
 
 - [Remote access, public routes, iroh, SSH, guest links and moving threads](./remote-access.md)
-- [T3 Connect troubleshooting](./t3-connect-troubleshooting.md) (upstream T3 Code's service, not included in Kinako)
 - [Home Screen widgets](./home-screen-widgets.md)
 - [Connect outside agents over MCP](./outside-agents.md)
 - [Secrets and headless 1Password](./secrets.md)

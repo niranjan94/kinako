@@ -165,6 +165,8 @@ The Claude driver has no `accountConfigPath` for a hub instance (`hubModels`). E
 
 `selectedSettingsRow.ts` in `apps/mobile-nitro` and `settings-navigation.ts` in `apps/mobile` map each settings page to its sidebar row. The fork's iroh page belongs to Access.
 
+The fork has no `docs/user/t3-connect-troubleshooting.md`: keep it deleted. `t3ConnectTroubleshootingUrl` links upstream's copy, and the mentions in `ci.yml`, `ci-changes.cjs` and `check-changed.ts` are harmless. `docs/user/prompt-links.md` uses `kinako://new` examples, since released builds have no hosted app.
+
 Upstream's guides use `--home-dir .t3` and `--base-dir .t3` for the worktree-local home. In Kinako it is `.kinako`, in `AGENTS.md`, the test skills and `docs/operations`.
 
 `ThreadTerminalDrawer` has a fork `view` prop (a panel shown in place of the terminals), so upstream locals named `view` in that component need another name.

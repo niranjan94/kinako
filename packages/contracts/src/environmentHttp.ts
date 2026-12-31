@@ -466,7 +466,7 @@ export function formatConnectReachable(
   ].join(" · ");
 }
 
-/** Sections of docs/user/t3-connect-troubleshooting.md (GitHub heading anchors). */
+/** Sections of upstream's docs/user/t3-connect-troubleshooting.md (GitHub heading anchors); the fork has no copy. */
 const T3_CONNECT_TROUBLESHOOTING_SECTIONS = [
   "the-hosts-tunnel-is-offline",
   "port-7844-is-blocked-on-the-host",
