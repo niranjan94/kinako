@@ -18,7 +18,7 @@ import {
 } from "@t3tools/client-runtime/runtime-mode-choices";
 import { textGenerationConfig } from "@t3tools/client-runtime/settings-models";
 import { pinnedQueuedEditModel } from "@t3tools/client-runtime/queued-run-edit";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { atomCommandFailureMessage, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   securityEngagementDirError,
   type SecurityEngagementDirErrorReason,
@@ -1114,9 +1114,17 @@ function ModelPickerContent() {
         if (selection) applySelection(withOption(selection, id, value));
       },
       setRuntimeMode: applyRuntimeMode,
-      setSecurityMode: (value) => {
+      // The row's shown state follows the committed thread value, so a rejected change leaves it
+      // correct; surface the server's message so the user learns the change did not take.
+      setSecurityMode: async (value) => {
         if (target === null || isDraftTarget(target)) return;
-        void setComposerSecurityMode(target, value);
+        const result = await setComposerSecurityMode(target, value);
+        if (result._tag !== "Success") {
+          alert(
+            m(msg({ context: "security engagement thread setting" })`Security engagement`),
+            atomCommandFailureMessage(result, m),
+          );
+        }
       },
     };
   });

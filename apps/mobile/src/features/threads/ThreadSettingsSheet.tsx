@@ -33,6 +33,7 @@ import { useNavigation, type StaticScreenProps } from "@react-navigation/native"
 import { type NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { atomCommandFailureMessage } from "@t3tools/client-runtime/state/runtime";
 import {
   createContext,
   use,
@@ -311,6 +312,11 @@ function SwitchRow(props: {
   );
 }
 
+/** The outcome of a security-mode change: a failure carries the message to surface. */
+type SecurityModeUpdateOutcome =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly message: string };
+
 type ThreadSettingsSessionProps = {
   readonly environmentId: EnvironmentId | null;
   readonly projectId: ProjectId | null;
@@ -332,7 +338,9 @@ type ThreadSettingsSessionProps = {
   readonly onUpdateRuntimeMode?: (mode: RuntimeMode) => void;
   /** The thread's current security-engagement state; only wired for an existing server thread. */
   readonly securityMode?: OrchestrationV2SecurityMode | null;
-  readonly onUpdateSecurityMode?: (value: OrchestrationV2SecurityMode | null) => void;
+  readonly onUpdateSecurityMode?: (
+    value: OrchestrationV2SecurityMode | null,
+  ) => Promise<SecurityModeUpdateOutcome>;
   /** Lists only models that can write text such as titles. */
   readonly textGeneration?: boolean;
   /** A first row for choosing no model. */
@@ -364,7 +372,9 @@ type ThreadSettingsSessionValue = {
   readonly onUpdateRuntimeMode: ((mode: RuntimeMode) => void) | undefined;
   readonly securityMode: OrchestrationV2SecurityMode | null | undefined;
   readonly supportsSecurityMode: boolean;
-  readonly onUpdateSecurityMode: ((value: OrchestrationV2SecurityMode | null) => void) | undefined;
+  readonly onUpdateSecurityMode:
+    | ((value: OrchestrationV2SecurityMode | null) => Promise<SecurityModeUpdateOutcome>)
+    | undefined;
   readonly noModel: NoModelChoice | undefined;
   readonly displayedDescriptors: ReadonlyArray<ProviderOptionDescriptor>;
   readonly promptTraits: ReturnType<typeof getPromptControlledTraits>;
@@ -1055,14 +1065,45 @@ function SecurityEngagementSection() {
   const gt = useGT();
   const session = useThreadSettingsSession();
   const onUpdate = session.onUpdateSecurityMode;
-  const [enabled, setEnabled] = useState(session.securityMode != null);
-  const [engagementDir, setEngagementDir] = useState(session.securityMode?.engagementDir ?? "");
   const supported = session.supportsSecurityMode;
+  const committed = session.securityMode ?? null;
+  const committedEnabled = committed != null;
+  const committedDir = committed?.engagementDir ?? "";
+  // The directory text is held locally while editing. The switch's shown state follows the
+  // committed value, with an optimistic override only while a change is in flight: the server can
+  // reject the change when the thread has unfinished work, so the toggle must not claim a state it
+  // did not confirm.
+  const [engagementDir, setEngagementDir] = useState(committedDir);
+  const [override, setOverride] = useState<boolean | null>(null);
+  const [pending, setPending] = useState(false);
+  // Once the committed value matches the optimistic override, drop it without a flicker.
+  if (override !== null && override === committedEnabled) setOverride(null);
+  const enabled = override ?? committedEnabled;
+
+  const dispatch = async (value: OrchestrationV2SecurityMode | null) => {
+    if (!onUpdate) return;
+    setPending(true);
+    setOverride(value != null);
+    const result = await onUpdate(value);
+    setPending(false);
+    // On success the committed value catches up and the render-time reconcile drops the override;
+    // on failure revert to the committed value and surface the server's message.
+    if (!result.ok) {
+      setOverride(null);
+      setEngagementDir(session.securityMode?.engagementDir ?? "");
+      if (result.message.length > 0) {
+        Dialog.alert(
+          gt({ context: "security engagement thread setting" })`Security engagement`,
+          result.message,
+        );
+      }
+    }
+  };
 
   const commit = (value: string) => {
     const trimmed = value.trim();
     if (securityEngagementDirError(trimmed) !== undefined) return;
-    onUpdate?.({ engagementDir: trimmed });
+    if (trimmed !== committedDir) void dispatch({ engagementDir: trimmed });
   };
 
   const errorMessage = (reason: SecurityEngagementDirErrorReason): string => {
@@ -1082,16 +1123,18 @@ function SecurityEngagementSection() {
     <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
       <SwitchRow
         isLast={!enabled}
-        disabled={!supported}
+        disabled={!supported || pending}
         label={gt({ context: "security engagement thread setting" })`Security engagement`}
         value={enabled}
         onValueChange={(next) => {
-          setEnabled(next);
-          if (!next) {
-            onUpdate?.(null);
+          if (next) {
+            // Reveal the directory field; nothing is sent until a valid path is confirmed.
+            setOverride(true);
             return;
           }
-          commit(engagementDir);
+          setEngagementDir("");
+          if (committed != null) void dispatch(null);
+          else setOverride(null);
         }}
       />
       {enabled ? (
@@ -1483,7 +1526,7 @@ export function ExistingThreadSettingsRouteScreen({
   const prompt = useComposerDraft(draftKey).text;
   const setThreadSecurityMode = useAtomCommand(threadEnvironment.setSecurityMode, {
     label: "set thread security mode",
-    reportFailure: true,
+    reportFailure: false,
   });
 
   if (!selectedThread) {
@@ -1536,12 +1579,15 @@ export function ExistingThreadSettingsRouteScreen({
       runtimeMode={threadDraftSettings.runtimeMode ?? selectedThread.runtimeMode}
       onUpdateRuntimeMode={(runtimeMode) => updateComposerDraftSettings(threadKey, { runtimeMode })}
       securityMode={selectedThread.securityMode}
-      onUpdateSecurityMode={(securityMode) =>
-        setThreadSecurityMode({
+      onUpdateSecurityMode={async (securityMode) => {
+        const result = await setThreadSecurityMode({
           environmentId: selectedThread.environmentId,
           input: { threadId: selectedThread.id, securityMode },
-        })
-      }
+        });
+        return AsyncResult.isSuccess(result)
+          ? { ok: true }
+          : { ok: false, message: atomCommandFailureMessage(result, m) };
+      }}
       onClose={() => navigation.goBack()}
     />
   );

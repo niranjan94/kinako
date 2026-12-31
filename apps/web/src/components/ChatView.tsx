@@ -210,6 +210,7 @@ import { useStore } from "zustand";
 import { shallow } from "zustand/vanilla/shallow";
 import { useShallow } from "zustand/react/shallow";
 import {
+  atomCommandFailureMessage,
   isAtomCommandInterrupted,
   mapAtomCommandResult,
   runAtomCommand,
@@ -377,7 +378,10 @@ import {
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
-import type { ComposerSecurityModeControl } from "./chat/ComposerFooterControls";
+import type {
+  ComposerSecurityModeControl,
+  SecurityModeChangeResult,
+} from "./chat/ComposerFooterControls";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
@@ -2468,12 +2472,18 @@ export default function ChatView(props: ChatViewProps) {
   const securityFindingsSurfaceAvailable =
     isServerThread && activeThreadId !== null && activeThreadShell?.securityMode != null;
   const onSecurityModeChangeStable = useStableCallback(
-    (securityMode: { readonly engagementDir: string } | null) => {
-      if (activeThreadId === null) return;
-      void setThreadSecurityMode({
+    async (
+      securityMode: { readonly engagementDir: string } | null,
+    ): Promise<SecurityModeChangeResult> => {
+      // The control is only wired on a server thread, so this guard is effectively unreachable.
+      if (activeThreadId === null) return { ok: false, message: "" };
+      const result = await setThreadSecurityMode({
         environmentId,
         input: { threadId: activeThreadId, securityMode },
       });
+      return AsyncResult.isSuccess(result)
+        ? { ok: true }
+        : { ok: false, message: atomCommandFailureMessage(result, messages) };
     },
   );
   const securityModeControl: ComposerSecurityModeControl | undefined =

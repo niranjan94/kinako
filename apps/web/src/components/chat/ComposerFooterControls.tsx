@@ -207,28 +207,44 @@ export function ComposerPermissionsSection(props: {
   );
 }
 
+/** The outcome of a security-mode change: a failure carries the message to surface. */
+export type SecurityModeChangeResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly message: string };
+
 /** A thread's security-engagement control: the current directory, why it is blocked, and how to set it. */
 export type ComposerSecurityModeControl = {
   /** The current engagement directory, or null when security mode is off. */
   readonly engagementDir: string | null;
   /** Set when the provider cannot run security mode: disables the control and names why. */
   readonly disabledReason: string | undefined;
-  readonly onChange: (securityMode: { readonly engagementDir: string } | null) => void;
+  /** Awaited so the toggle can revert and surface the error when the server rejects the change. */
+  readonly onChange: (
+    securityMode: { readonly engagementDir: string } | null,
+  ) => Promise<SecurityModeChangeResult>;
 };
 
 /**
- * The security-engagement toggle, shown beside Permissions on a server thread. Turning it on reveals
- * a directory field; the engagement enables once a valid project-relative path is confirmed, and
- * turning it off disables immediately. The popup remounts each time it opens, so the local state
- * re-seeds from the thread's committed value.
+ * The security-engagement toggle shown beside Permissions on a server thread. The server can reject
+ * the change while the thread has unfinished work, so the switch follows the thread's committed value:
+ * an optimistic override lasts only while a change is in flight, reverting on failure. The directory
+ * text is held locally while the field is open.
  */
 export function ComposerSecurityModeSection({ control }: { control: ComposerSecurityModeControl }) {
   const gt = useGT();
   const switchId = useId();
   const committedDir = control.engagementDir;
   const disabled = control.disabledReason !== undefined;
-  const [enabled, setEnabled] = useState(committedDir !== null);
+  const committedEnabled = committedDir !== null;
   const [value, setValue] = useState(committedDir ?? "");
+  // Non-null only while the user is editing or a change is in flight; otherwise the switch follows
+  // the committed value, so it never shows a state the server has not confirmed.
+  const [override, setOverride] = useState<boolean | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Once the committed value matches the optimistic override, drop it without a flicker.
+  if (override !== null && override === committedEnabled) setOverride(null);
+  const enabled = override ?? committedEnabled;
   const reason = enabled && !disabled ? securityEngagementDirError(value) : undefined;
   const reasonMessage =
     reason === "blank"
@@ -239,19 +255,38 @@ export function ComposerSecurityModeSection({ control }: { control: ComposerSecu
           ? gt`The directory must stay inside the project.`
           : undefined;
 
+  const dispatch = async (next: { readonly engagementDir: string } | null) => {
+    setPending(true);
+    setError(null);
+    setOverride(next !== null);
+    const result = await control.onChange(next);
+    setPending(false);
+    // On success the committed value catches up and the render-time reconcile drops the override;
+    // on failure revert to the committed value and surface the server's message.
+    if (!result.ok) {
+      setOverride(null);
+      setValue(control.engagementDir ?? "");
+      if (result.message.length > 0) setError(result.message);
+    }
+  };
+
   const commit = () => {
     const trimmed = value.trim();
     if (securityEngagementDirError(trimmed) !== undefined) return;
-    if (trimmed !== committedDir) control.onChange({ engagementDir: trimmed });
+    if (trimmed !== committedDir) void dispatch({ engagementDir: trimmed });
   };
 
   const toggle = (next: boolean) => {
-    if (disabled) return;
-    setEnabled(next);
-    if (!next) {
-      setValue("");
-      if (committedDir !== null) control.onChange(null);
+    if (disabled || pending) return;
+    setError(null);
+    if (next) {
+      // Reveal the directory field; nothing is sent until a valid path is confirmed.
+      setOverride(true);
+      return;
     }
+    setValue("");
+    if (committedDir !== null) void dispatch(null);
+    else setOverride(null);
   };
 
   const row = (
@@ -266,7 +301,7 @@ export function ComposerSecurityModeSection({ control }: { control: ComposerSecu
         id={switchId}
         size="sm"
         checked={enabled}
-        disabled={disabled}
+        disabled={disabled || pending}
         aria-label={gt`Security engagement`}
         onCheckedChange={(checked) => toggle(Boolean(checked))}
       />
@@ -316,6 +351,7 @@ export function ComposerSecurityModeSection({ control }: { control: ComposerSecu
           )}
         </div>
       ) : null}
+      {error !== null ? <span className="text-destructive text-xs">{error}</span> : null}
     </div>
   );
 }
