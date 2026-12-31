@@ -1016,7 +1016,7 @@ const USAGE_IDLE_TTL_MS = 30 * 60_000;
 const USAGE_MAX_STALE_MS = 60_000;
 
 const WRAPPED_UNTIL_MS = Date.parse(WRAPPED_UNTIL);
-const isFinishedWrappedYear = ({ readAt = 0 }: WrappedHistory) => readAt >= WRAPPED_UNTIL_MS;
+export const isFinishedWrappedYear = ({ readAt = 0 }: WrappedHistory) => readAt >= WRAPPED_UNTIL_MS;
 
 const baseUsageSummaryPersistence = persistQuery(UsageSummary);
 const isHourlyUsagePersistenceKey = (key: string) => key.includes('"resolution":"hour"');
@@ -1938,6 +1938,8 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:wrapped-history",
       tag: WS_METHODS.serverGetWrappedHistory,
       persistence: persistQuery(WrappedHistory),
+      refreshIntervalMs: 5 * 60_000,
+      isFinal: isFinishedWrappedYear,
       execute: (input, _emit, saved) =>
         Option.isSome(saved) &&
         isFinishedWrappedYear(saved.value) &&
@@ -1973,7 +1975,8 @@ export function createServerEnvironmentAtoms<R, E>(
                   // Threads that cannot be read now may have been when this year was saved.
                   return rebuilt.pipe(
                     Effect.map((history) =>
-                      history.namesRetired === 1 || history.prompts.length >= old.prompts.length
+                      history.namesRetired === 1 ||
+                      (old.namesRetired !== 1 && history.prompts.length >= old.prompts.length)
                         ? history
                         : old,
                     ),
