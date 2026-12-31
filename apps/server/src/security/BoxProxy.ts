@@ -14,7 +14,7 @@ import { BoxManager, type BoxHandle, type BoxUnavailableError } from "./BoxManag
  * system and NSS stores, so in-box curl and Chromium validate the MITM.
  */
 
-export const PROXY_LISTEN_PORT = 8080;
+const PROXY_LISTEN_PORT = 8080;
 export const PROXY_URL = `http://127.0.0.1:${PROXY_LISTEN_PORT}`;
 
 const PROXY_SESSION = "kinako-proxy";
