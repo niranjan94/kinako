@@ -377,6 +377,7 @@ import {
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
+import type { ComposerSecurityModeControl } from "./chat/ComposerFooterControls";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
@@ -669,6 +670,9 @@ export default function ChatView(props: ChatViewProps) {
     reportFailure: false,
   });
   const setThreadInteractionMode = useOrchestrationCommand(threadEnvironment.setInteractionMode, {
+    reportFailure: false,
+  });
+  const setThreadSecurityMode = useOrchestrationCommand(threadEnvironment.setSecurityMode, {
     reportFailure: false,
   });
   const startThreadTurn = useOrchestrationCommand(threadEnvironment.startTurn, {
@@ -2463,6 +2467,26 @@ export default function ChatView(props: ChatViewProps) {
       }));
   const securityFindingsSurfaceAvailable =
     isServerThread && activeThreadId !== null && activeThreadShell?.securityMode != null;
+  const onSecurityModeChangeStable = useStableCallback(
+    (securityMode: { readonly engagementDir: string } | null) => {
+      if (activeThreadId === null) return;
+      void setThreadSecurityMode({
+        environmentId,
+        input: { threadId: activeThreadId, securityMode },
+      });
+    },
+  );
+  // The provider's security-mode support is not on the client snapshot, so the control cannot
+  // pre-disable here; the server rejects an unsupported provider. Once the snapshot carries it,
+  // set disabledReason to gt`This provider does not support security engagements.` when not true.
+  const securityModeControl: ComposerSecurityModeControl | undefined =
+    isServerThread && activeThreadShell
+      ? {
+          engagementDir: activeThreadShell.securityMode?.engagementDir ?? null,
+          disabledReason: undefined,
+          onChange: onSecurityModeChangeStable,
+        }
+      : undefined;
   // Built only from hook outputs that keep their identity, so the compiler reuses the map and
   // timeline rows skip a render each time this view does.
   let subagentRequests: ReadonlyMap<ThreadId, "approval" | "user_input"> | undefined;
@@ -4805,6 +4829,7 @@ export default function ChatView(props: ChatViewProps) {
                                 onOpenProviderSetup={openProviderSetupStable}
                                 getModelDisabledReason={getModelDisabledReason}
                                 handleRuntimeModeChange={handleRuntimeModeChangeStable}
+                                {...(securityModeControl ? { securityModeControl } : {})}
                                 focusComposer={focusComposerStable}
                                 scheduleComposerFocus={scheduleComposerFocusStable}
                                 setThreadError={setThreadError}

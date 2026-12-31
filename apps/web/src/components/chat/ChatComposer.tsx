@@ -300,7 +300,10 @@ import {
   ComposerPrimaryActions,
   type ComposerStopHandle,
 } from "./ComposerPrimaryActions";
-import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
+import {
+  ComposerFooterPrimaryActions,
+  type ComposerSecurityModeControl,
+} from "./ComposerFooterControls";
 import { FileLinkOpenerContext } from "../files/fileLinkOpener";
 import { openFileLinkFromChat } from "../files/FilePreviewDialog";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
@@ -690,6 +693,8 @@ export interface ChatComposerProps {
   onOpenProviderSetup: (instanceId: ProviderInstanceId) => void;
   getModelDisabledReason: (instanceId: ProviderInstanceId, model: string) => string | null;
   handleRuntimeModeChange: (mode: RuntimeMode) => void;
+  /** Present on a server thread; drives the per-thread security-engagement toggle. */
+  securityModeControl?: ComposerSecurityModeControl;
 
   focusComposer: () => void;
   scheduleComposerFocus: () => void;
@@ -3580,6 +3585,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         defaultRuntimeMode={props.defaultRuntimeMode}
         compatibleRuntimeModeOptions={compatibleRuntimeModeOptions}
         handleRuntimeModeChange={handleRuntimeModeChange}
+        {...(props.securityModeControl ? { securityModeControl: props.securityModeControl } : {})}
         composerControlsCollapsed={composerControlsCollapsed}
         effortDisplay={settings.effortDisplay}
         permissionsShownInStrip={props.permissionsShownInStrip}

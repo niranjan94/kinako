@@ -11,6 +11,7 @@ import { ComposerControl } from "./ComposerControl";
 import {
   ComposerFooterModeControls,
   ComposerModelPicker,
+  type ComposerSecurityModeControl,
   type RuntimeModeOption,
 } from "./ComposerFooterControls";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -60,6 +61,8 @@ export function ComposerControlsBar(props: {
   defaultRuntimeMode: RuntimeMode | undefined;
   compatibleRuntimeModeOptions: ReadonlyArray<RuntimeModeOption>;
   handleRuntimeModeChange: (mode: RuntimeMode) => void;
+  /** Present on a server thread; wires the security-engagement toggle into the controls menus. */
+  securityModeControl?: ComposerSecurityModeControl;
   composerControlsCollapsed: boolean;
   composerControlsHidden: boolean;
   restingHiddenBlockCount: number;
@@ -104,6 +107,7 @@ export function ComposerControlsBar(props: {
     defaultRuntimeMode,
     compatibleRuntimeModeOptions,
     handleRuntimeModeChange,
+    securityModeControl,
     composerControlsCollapsed,
     composerControlsHidden,
     restingHiddenBlockCount: measuredHiddenBlockCount,
@@ -182,6 +186,7 @@ export function ComposerControlsBar(props: {
               accessDisplay={accessDisplay}
               emphasized={!accessMatchesDefault}
               onRuntimeModeChange={handleRuntimeModeChange}
+              {...(securityModeControl ? { securityModeControl } : {})}
             />
           ),
         },
@@ -235,6 +240,7 @@ export function ComposerControlsBar(props: {
           runtimeMode={compatibleRuntimeMode}
           runtimeModeOptions={compatibleRuntimeModeOptions}
           onRuntimeModeChange={handleRuntimeModeChange}
+          {...(securityModeControl ? { securityModeControl } : {})}
         />
       }
       terminalOpen={terminalOpen}
@@ -312,6 +318,7 @@ export function ComposerControlsBar(props: {
             // Permissions join the overflow only when their normal home is in it.
             showPermissions={overflowShowsPermissions}
             onRuntimeModeChange={handleRuntimeModeChange}
+            {...(securityModeControl ? { securityModeControl } : {})}
           />
         </div>
       </>

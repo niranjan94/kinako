@@ -7,9 +7,13 @@ import { type ComponentProps, memo, use, useId, useRef, useState } from "react";
 
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { ShieldIcon } from "lucide-react";
 import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { Input } from "../ui/input";
+import { Switch } from "../ui/switch";
 import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
+import { securityEngagementDirError } from "./securityEngagementDir";
 import { focusRequestedPermission, useComposerMenuProps } from "./composerEventScope";
 import { ContextWindowMeter, ContextWindowMeterPlaceholder } from "./ContextWindowMeter";
 import { ComposerPrimaryActions, type ComposerStopHandle } from "./ComposerPrimaryActions";
@@ -34,6 +38,8 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
   /** Draw the icon in the label color, not muted (the mode differs from the user's default). */
   emphasized?: boolean;
   onRuntimeModeChange: (mode: RuntimeMode) => void;
+  /** Present on a server thread; the security-engagement toggle sits below Permissions. */
+  securityModeControl?: ComposerSecurityModeControl;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -94,6 +100,9 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
           runtimeModeOptions={props.runtimeModeOptions}
           onRuntimeModeChange={props.onRuntimeModeChange}
         />
+        {props.securityModeControl ? (
+          <ComposerSecurityModeSection control={props.securityModeControl} />
+        ) : null}
       </MenuPopup>
     </Menu>
   );
@@ -194,6 +203,119 @@ export function ComposerPermissionsSection(props: {
           {shown.disabledReason ?? shown.description}
         </span>
       </div>
+    </div>
+  );
+}
+
+/** A thread's security-engagement control: the current directory, why it is blocked, and how to set it. */
+export type ComposerSecurityModeControl = {
+  /** The current engagement directory, or null when security mode is off. */
+  readonly engagementDir: string | null;
+  /** Set when the provider cannot run security mode: disables the control and names why. */
+  readonly disabledReason: string | undefined;
+  readonly onChange: (securityMode: { readonly engagementDir: string } | null) => void;
+};
+
+/**
+ * The security-engagement toggle, shown beside Permissions on a server thread. Turning it on reveals
+ * a directory field; the engagement enables once a valid project-relative path is confirmed, and
+ * turning it off disables immediately. The popup remounts each time it opens, so the local state
+ * re-seeds from the thread's committed value.
+ */
+export function ComposerSecurityModeSection({ control }: { control: ComposerSecurityModeControl }) {
+  const gt = useGT();
+  const switchId = useId();
+  const committedDir = control.engagementDir;
+  const disabled = control.disabledReason !== undefined;
+  const [enabled, setEnabled] = useState(committedDir !== null);
+  const [value, setValue] = useState(committedDir ?? "");
+  const reason = enabled && !disabled ? securityEngagementDirError(value) : undefined;
+  const reasonMessage =
+    reason === "blank"
+      ? gt`Enter an engagement directory.`
+      : reason === "absolute"
+        ? gt`Use a path relative to the project, not an absolute path.`
+        : reason === "escapes"
+          ? gt`The directory must stay inside the project.`
+          : undefined;
+
+  const commit = () => {
+    const trimmed = value.trim();
+    if (securityEngagementDirError(trimmed) !== undefined) return;
+    if (trimmed !== committedDir) control.onChange({ engagementDir: trimmed });
+  };
+
+  const toggle = (next: boolean) => {
+    if (disabled) return;
+    setEnabled(next);
+    if (!next) {
+      setValue("");
+      if (committedDir !== null) control.onChange(null);
+    }
+  };
+
+  const row = (
+    <label htmlFor={switchId} className="flex cursor-pointer items-center justify-between gap-3">
+      <span className="flex min-w-0 items-center gap-1.5 font-medium text-muted-foreground text-xs">
+        <ShieldIcon aria-hidden="true" className="size-3.5 shrink-0" />
+        <span className="truncate">
+          <T>Security engagement</T>
+        </span>
+      </span>
+      <Switch
+        id={switchId}
+        size="sm"
+        checked={enabled}
+        disabled={disabled}
+        aria-label={gt`Security engagement`}
+        onCheckedChange={(checked) => toggle(Boolean(checked))}
+      />
+    </label>
+  );
+
+  return (
+    <div
+      data-composer-security-mode
+      className="grid w-72 gap-1.5 border-t border-border/60 px-2 py-1.5"
+    >
+      {disabled && control.disabledReason !== undefined ? (
+        <Tooltip>
+          <TooltipTrigger render={row} />
+          <TooltipPopup side="top">{control.disabledReason}</TooltipPopup>
+        </Tooltip>
+      ) : (
+        row
+      )}
+      {!disabled && enabled ? (
+        <div className="grid gap-1">
+          <Input
+            size="sm"
+            font="mono"
+            value={value}
+            placeholder={gt`path/to/engagement`}
+            aria-label={gt`Engagement directory`}
+            aria-invalid={reasonMessage !== undefined}
+            onValueChange={(next) => setValue(next)}
+            // Keep typing (and the caret) inside the field; let the menu own Escape to close.
+            onKeyDown={(event) => {
+              if (event.key === "Escape") return;
+              event.stopPropagation();
+              if (event.key === "Enter") {
+                event.preventDefault();
+                commit();
+              }
+            }}
+            onBlur={commit}
+          />
+          {reasonMessage !== undefined ? (
+            <span className="text-destructive text-xs">{reasonMessage}</span>
+          ) : (
+            <span className="text-muted-foreground text-xs">
+              <T>Relative to the project. The agent works and records findings here.</T>
+            </span>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }
