@@ -157,6 +157,16 @@ Project overrides on every client go through `patchProjectOverrides` in `package
 
 `exchangeBootstrapCredentialForAccessToken` takes either `dpopProof` (recorded once the credential resolves) or `proofKeyThumbprint`, for a caller such as `cloud/ConnectRenewal.ts` that already recorded the proof. `/oauth/token` always passes `dpopProof`, never a bare thumbprint.
 
+The bearer broker in `packages/client-runtime/src/connection/resolver.ts` dials through the fork's `dialAddress`, and marks an iroh socket with `proxied: "iroh"`. Upstream's authorization can return `withHeaders` and `withTicket` effects instead of a socket, so the mark goes on both.
+
+The Claude driver has no `accountConfigPath` for a hub instance (`hubModels`). Every read that uses it, such as `readOrganizationId`, returns early without one.
+
+`cli/browser.ts` and `preview/PreviewBrowserHost.ts` print setup results a person reads, so they name `FORK_DISPLAY_NAME`. Upstream writes "T3's browser" there, which the scan does not catch.
+
+`selectedSettingsRow.ts` in `apps/mobile-nitro` and `settings-navigation.ts` in `apps/mobile` map each settings page to its sidebar row. The fork's iroh page belongs to Access.
+
+Upstream's guides use `--home-dir .t3` and `--base-dir .t3` for the worktree-local home. In Kinako it is `.kinako`, in `AGENTS.md`, the test skills and `docs/operations`.
+
 `ThreadTerminalDrawer` has a fork `view` prop (a panel shown in place of the terminals), so upstream locals named `view` in that component need another name.
 
 | Conflict                                                                                                                                                                             | Resolution                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |

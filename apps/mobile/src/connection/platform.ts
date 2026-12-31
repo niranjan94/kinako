@@ -101,6 +101,8 @@ const layerCapabilities = Layer.effectContext(
           addresses,
         ),
     });
+    // Ahead of the first connect, whose socket carries its token in headers only if this is there.
+    yield* storage.loadOrCreateAnalyticsDeviceId.pipe(Effect.ignore, Effect.forkScoped);
     return Context.make(
       ClientCapabilities.CloudSession,
       ClientCapabilities.CloudSession.of({

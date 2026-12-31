@@ -162,6 +162,7 @@ export type SettingsLinkScreen =
         | "ToolsServer"
         | "McpServer"
         | "McpServerVariable"
+        | "ThemeEditor"
         | "Project"
         | "LicenseDetail"
         | "OverflowChats"

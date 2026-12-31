@@ -1712,7 +1712,6 @@ function ThreadRouteContent(
         feedbackSubmissions={composer.feedbackSubmissions}
         onDismissFeedback={composer.dismissFeedback}
         pendingCreationMessage={selectedThreadCreation?.message ?? null}
-        pendingHandoff={composer.pendingHandoff}
         turnRecap={composer.turnRecap}
         activityRun={composer.selectedThreadActivityRun}
         activeWorkStartedAt={

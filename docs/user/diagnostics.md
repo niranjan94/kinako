@@ -1,7 +1,5 @@
 # Maintenance, power, and diagnostics
 
-Control how aggressively T3 Code runs background checks, keep your computer awake while agents work, inspect server health, and analyze local trace files.
-
 ## Background activity and power
 
 Configure under **Settings → Maintenance** (per environment):
@@ -23,14 +21,29 @@ Open **Settings → Maintenance → Diagnostics** (select an environment) to ins
 
 On mobile, startup crashes from the last 7 days are recorded under **Settings → Diagnostics** for bug reports.
 
-## Inspect local trace files (`t3 trace`)
+## Inspect local trace files (`kinako trace`)
 
 Summarize latency, rates, interrupts, and failures from the server's rotated trace files directly from the host terminal:
 
 ```sh
-t3 trace summary                    # Top 25 busiest spans
-t3 trace summary --since 30m        # Spans ended in the last 30 minutes
-t3 trace summary --since 2h --limit 50
+kinako trace summary                    # Top 25 busiest spans
+kinako trace summary --since 30m        # Spans ended in the last 30 minutes
+kinako trace summary --since 2h --limit 50
 ```
 
 Pass `--base-dir <path>` (or set `T3CODE_HOME`) for a non-default data directory.
+
+## Triage an issue
+
+Open the command palette (`Cmd/Ctrl+K`) → **Triage an issue**. Describe the problem in the new thread. The agent can inspect local logs and draft a bug report. Check for private details before sharing.
+
+If the app won't start or in-app triage fails, run:
+
+```sh
+npx kinako-cli@nightly triage
+# Or choose a specific CLI agent and model:
+npx kinako-cli@nightly triage --agent codex --model <model-id>
+npx kinako-cli@nightly triage --agent antigravity
+```
+
+Supports Claude Code, Codex, and standalone Antigravity (`agy` on `PATH` with its own sign-in; Kinako's managed ACP runtime does not include the standalone terminal CLI).

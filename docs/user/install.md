@@ -1,59 +1,50 @@
 # Install Kinako
 
-Install Kinako on the computer or server that will run your agents. You can control it from the desktop app, a browser, or a paired mobile app.
+[Download the desktop app](https://github.com/niranjan94/kinako/releases) or install the CLI below on the computer with your code. On the Welcome page choose **Set up** for one [provider](#providers), install it if needed and sign in. Choose **Start**, open a folder and select [New thread](./thread-sidebar.md#start-a-thread).
 
-## Requirements
-
-Install and sign in to at least one coding agent before starting a thread. You can launch Kinako first and set up providers from the [Welcome page](./welcome-page.md) or **Settings → Providers**.
+Kinako publishes nightly builds only. It installs alongside T3 Code and keeps its own data in `~/.kinako`.
 
 ## Command line
 
-Kinako publishes nightlies. Install the `kinako` command with the script for your platform.
+Install the `kinako` command to `~/.local/bin`:
 
 ```bash
+# macOS / Linux
 curl -fsSL https://raw.githubusercontent.com/niranjan94/kinako/main/scripts/install.sh | T3CODE_CHANNEL=nightly sh
 ```
 
 ```powershell
+# Windows (PowerShell)
 $env:T3CODE_CHANNEL = "nightly"
 irm https://raw.githubusercontent.com/niranjan94/kinako/main/scripts/install.ps1 | iex
 ```
 
-Set `T3CODE_VERSION=<version>` to pin a build. The launcher package is available as `kinako-cli@nightly`.
+Set `T3CODE_VERSION=<version>` to pin a version. To try once without installing, run `npx kinako-cli@nightly` (requires Node.js 20.11 or newer). CLI builds support macOS, Linux and Windows on x64 and arm64, including Intel Macs.
 
-| Task                                  | Command                                                                                        |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Start the server and open the web app | `kinako` or `kinako ./my-project`                                                              |
-| Start the server without a browser    | `kinako serve`                                                                                 |
-| Set up remote access                  | `kinako up`. See [Remote access](./remote-access.md).                                          |
-| Run in the background                 | `kinako service install`. See [Background service](./background-service.md).                   |
-| Update                                | `kinako update`                                                                                |
-| Reclaim database space                | `kinako doctor`. See [Reclaim database space](./background-service.md#reclaim-database-space). |
-| Uninstall                             | `kinako uninstall`                                                                             |
-
-If Kinako reports a server is already running, connect with `kinako pair` or pass a separate `--base-dir`. Run `kinako --help` for the full reference.
+Run `kinako` to open the web app, `kinako serve` for a headless server or [`kinako up`](./remote-access.md) for remote access. If a server already owns this data directory, use `kinako pair` to connect or pass a separate `--base-dir`. See the [CLI reference](./cli.md).
 
 ## Desktop app
 
-Download the installer for your platform from [Kinako Releases](https://github.com/niranjan94/kinako/releases). The desktop app updates along the nightly channel.
+Download the installer for your platform from [Kinako Releases](https://github.com/niranjan94/kinako/releases). The app updates itself along the nightly channel. Homebrew, winget, Scoop, AUR and nixpkgs carry T3 Code, not Kinako.
 
-- **macOS**. Open the signed and notarized `.dmg` and drag Kinako into Applications.
-- **Windows**. Run the installer. If SmartScreen prompts for the unsigned installer, choose **More info → Run anyway**.
-- **Linux**. Open the `.AppImage` or install the package with `sudo apt install ./Kinako-*.deb`.
+- **macOS**: Open the signed and notarized `.dmg` and drag Kinako into Applications.
+- **Windows**: Run the installer. It is unsigned, so if SmartScreen warns, choose **More info → Run anyway**.
+- **Ubuntu and Debian**: Run `sudo apt install ./Kinako-*.deb`. Kinako asks for your password when it installs an update.
+- **Linux AppImage**: Make the file executable and run it directly (`chmod +x ./Kinako-*.AppImage && ./Kinako-*.AppImage`). Extracted copies cannot update themselves. If you already extracted the app, point your shortcut to the original AppImage.
 
 ### The `kinako` command
 
-Manage the desktop app’s bundled command in **Settings → About**. Use **Add to PATH** if needed, then open a new terminal.
+The desktop app bundles `kinako` and sets it up on first launch (manage anytime under **Settings → About**). Use **Add to PATH** if needed, then open a new terminal.
 
 - **Open a folder in the running desktop app**: Run `kinako app` (or `kinako app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
 
 ### Windows Subsystem for Linux
 
-Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL. Install your provider CLIs inside that distro. Kinako manages the server runtime there. With **WSL only** on, the `kinako` command installs inside that distro, where it uses the same server and data as the app.
+Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). Kinako manages its own server runtime inside WSL automatically. With **WSL only** on, the `kinako` command installs inside that distro, where it uses the same server and data as the app.
 
 ## Mobile app
 
-Kinako's mobile app is not in the public stores; the App Store and Google Play listings for T3 Code install upstream's app. The mobile app connects to a server on another machine via [remote access](./remote-access.md).
+Kinako's mobile app is not in the public stores. The App Store and Google Play listings for T3 Code install upstream's app. The mobile app connects to a server on another machine via [remote access](./remote-access.md).
 
 - **Android**: Nightly builds go to Google Play internal testing. Ask the maintainer to add you as a tester and send you the opt-in link, then install Kinako from Google Play.
 - **iPhone and iPad**: Nightly builds go to TestFlight.
@@ -61,7 +52,7 @@ Kinako's mobile app is not in the public stores; the App Store and Google Play l
 
 ## Providers
 
-Open **Settings → Providers**, select the environment, and enable the providers you use. Installation and sign-in always happen on the **environment's machine**. The mobile app lists each account once for all your environments: tap one, then an environment, to turn it on, sign in, or change its settings and environment variables. **Add provider** adds another account or provider to the environments you choose. If Codex, Claude or Antigravity is missing on an environment, you can install it there as you sign in. The same page updates a provider that is behind, or shows the command to run when T3 Code can't update that installation.
+In **Settings → Providers**, select the machine running your agents. Choose **Add provider** for another account. If the service can't find a working CLI, set **Command** to its absolute path on that machine.
 
 | Provider           | Install and authenticate                                                                                                                | Guide                                     |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
@@ -77,36 +68,12 @@ Open **Settings → Providers**, select the environment, and enable the provider
 | **GitHub Copilot** | Install the [Copilot CLI](./providers-copilot.md) (`npm install -g @github/copilot`), then sign in from the Welcome page or Settings.   | [GitHub Copilot](./providers-copilot.md)  |
 | **ACP Registry**   | Add other agents in **Settings → Providers → Add provider → More agents**.                                                              | [ACP](./providers-acp.md)                 |
 
-- **Command**: If a CLI isn't on the server's `PATH` (common with version managers), set **Command** in the provider's settings.
-- **Updates**: Select an outdated provider and click **Update** (supports Homebrew, mise `latest`, npm/pnpm/Yarn/Bun/Volta/Vite+, or the CLI's own updater; update Nix, Chocolatey, or pinned mise installs manually).
-- **Multiple instances**: Add extra provider instances for separate accounts, API keys, or custom endpoints (mark secret env vars as sensitive).
-
 ### Provider check timeouts
 
-If a working CLI times out during T3 Code's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
+If a working CLI times out, set `T3CODE_CODEX_PROBE_TIMEOUT_MS=60000` on the server or in [`service.env`](./background-service.md#configure-the-service-environment) and restart. Replace `CODEX` with `CLAUDE`, `CURSOR` (Grok Build), `ANTIGRAVITY`, `KIRO`, `FX`, `PI`, `MUSE`, `OPENCODE`, `COPILOT` or `ACP_REGISTRY`.
 
-```bash
-T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 t3 serve
-```
+## Import projects and conversations
 
-| Provider       | Environment variable                   |
-| -------------- | -------------------------------------- |
-| Codex          | `T3CODE_CODEX_PROBE_TIMEOUT_MS`        |
-| Claude         | `T3CODE_CLAUDE_PROBE_TIMEOUT_MS`       |
-| Grok Build     | `T3CODE_CURSOR_PROBE_TIMEOUT_MS`       |
-| Antigravity    | `T3CODE_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
-| Kiro           | `T3CODE_KIRO_PROBE_TIMEOUT_MS`         |
-| fx             | `T3CODE_FX_PROBE_TIMEOUT_MS`           |
-| Pi             | `T3CODE_PI_PROBE_TIMEOUT_MS`           |
-| Muse Code      | `T3CODE_MUSE_PROBE_TIMEOUT_MS`         |
-| OpenCode       | `T3CODE_OPENCODE_PROBE_TIMEOUT_MS`     |
-| GitHub Copilot | `T3CODE_COPILOT_PROBE_TIMEOUT_MS`      |
-| ACP Registry   | `T3CODE_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
+Open **Settings → Projects → Import projects and their threads** on the right environment, or **Settings → About → Welcome page → Open**. Choose **Review all** for Claude Code, Codex and Pi sessions active in the last 30 days. Enable Pi under **Add more agents** first. For your home, Downloads or temp directory, add the folder as a project first.
 
-## Next steps
-
-- [User guide index](./README.md): overview of how T3 Code works.
-- [Working with threads](./thread-sidebar.md): start tasks and organize parallel work.
-- [Permission modes](./permission-modes.md): control when agents ask before acting.
-- [Remote access](./remote-access.md): connect from another device.
-- [Updating T3 Code](./updating.md): keep apps, servers, and providers up to date.
+Repeat for more than 100 conversations or 4 GiB per project. Import skips duplicates and inactive sessions older than 30 days. It also skips sessions over 4 GiB, 100,000 records or 32 MiB of retained history. It leaves out conversations that may still be open in a terminal. Imported threads keep the first prompt and recent messages (200 total), omitting attachments and tool activity. To bring in older history or pick individual conversations, use **Import CLI history** from the command palette. For an old database, see [V1 recovery](./updating.md#recover-v1-threads).

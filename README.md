@@ -34,7 +34,7 @@ See [FORK.md](./FORK.md) for fork maintenance and migration details.
 ## Installation
 
 > [!WARNING]
-> Install and authenticate at least one provider before use:
+> Install and authenticate at least one provider before use. On the machine with your code, choose **Set up** on the Welcome page or open [Settings → Providers](./docs/user/install.md#providers), or set one up yourself:
 >
 > - Codex: install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`
 > - Claude: install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login`
@@ -46,8 +46,6 @@ See [FORK.md](./FORK.md) for fork maintenance and migration details.
 > - Pi: install [Pi](https://pi.dev) and run `/login` inside `pi`, then enable it in **Settings → Providers** ([setup guide](./docs/user/providers-pi.md))
 > - Muse Code: install [Muse Code](https://dev.meta.ai/docs/muse-code) and run `muse login`, then enable it in **Settings → Providers** ([setup guide](./docs/user/providers-muse.md))
 > - Other ACP agents: add one from the ACP Registry in **Settings → Providers** ([guide](./docs/user/providers-acp.md))
-
-If you haven't added the Extras bucket, run `scoop bucket add extras` before installing with Scoop.
 
 ### Command line
 
@@ -95,22 +93,9 @@ The upstream package registries (Homebrew, winget, Scoop, AUR, nixpkgs) and the 
 
 ## Documentation
 
-User and internal docs are inherited from upstream and live in [docs/](./docs). They still say "T3 Code" and use `t3` commands, which are `kinako` here, and some describe upstream-only infrastructure such as T3 Connect.
+User and internal docs are inherited from upstream and live in [docs/](./docs). Some pages still say "T3 Code" or use `t3` commands, which are `kinako` here, and some describe upstream-only infrastructure such as T3 Connect.
 
-- [FAQ](./docs/user/faq.md)
-- [Install and first run](./docs/user/install.md)
-- [Permission modes](./docs/user/permission-modes.md)
-- [Keyboard shortcuts](./docs/user/keybindings.md)
-- [Project settings](./docs/user/project-settings.md)
-- [Appearance preferences](./docs/user/appearance.md)
-- [Remote access from a phone or another machine](./docs/user/remote-access.md)
-- [Connect Claude Code, Codex, ChatGPT and other agents over MCP](./docs/user/outside-agents.md)
-- [Keeping app and server in sync](./docs/user/updating.md)
-- [Source control integrations](./docs/user/source-control.md)
-- Multiple accounts: [Codex](./docs/user/providers-codex.md) · [Claude](./docs/user/providers-claude.md)
-- [Run Kinako as a background service](./docs/user/background-service.md)
-
-[All docs](./docs/README.md) has the full list. Building from source? Start at [docs/internals/01_architecture.md](./docs/internals/01_architecture.md).
+[All user guides](./docs/user/README.md#documentation-index) · [Install](./docs/user/install.md) · [Remote access](./docs/user/remote-access.md) · [Permissions](./docs/user/permission-modes.md) · [Source control](./docs/user/source-control.md) · [Outside agents](./docs/user/outside-agents.md) · [Updates](./docs/user/updating.md) · [FAQ](./docs/user/faq.md) · [Contributor docs](./docs/README.md#working-on-t3-code)
 
 ## Building from source
 
@@ -133,7 +118,7 @@ vp i
 vp run dev
 ```
 
-The [development runbook](./docs/operations/00_development.md#first-checkout) covers the rest of a first checkout.
+The [development runbook](./docs/operations/00_development.md#first-checkout) covers the rest of a first checkout. The [architecture overview](./docs/internals/01_architecture.md) explains how it works.
 
 ## Issues and contributions
 

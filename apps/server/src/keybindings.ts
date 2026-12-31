@@ -1,4 +1,5 @@
 import {
+  KeybindingCommand,
   KeybindingRule,
   KeybindingsConfigError,
   KeybindingShortcut,
@@ -8,13 +9,13 @@ import {
   ResolvedKeybindingsConfig,
 } from "@t3tools/contracts/keybindings";
 import {
+  type KeybindingsInvalidEntryIssue,
   type ServerRemoveKeybindingInput,
   type ServerUpsertKeybindingInput,
   ServerConfigIssue,
 } from "@t3tools/contracts/server";
 import * as Array from "effect/Array";
 import * as Cache from "effect/Cache";
-import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -181,7 +182,7 @@ function hasSameShortcutContext(left: KeybindingRule, right: KeybindingRule): bo
   return leftContext === rightContext;
 }
 
-function keybindingRuleFromInput(input: ServerRemoveKeybindingInput): KeybindingRule {
+function keybindingRuleFromInput(input: KeybindingRule): KeybindingRule {
   return input.when === undefined
     ? { key: input.key, command: input.command }
     : { key: input.key, command: input.command, when: input.when };
@@ -255,25 +256,53 @@ export interface KeybindingsChangeEvent {
   readonly issues: readonly ServerConfigIssue[];
 }
 
-function describeInvalidRule(entry: unknown, cause: Cause.Cause<Schema.SchemaError>): string {
-  const error = Cause.findError(cause);
-  if (Result.isFailure(error)) return "Invalid keybinding rule.";
+const isKeybindingCommand = Schema.is(KeybindingCommand);
 
-  const issue = error.success.issue;
-  const fieldIssue = issue._tag === "Composite" ? issue.issues[0] : issue;
-  if (fieldIssue?._tag !== "Pointer") return "Expected a keybinding rule object.";
+function rawEntryFields(entry: unknown): NonNullable<KeybindingsInvalidEntryIssue["entry"]> {
+  if (!Predicate.isObject(entry)) return {};
+  const { key, command, when } = entry as Record<string, unknown>;
+  return {
+    ...(typeof key === "string" ? { key } : {}),
+    ...(typeof command === "string" ? { command } : {}),
+    ...(typeof when === "string" ? { when } : {}),
+  };
+}
 
-  const field = fieldIssue.path[0];
-  if (fieldIssue.issue._tag === "MissingKey") {
-    return `Missing ${JSON.stringify(field)} field.`;
+// Schema errors list every valid command, so name the bad field instead.
+function invalidEntryIssue(index: number, raw: unknown): KeybindingsInvalidEntryIssue {
+  const entry = rawEntryFields(raw);
+  const issue = { kind: "keybindings.invalid-entry", index, entry } as const;
+  if (entry.key === undefined || entry.command === undefined) {
+    return { ...issue, message: "A keybinding needs a key and a command." };
   }
-  if (field === "command" && Predicate.isObject(entry)) {
-    const command = entry.command;
-    if (typeof command !== "string") return '"command" must be a string.';
-    const preview = command.length > 64 ? `${command.slice(0, 64)}…` : command;
-    return `Unknown command ${JSON.stringify(preview)}.`;
+  // Before the command: `entry` leaves this `when` out, and clients must know it is incomplete.
+  if (Predicate.hasProperty(raw, "when") && entry.when === undefined) {
+    return {
+      ...issue,
+      invalidField: "when",
+      message: `Invalid "when" condition for ${entry.command}.`,
+    };
   }
-  return `Invalid ${JSON.stringify(field)} field.`;
+  if (!isKeybindingCommand(entry.command)) {
+    return {
+      ...issue,
+      invalidField: "command",
+      message: `Unknown command ${JSON.stringify(entry.command)}.`,
+    };
+  }
+  const withoutWhen = decodeKeybindingRuleExit({ key: entry.key, command: entry.command });
+  if (withoutWhen._tag === "Failure" || compileResolvedKeybindingRule(withoutWhen.value) === null) {
+    return {
+      ...issue,
+      invalidField: "key",
+      message: `Invalid key ${JSON.stringify(entry.key)} for ${entry.command}.`,
+    };
+  }
+  return {
+    ...issue,
+    invalidField: "when",
+    message: `Invalid "when" condition for ${entry.command}.`,
+  };
 }
 
 export class Keybindings extends Context.Service<
@@ -427,31 +456,31 @@ const make = Effect.gen(function* () {
     const issues: ServerConfigIssue[] = [];
     for (const [index, entry] of entries.entries()) {
       const decodedRule = decodeKeybindingRuleExit(entry);
-      let detail: string;
       if (decodedRule._tag === "Failure") {
-        detail = describeInvalidRule(entry, decodedRule.cause);
-      } else {
-        const rule = decodedRule.value;
-        if (decodeResolvedKeybindingFromConfigExit(rule)._tag === "Success") {
-          keybindings.push(rule);
-          continue;
-        }
-        detail =
-          rule.when !== undefined && !parseKeybindingWhenExpression(rule.when)
-            ? 'Invalid "when" condition.'
-            : "Invalid shortcut.";
+        const issue = invalidEntryIssue(index, entry);
+        issues.push(issue);
+        yield* Effect.logWarning("ignoring invalid keybinding entry", {
+          path: keybindingsConfigPath,
+          index,
+          entry,
+          error: issue.message,
+        });
+        continue;
       }
 
-      issues.push({
-        kind: "keybindings.invalid-entry",
-        index,
-        message: `Entry ${index + 1}: ${detail}`,
-      });
-      yield* Effect.logWarning("ignoring invalid keybinding entry", {
-        path: keybindingsConfigPath,
-        index,
-        error: detail,
-      });
+      const resolvedRule = decodeResolvedKeybindingFromConfigExit(decodedRule.value);
+      if (resolvedRule._tag === "Failure") {
+        const issue = invalidEntryIssue(index, entry);
+        issues.push(issue);
+        yield* Effect.logWarning("ignoring invalid keybinding entry", {
+          path: keybindingsConfigPath,
+          index,
+          entry,
+          error: issue.message,
+        });
+        continue;
+      }
+      keybindings.push(decodedRule.value);
     }
 
     return {
@@ -919,10 +948,28 @@ const make = Effect.gen(function* () {
       upsertSemaphore.withPermits(1)(
         Effect.gen(function* () {
           const customConfig = yield* loadWritableCustomKeybindingsConfig();
-          const target = keybindingRuleFromInput(input);
-          const nextConfig = customConfig.filter(
-            ({ rule }) => !rule || !isSameKeybindingRule(rule, target),
-          );
+          const target = decodeKeybindingRuleExit({
+            key: input.key,
+            command: input.command,
+            when: input.when,
+          });
+          const validTarget =
+            target._tag === "Success" &&
+            decodeResolvedKeybindingFromConfigExit(target.value)._tag === "Success"
+              ? target.value
+              : null;
+          const nextConfig = customConfig.filter(({ value, rule }) => {
+            if (validTarget) return !rule || !isSameKeybindingRule(rule, validTarget);
+            if (rule) return true;
+            return !(
+              Predicate.isObject(value) &&
+              Predicate.hasProperty(value, "key") &&
+              value.key === input.key &&
+              Predicate.hasProperty(value, "command") &&
+              value.command === input.command &&
+              (Predicate.hasProperty(value, "when") ? value.when : undefined) === input.when
+            );
+          });
           yield* writeConfigAtomically(nextConfig.map(({ value }) => value));
           return yield* reloadAndEmit;
         }),
