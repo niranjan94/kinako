@@ -57,9 +57,10 @@ jobs:
             echo "::error::$tag already exists. Bump SECURITY_BOX_IMAGE_VERSION in apps/server/src/security/BoxManager.ts before publishing a box change."
             exit 1
           fi
-          # Proceed only when the tag is confirmed absent. A transient registry error must not be read
-          # as "not found", or the build could overwrite an existing tag once the registry recovers.
-          if ! printf '%s' "$out" | grep -qiE "manifest unknown|no such manifest|not found"; then
+          # Proceed only on a manifest-specific absence. A transient registry error or a generic 404
+          # from an intermediary must not be read as absent, or the build could overwrite an existing
+          # tag once the registry recovers.
+          if ! printf '%s' "$out" | grep -qiE "manifest unknown|no such manifest"; then
             echo "::error::could not confirm $tag is absent (registry error): $out"
             exit 1
           fi
