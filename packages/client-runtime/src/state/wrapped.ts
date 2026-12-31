@@ -228,7 +228,8 @@ export function createWrappedViewAtom(options: WrappedAtomOptions) {
             usage: null,
             hasUnreadAgents: false,
           });
-          return "ready";
+          // Start waits for the newer answer, because the story keeps the report it started with.
+          return session?._tag === "Success" && result.waiting ? "loading" : "ready";
         }
         if (session === null) {
           // A manual retry starts at "connecting". Background backoff can last indefinitely.

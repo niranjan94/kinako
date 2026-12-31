@@ -95,6 +95,8 @@ export const WrappedHistory = Schema.Struct({
   namesRetired: Schema.optionalKey(Schema.Literal(1)),
   /** Set since prompts that open with a file path count. A saved year without it is read again. */
   countsPaths: Schema.optionalKey(Schema.Literal(1)),
+  /** When this was read. A saved year read before the year ended, or without it, is read again. */
+  readAt: Schema.optionalKey(WrappedMillis),
 });
 export type WrappedHistory = typeof WrappedHistory.Type;
 

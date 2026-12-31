@@ -12,6 +12,7 @@ import {
   type TerminalMetadataStreamEvent,
   type TerminalSummary,
 } from "@t3tools/contracts/terminal";
+import type { WrappedHistory } from "@t3tools/contracts/wrapped";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -43,7 +44,8 @@ import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";
 import type * as RpcSession from "../rpc/session.ts";
 import { createReviewEnvironmentAtoms } from "./review.ts";
 import { createPreviewEnvironmentAtoms } from "./preview.ts";
-import type { QueryPersistence } from "./queryPersistence.ts";
+import { EnvironmentQueryStore, type QueryPersistence } from "./queryPersistence.ts";
+import { createServerEnvironmentAtoms } from "./server.ts";
 import { createTerminalEnvironmentAtoms } from "./terminal.ts";
 import {
   atomCommandFailureMessage,
@@ -180,6 +182,7 @@ const makeEnvironmentQueryHarness = Effect.fn("TestEnvironmentQuery.makeHarness"
 
   return {
     runtime,
+    environmentRegistry,
     family,
     atom: family({ environmentId: QUERY_ENVIRONMENT.environmentId, input: undefined }),
     supervisorSession,
@@ -2663,6 +2666,66 @@ describe("persisted environment queries", () => {
         expect(yield* readEnvironmentQuery(registry, restarted.atom)).toBe("updated");
         expect(yield* Queue.take(saves)).toBe("updated");
       }),
+  );
+
+  it.effect("reads a saved Wrapped year again until one was read after the year ended", () =>
+    Effect.gen(function* () {
+      const store = new Map<string, string>();
+      const saves = yield* Queue.unbounded<string>();
+      let reads = 0;
+      const openWrapped = Effect.fnUntraced(function* (readAt: string | null) {
+        const history: WrappedHistory = {
+          threads: [],
+          models: [],
+          prompts: [],
+          settled: [],
+          turns: [],
+          tasks: [],
+          spend: { since: 0, items: [], byDay: [] },
+          namesRetired: 1,
+          countsPaths: 1,
+          ...(readAt === null ? {} : { readAt: Date.parse(readAt) }),
+        };
+        const harness = yield* makeEnvironmentQueryHarness(Effect.void, {
+          rpcSession: {
+            client: {
+              [WS_METHODS.serverGetWrappedHistory]: () =>
+                Effect.sync(() => {
+                  reads += 1;
+                  return history;
+                }),
+            },
+          } as unknown as RpcSession.RpcSession,
+        });
+        const runtime = Atom.runtime(
+          Layer.merge(
+            Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, harness.environmentRegistry),
+            Layer.succeed(EnvironmentQueryStore, {
+              load: (_environmentId, key) =>
+                Effect.sync(() => Option.fromNullishOr(store.get(key))),
+              save: (_environmentId, key, payload) =>
+                Effect.sync(() => store.set(key, payload)).pipe(
+                  Effect.andThen(Queue.offer(saves, payload)),
+                ),
+            }),
+          ),
+        );
+        const { wrappedHistory } = createServerEnvironmentAtoms<never, never>(runtime as never, {
+          initialConfigValueAtom: () => Atom.make(null),
+        });
+        const atom = wrappedHistory({ environmentId: QUERY_ENVIRONMENT.environmentId, input: {} });
+        const registry = yield* mountEnvironmentQuery(atom);
+        yield* readEnvironmentQuery(registry, atom);
+        yield* Queue.take(saves);
+        return reads;
+      });
+
+      // Saved by a version that took the year as finished on December 22.
+      expect(yield* openWrapped(null)).toBe(1);
+      expect(yield* openWrapped("2026-12-31T12:00:00.000Z")).toBe(2);
+      expect(yield* openWrapped("2027-01-01T00:00:00.000Z")).toBe(3);
+      expect(yield* openWrapped("2027-01-02T00:00:00.000Z")).toBe(3);
+    }),
   );
 });
 
