@@ -51,6 +51,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { FORK_NPM_PACKAGE_NAME } from "@t3tools/shared/forkBrand";
+import { WRAPPED_UNTIL } from "@t3tools/shared/wrappedEveryone";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -1014,6 +1015,9 @@ const USAGE_STALE_TIME_MS = 2 * 60_000;
 const USAGE_IDLE_TTL_MS = 30 * 60_000;
 const USAGE_MAX_STALE_MS = 60_000;
 
+const WRAPPED_UNTIL_MS = Date.parse(WRAPPED_UNTIL);
+export const isFinishedWrappedYear = ({ readAt = 0 }: WrappedHistory) => readAt >= WRAPPED_UNTIL_MS;
+
 const baseUsageSummaryPersistence = persistQuery(UsageSummary);
 const isHourlyUsagePersistenceKey = (key: string) => key.includes('"resolution":"hour"');
 const usageSummaryPersistence: QueryPersistence<UsageSummary> = {
@@ -1929,13 +1933,16 @@ export function createServerEnvironmentAtoms<R, E>(
         );
       }),
     }),
-    /** A finished year, so a saved answer is never read again. */
+    /** A saved answer is read again until one was read after the year ended. */
     wrappedHistory: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:wrapped-history",
       tag: WS_METHODS.serverGetWrappedHistory,
       persistence: persistQuery(WrappedHistory),
+      refreshIntervalMs: 5 * 60_000,
+      isFinal: isFinishedWrappedYear,
       execute: (input, _emit, saved) =>
         Option.isSome(saved) &&
+        isFinishedWrappedYear(saved.value) &&
         saved.value.fromThreads !== 1 &&
         saved.value.namesRetired === 1 &&
         saved.value.countsPaths === 1 &&
@@ -1959,10 +1966,20 @@ export function createServerEnvironmentAtoms<R, E>(
                   );
                   if (Option.isNone(saved)) return rebuilt;
                   const old = saved.value;
-                  if (old.fromThreads !== 1 || old.namesRetired === 1) return Effect.succeed(old);
+                  if (
+                    old.fromThreads !== 1 ||
+                    (old.namesRetired === 1 && isFinishedWrappedYear(old))
+                  ) {
+                    return Effect.succeed(old);
+                  }
                   // Threads that cannot be read now may have been when this year was saved.
                   return rebuilt.pipe(
-                    Effect.map((history) => (history.namesRetired === 1 ? history : old)),
+                    Effect.map((history) =>
+                      history.namesRetired === 1 ||
+                      (old.namesRetired !== 1 && history.prompts.length >= old.prompts.length)
+                        ? history
+                        : old,
+                    ),
                     Effect.catchCause(() => Effect.succeed(old)),
                   );
                 },

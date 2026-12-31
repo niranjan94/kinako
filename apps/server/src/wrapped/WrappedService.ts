@@ -160,7 +160,7 @@ const make = Effect.gen(function* () {
 
   let cached: {
     readonly key: string;
-    readonly computedAtMs: number;
+    readonly readAt: number;
     readonly value: WrappedHistory;
   } | null = null;
   let inflight: {
@@ -170,6 +170,7 @@ const make = Effect.gen(function* () {
 
   const compute = Effect.fn("WrappedService.compute")(function* (
     aliases: ReadonlyMap<string, string>,
+    readAt: number,
   ) {
     const resolveModel = makeModelResolver(aliases, yield* providers.getProviders);
     const [promptRows, settledRows, turnRows, taskRows, rateTable] = yield* Effect.all([
@@ -326,6 +327,7 @@ const make = Effect.gen(function* () {
       models,
       namesRetired: 1,
       countsPaths: 1,
+      readAt,
     } satisfies WrappedHistory;
   });
 
@@ -340,7 +342,7 @@ const make = Effect.gen(function* () {
       cached !== null &&
       cached.key === key &&
       cached.value.spend !== undefined &&
-      (now >= WRAPPED_UNTIL_MS || now - cached.computedAtMs < LIVE_CACHE_TTL_MS)
+      (cached.readAt >= WRAPPED_UNTIL_MS || now - cached.readAt < LIVE_CACHE_TTL_MS)
     ) {
       return cached.value;
     }
@@ -352,11 +354,11 @@ const make = Effect.gen(function* () {
         const entry = { key, deferred: created };
         inflight = entry;
         // Detach so caller interruption cannot stall other concurrent waiters.
-        yield* compute(aliases).pipe(
+        yield* compute(aliases, now).pipe(
           Effect.tap((value) =>
-            Effect.gen(function* () {
+            Effect.sync(() => {
               if (value.spend === undefined) return;
-              cached = { key, computedAtMs: yield* Clock.currentTimeMillis, value };
+              cached = { key, readAt: now, value };
             }),
           ),
           Effect.onExit((exit) =>

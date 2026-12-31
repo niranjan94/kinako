@@ -26,7 +26,11 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentPresentation } from "../connection/presentation.ts";
-import { type createServerEnvironmentAtoms, isUnknownRequestTag } from "./server.ts";
+import {
+  type createServerEnvironmentAtoms,
+  isFinishedWrappedYear,
+  isUnknownRequestTag,
+} from "./server.ts";
 import type { createEnvironmentSessionAtoms } from "./session.ts";
 import { type UsageAccessPrompt, unansweredUsageAccessRequests } from "./usageAccess.ts";
 
@@ -219,6 +223,9 @@ export function createWrappedViewAtom(options: WrappedAtomOptions) {
         const result = get(options.server.wrappedHistory({ environmentId, input: {} }));
         // Reading it again can fail, and the saved year is still good then.
         const history = Option.getOrNull(AsyncResult.value(result));
+        // A manual retry starts at "connecting". Background backoff can last indefinitely.
+        const isConnecting =
+          connection.phase === "connecting" && serverConfig?.environment.alwaysOn !== false;
         if (history !== null) {
           sources.push({
             environmentId,
@@ -228,13 +235,15 @@ export function createWrappedViewAtom(options: WrappedAtomOptions) {
             usage: null,
             hasUnreadAgents: false,
           });
-          return "ready";
+          // Start waits for the newer answer, because the story keeps the report it started with.
+          const isUpdating =
+            session === null
+              ? isConnecting
+              : session._tag === "Initial" || (session._tag === "Success" && result.waiting);
+          return isUpdating && !isFinishedWrappedYear(history) ? "loading" : "ready";
         }
         if (session === null) {
-          // A manual retry starts at "connecting". Background backoff can last indefinitely.
-          return connection.phase === "connecting" && serverConfig?.environment.alwaysOn !== false
-            ? "loading"
-            : "offline";
+          return isConnecting ? "loading" : "offline";
         }
         if (session._tag === "Initial") return "loading";
         if (session._tag !== "Success") return "failed";

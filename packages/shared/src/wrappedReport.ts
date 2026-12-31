@@ -5,6 +5,7 @@ import { formatUsageDay } from "./usageFormat.ts";
 import {
   COMPARED_FROM,
   EVERYONE,
+  EVERYONE_TAKEN_ON,
   type EveryoneStat,
   WRAPPED_UNTIL,
   WRAPPED_YEAR,
@@ -309,7 +310,7 @@ export function startedCurve(): ReadonlyArray<{ readonly day: number; readonly s
   return [
     { day: 0, share: 0 },
     ...Array.from(byDay, ([day, share]) => ({ day, share })).sort((a, b) => a.day - b.day),
-    { day: daysBetween(`${WRAPPED_YEAR}-01-01`, WRAPPED_UNTIL.slice(0, 10)), share: 1 },
+    { day: daysBetween(`${WRAPPED_YEAR}-01-01`, EVERYONE_TAKEN_ON), share: 1 },
   ];
 }
 
@@ -689,6 +690,8 @@ function mergeHistories(histories: ReadonlyArray<WrappedHistory>) {
       settled.set(thread(t), Math.max(at, settled.get(thread(t)) ?? 0));
     }
     for (const [t, startedAt, endedAt] of history.turns) {
+      // Older servers and years saved earlier send turns from before the compared days.
+      if (endedAt < COMPARED_FROM_MS) continue;
       if (isNew("turn", thread(t), startedAt, endedAt)) {
         const mayHidePrompts = history.fromThreads === 1;
         turns.push({ threadId: thread(t), startedAt, endedAt, mayHidePrompts });
@@ -821,6 +824,7 @@ function spendReport(
 }
 
 const FIRST_DAY = `${WRAPPED_YEAR}-01-01`;
+const LAST_DAY = `${WRAPPED_YEAR}-12-31`;
 
 /** Some systems report a zone that `Intl` rejects, such as `Etc/Unknown`. */
 function supportedTimeZone(timeZone: string): string {
@@ -858,9 +862,10 @@ export function buildWrappedReport(
     const hit = bucketCache.get(bucket);
     if (hit !== undefined) return hit;
     const hour = Number(hourFormat.format(at));
-    // Late nights belong to the evening before, so a day starts at 6 AM. None is before January 1.
+    // Late nights belong to the evening before, so a day starts at 6 AM. None is outside the year.
     const rawDay = addDays(formatUsageDay(dayFormat, at), hour < 6 ? -1 : 0);
-    const entry = { day: rawDay < FIRST_DAY ? FIRST_DAY : rawDay, hour };
+    const day = rawDay < FIRST_DAY ? FIRST_DAY : rawDay > LAST_DAY ? LAST_DAY : rawDay;
+    const entry = { day, hour };
     bucketCache.set(bucket, entry);
     return entry;
   };
