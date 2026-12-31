@@ -64,7 +64,7 @@ export interface BoxProxyShape {
 
 export class BoxProxy extends Context.Service<BoxProxy, BoxProxyShape>()("t3/security/BoxProxy") {}
 
-const parseCapturedLine = (line: string): CapturedRequest | undefined => {
+export const parseCapturedLine = (line: string): CapturedRequest | undefined => {
   let parsed: unknown;
   try {
     parsed = JSON.parse(line);
