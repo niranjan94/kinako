@@ -3,6 +3,8 @@ import * as NodeFSP from "node:fs/promises";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import { fileSystemBlockSize } from "./fileSystemBlockSize.ts";
+
 export class DiskSpaceCheckError extends Schema.TaggedError<DiskSpaceCheckError>()(
   "DiskSpaceCheckError",
   { path: Schema.String, cause: Schema.Defect() },
@@ -18,8 +20,11 @@ export const readDiskSpace = (path: string) =>
     try: () => NodeFSP.statfs(path),
     catch: (cause) => new DiskSpaceCheckError({ path, cause }),
   }).pipe(
-    Effect.map((stats) => ({
-      availableBytes: stats.bavail * stats.bsize,
-      totalBytes: stats.blocks * stats.bsize,
-    })),
+    Effect.map((stats) => {
+      const blockSize = fileSystemBlockSize(stats);
+      return {
+        availableBytes: stats.bavail * blockSize,
+        totalBytes: stats.blocks * blockSize,
+      };
+    }),
   );

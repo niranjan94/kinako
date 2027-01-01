@@ -16,8 +16,10 @@ import {
 import { readLocalApi } from "../../localApi";
 import {
   getUploadedAttachments,
+  readAttachmentUpload,
   refreshExpiredAttachmentUploads,
 } from "../../lib/attachmentUploadQueue";
+import { attachmentUploadFailureText } from "../../lib/attachmentUploadState";
 import { type ChatMessage } from "../../types";
 import { randomUUID } from "~/lib/utils";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -504,7 +506,13 @@ export function prepareTurnAttachments(input: {
         });
         const uploaded = getUploadedAttachments({ environmentId, images: [attachment] })?.[0];
         if (!uploaded) {
-          throw new Error(m(msg`Attachment '${{ name: attachment.name }}' failed to upload.`));
+          const failure = m(msg`Attachment '${{ name: attachment.name }}' failed to upload.`);
+          const upload = readAttachmentUpload(attachment.id);
+          throw new Error(
+            upload?.status === "failed"
+              ? `${failure} ${attachmentUploadFailureText(upload, m)}`
+              : failure,
+          );
         }
         return uploaded;
       }

@@ -89,7 +89,7 @@ Project defaults in `t3ProjectFileDefaults.ts` read `PROJECT_FILE_NAMES` in orde
 
 The desktop's `.deb` ownership check in `DesktopUpdates.ts` reads `/var/lib/dpkg/info/${FORK_DESKTOP_NAME}.list`, the package name the build sets.
 
-Kinako's default SnapShot shortcut is Ctrl+Shift+3, not upstream's two Shift keys. Upstream tests that expect the modifier-pair helper need `snapShotShortcut: { kind: "both-shift-keys" }`.
+Kinako's default SnapShot shortcut is Ctrl+Shift+3, not upstream's two Shift keys. Upstream tests that expect the modifier-pair helper need `snapShotShortcut: { kind: "both-shift-keys" }`. Fallback labels in `captureConfigEdit.ts` use Ctrl+Shift+3 where upstream writes Ctrl+Shift+2.
 
 The desktop startup recovery window gets its display name and GitHub releases link from `FORK_DISPLAY_NAME` and `FORK_REPOSITORY`.
 
@@ -120,6 +120,16 @@ Kinako Auto is the `host-auto` runtime mode. Providers list it in `supportedRunt
 The mobile thread terminal menu is built by `buildThreadTerminalMenu` in `apps/mobile/src/features/terminal/terminalMenu.ts`. The fork's Databases entry (`onOpenDatabase`) lives there, ahead of the terminals group.
 
 Worktree cleanup in `storageCleanup.ts` threads the fork's `WorktreeIncludeSource` through `localChangesReason` (after `rules`, before upstream's own parameters). Worktree checks always pass one, so `irreplaceableIgnoredFilesReason` is the path tests exercise: it streams `ls-files` like upstream's `firstIgnoredEntry`, dropping `node_modules` entries per line, and only then compares copies. Re-apply upstream's listing changes there too.
+
+Free disk space for database maintenance goes through the fork's `readDiskSpace` in `apps/server/src/diskSpace.ts`. Carry upstream changes to the calculation in `DatabaseMaintenance.ts` (such as `fileSystemBlockSize`) over to it.
+
+The mobile About screen links the running commit on GitHub under `FORK_REPOSITORY`, since Kinako's commits do not exist upstream.
+
+Copied thread links use `FORK_THREAD_LINK_ORIGIN`: pass `undefined` as `threadChipCopyTarget`'s hosted app URL where upstream passes `configuredHostedAppUrl()`.
+
+Notification sounds come from the fork's `NOTIFICATION_SOUND_THEMES`, preloaded once per theme. On desktop `unlockNotificationAudio` creates no `AudioContext`; the first `playNotificationSound` does, previews included.
+
+A saved Wrapped year is final only when it was read after the year ended (`isFinishedWrappedYear`). Keep that check beside upstream's completeness checks in `wrappedHistory` and `createWrappedViewAtom`.
 
 The reviewer model for Kinako Auto can be a decision API, which is not in any provider list. `lacksModel` in `useScopedModelAvailability.ts` decides which environments a saved model skips, so it checks `decisionApis` for `autoReviewModelSelection` first.
 

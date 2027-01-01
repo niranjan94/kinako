@@ -240,7 +240,17 @@ export function createWrappedViewAtom(options: WrappedAtomOptions) {
             session === null
               ? isConnecting
               : session._tag === "Initial" || (session._tag === "Success" && result.waiting);
-          return isUpdating && !isFinishedWrappedYear(history) ? "loading" : "ready";
+          // The story keeps the report it starts with, so a year with only UTC days waits for the
+          // read that replaces it.
+          const isReplacing =
+            session !== null &&
+            session._tag !== "Failure" &&
+            result.waiting &&
+            history.spend !== undefined &&
+            history.spend.byQuarterHour === undefined;
+          return isReplacing || (isUpdating && !isFinishedWrappedYear(history))
+            ? "loading"
+            : "ready";
         }
         if (session === null) {
           return isConnecting ? "loading" : "offline";

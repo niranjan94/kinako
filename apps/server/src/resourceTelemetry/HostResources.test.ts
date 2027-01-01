@@ -27,6 +27,7 @@ interface DiskFixture {
   readonly bavail: number;
   readonly blocks: number;
   readonly bsize: number;
+  readonly frsize?: number;
 }
 
 interface HostProbeOptions {
@@ -382,6 +383,25 @@ describe("HostResources.layer", () => {
       assert.isAtMost(day.buckets.length, 500);
       assert.isAtMost(day.buckets.length * day.bucketMs, 24 * 60 * 60_000 + day.bucketMs);
     }).pipe(Effect.provide(linuxHost(unlimitedCgroup))),
+  );
+
+  it.effect("measures a nearly full disk whose transfer size is larger than its blocks", () =>
+    Effect.gen(function* () {
+      const snapshot = yield* read;
+      const pressure = yield* (yield* HostResources.HostResources).readPressure;
+
+      expect(snapshot).toMatchObject({ diskFreeBytes: GiB, diskTotalBytes: 100 * GiB });
+      expect(pressure.disk).toBe("severe");
+    }).pipe(
+      Effect.provide(
+        linuxHost(
+          unlimitedCgroup,
+          makeHostProbes({
+            disk: { bavail: GiB / 4096, blocks: (100 * GiB) / 4096, bsize: MiB, frsize: 4096 },
+          }),
+        ),
+      ),
+    ),
   );
 
   it.effect("reports deduplicated local storage disks sorted with symlinked T3 storage first", () =>
