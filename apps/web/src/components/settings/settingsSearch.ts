@@ -1803,6 +1803,14 @@ const SETTINGS_ROWS = [
     localBackendManagementOnly: true,
   },
   {
+    id: "iroh",
+    title: "iroh",
+    to: "/settings/access",
+    targetId: "connections-environment",
+    searchTerms: [msg("peer to peer p2p direct connection relay udp port vpn remote access")],
+    environmentOnly: true,
+  },
+  {
     id: "wsl-backend",
     title: msg("WSL backend"),
     to: "/settings/access",

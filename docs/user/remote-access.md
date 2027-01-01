@@ -4,12 +4,12 @@ On the host, [install and sign in to an agent](./install.md#providers) and keep 
 
 Kinako does not include T3 Connect, upstream T3 Code's hosted service. Choose a route:
 
-| Route                                                       | Use it for                                                             |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------- |
-| [LAN or Tailscale](#pair-over-a-lan-or-private-network)     | Devices on the same network or tailnet                                 |
-| [Public route](#public-routes-with-your-cloudflare-account) | Any device over the internet, through your own Cloudflare account      |
-| [iroh](#iroh)                                               | Desktop apps and linked environments, with no VPN, domain or account   |
-| [SSH](#desktop-managed-ssh)                                 | A Linux or macOS host you can already reach over SSH, from the desktop |
+| Route                                                       | Use it for                                                                      |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| [LAN or Tailscale](#pair-over-a-lan-or-private-network)     | Devices on the same network or tailnet                                          |
+| [Public route](#public-routes-with-your-cloudflare-account) | Any device over the internet, through your own Cloudflare account               |
+| [iroh](#iroh)                                               | Desktop and mobile apps and linked environments, with no VPN, domain or account |
+| [SSH](#desktop-managed-ssh)                                 | A Linux or macOS host you can already reach over SSH, from the desktop          |
 
 Keep the desktop app open or install the [background service](./background-service.md) for unattended use. On Windows and Linux with a system tray, **Settings → Labs → Keep running in tray** lets you close the last window.
 
@@ -68,9 +68,9 @@ If you only need outside services to call your scheduled task and [workflow](./w
 
 ## iroh
 
-[iroh](https://www.iroh.computer) connects the desktop app to an environment directly, encrypted end to end, with no VPN, domain, or account. It works alongside every other route. Web browsers cannot use it.
+[iroh](https://www.iroh.computer) connects the desktop and mobile apps to an environment directly, encrypted end to end, with no VPN, domain, or account. It works alongside every other route. Web browsers cannot connect over it, but can change its settings.
 
-Turn on **iroh** in **Settings → Sharing & access** for the environment. Desktop apps already paired with it learn the address the next time they connect. [Linked environments](#link-another-environment) can use it too. Link them while iroh is on, and agents reach the other machine over it.
+Open **Settings → Sharing & access**, choose the environment in **Showing access for**, and turn on **iroh** in the section named after that environment. On mobile, open **Settings → Sharing & access → iroh**. The setting is hidden if the environment runs a version without iroh. Apps already paired with it learn the address the next time they connect. [Linked environments](#link-another-environment) can use it too. Link them while iroh is on, and agents reach the other machine over it.
 
 **Options** covers the rest:
 

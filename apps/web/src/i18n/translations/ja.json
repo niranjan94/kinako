@@ -11519,6 +11519,7 @@
   "58a065da212cdd50": "ネットワークアクセス",
   "9664d6196205ab00": "公開 バックエンド リモート ペアリング ローカルマシン インターフェイス ホスト 再起動 expose",
   "e40a92cba662a890": "serve MagicDNS エンドポイント リモート 安全 ネットワーク tailscale",
+  "14b3752cacd1f762": "ピアツーピア p2p 直接接続 リレー udp ポート vpn リモートアクセス",
   "da569a02e37e8e7a": "Windows Subsystem for Linux ディストリビューション 2 つ目のサーバー プロジェクト 停止 Windows バックエンド 再起動 WSL のみ wsl",
   "8e35418e7d8df684": "マネージドトンネル クラウド 他のデバイス リモート トンネル 上限 T3 Chat tunnel",
   "cbd886a9eb4918dc": "MCP URL",
