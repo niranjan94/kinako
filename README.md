@@ -14,22 +14,42 @@ This fork exists so I can run T3 Code the way I want it. It is kept up to date w
 
 Kinako installs alongside T3 Code with its own apps, `kinako` CLI, data in `~/.kinako`, and nightly updates. It does not import upstream's settings or data. Telemetry is off by default.
 
-Feature highlights:
+T3 Connect, upstream's hosted account service, is not built in. Pairing stays on your server, and you reach it over LAN, Tailscale, SSH, iroh, or your own Cloudflare account. Without T3 Connect there are no push notifications or Live Activities on mobile.
 
-- **Databases:** browse Postgres, SQLite, and ClickHouse in the bottom panel, run SQL with completion, and export results. Postgres can sign in with AWS IAM, Secrets Manager, or Parameter Store. Mobile and agents get read-only queries. [Guide](./docs/user/databases.md)
+What Kinako adds:
+
+**Agents and permissions**
+
+- **Kinako Auto:** a permission mode that runs routine local actions, always asks you about risky ones such as pushes, `sudo`, and credentials, and sends the rest to a reviewer model. It works with every provider that sends approval requests, including ones without their own Auto. [Guide](./docs/user/permission-modes.md#kinako-auto)
+- **Security engagements:** for authorized security testing, confine a Claude, Codex, or OpenCode thread to a Kali container with a shell, an intercepting proxy, and a headless browser. Findings are collected in a panel with severity and CVSS scores. Needs Docker on the host.
 - **CLI sessions:** import Claude Code and Codex history across folders, or copy a resume command to continue a thread in the terminal. [Guide](./docs/user/providers-claude.md#bring-a-claude-code-session-into-kinako)
-- **Turn wrap-up:** a recap card shows how a turn ended, what the agent is waiting on, and the diff totals. Agents can suggest follow-ups that start as new threads. [Guide](./docs/user/composer.md#suggested-follow-ups)
-- **Context controls:** summarize part of a conversation, restore full context, and see a context-window breakdown. [Guide](./docs/user/composer.md#summarize-part-of-a-conversation)
-- **Thread organization:** group and collapse threads in the sidebar and on mobile, or watch them work as characters in a pixel agent office. [Guide](./docs/user/thread-sidebar.md#group-threads)
-- **Workspaces:** copy gitignored files such as `.env` into new worktrees, move a thread between the local checkout and a worktree, point a project at a moved folder, and save recovery snapshots before worktree cleanup. [Guide](./docs/user/project-settings.md#storage-cleanup)
-- **Usage:** connect a CLIProxyAPI hub to see pooled account limits, forecast when quota runs out, and run Claude through the hub. The Machine view graphs CPU, memory, and disk for each environment over the past day. [Guide](./docs/user/usage.md#connect-a-cliproxyapi-hub)
 - **Models:** favorites, hidden models, ordering, and custom models sync across connected environments, and each model can have its own default reasoning effort. [Guide](./docs/user/composer.md#model-settings-across-environments)
-- **GitHub:** read and reply to issues, send issues and PRs to agents, and opt into automatic CI fixes on watched PRs. [Guide](./docs/user/source-control.md)
-- **Remote access:** reach an environment from anywhere through a Cloudflare Tunnel on your own Cloudflare account, add it to a phone with a QR code, manage pairing on remote environments, update SSH servers from the app, and pair using stable local or Tailscale names. [Guide](./docs/user/remote-access.md#public-routes-with-your-cloudflare-account)
 
-Remote access uses LAN, Tailscale, SSH, or your own Cloudflare account; T3 Connect is not built in. Pairing stays on your server, and builds and updates come from this repository.
+**Threads**
 
-See [FORK.md](./FORK.md) for fork maintenance and migration details.
+- **Turn recaps:** a card after longer turns covers the outcome, checks, unfinished work, and next action. [Guide](./docs/user/composer.md#catching-up-on-a-thread)
+- **Suggested follow-ups:** agents can record work they noticed but skipped, and you can start it as a new thread. [Guide](./docs/user/composer.md#suggested-follow-ups)
+- **Context controls:** summarize part of a conversation, restore full context, and see what fills the context window. [Guide](./docs/user/composer.md#summarize-part-of-a-conversation)
+- **Side by side:** open any thread beside the current one on web and desktop. [Guide](./docs/user/thread-sidebar.md#open-a-thread-beside-another)
+- **Agent office:** watch your threads work as characters in a pixel office on web and desktop. [Guide](./docs/user/thread-sidebar.md#agent-office)
+
+**Projects and code**
+
+- **Databases:** browse Postgres, SQLite, and ClickHouse, run SQL with completion, and export results. Postgres can sign in with AWS IAM, Secrets Manager, or Parameter Store. Mobile gets read-only queries. [Guide](./docs/user/databases.md)
+- **Worktrees:** copy gitignored files such as `.env` into [new worktrees](./docs/user/project-settings.md#worktree-settings), [move a thread](./docs/user/source-control.md#move-between-checkouts) between the local checkout and a worktree, and save [recovery snapshots](./docs/user/project-settings.md#recovery-snapshots) before cleanup.
+- **Moved folders:** point a project at its new path and keep its threads. [Guide](./docs/user/project-settings.md#moved-project-folders)
+- **GitHub:** hand [issues](./docs/user/source-control.md#issues) and PRs to an agent, and opt into [automatic CI fixes](./docs/user/source-control.md#auto-fix-ci) on watched PRs.
+
+**Remote access and usage**
+
+- **iroh:** connect the desktop and mobile apps, and linked environments, directly to a host with end-to-end encryption and no VPN, domain, or account. [Guide](./docs/user/remote-access.md#iroh)
+- **Public routes:** reach an environment from any device through a Cloudflare Tunnel on your own account, or limit the route to webhooks. Add a phone with a QR code. [Guide](./docs/user/remote-access.md#public-routes-with-your-cloudflare-account)
+- **Remote hosts:** manage pairing on remote environments, update SSH servers from the app, and use Intel Macs as hosts.
+- **Syncthing:** open the local copy of a gitignored file from a remote checkout when you already share the folder. [Guide](./docs/user/remote-access.md#open-files-from-a-syncthing-share)
+- **Usage:** connect a CLIProxyAPI hub to forecast when quota runs out and to run Claude through the hub. [Guide](./docs/user/usage.md#connect-a-cliproxyapi-hub)
+- **Machine view:** graph CPU, memory, and disk for each environment over the past day. [Guide](./docs/user/usage.md#check-machine-usage)
+
+See [FORK.md](./FORK.md) for fork maintenance and for moving from an older build that installed as T3 Code.
 
 ## Installation
 
@@ -45,6 +65,7 @@ See [FORK.md](./FORK.md) for fork maintenance and migration details.
 > - Kiro: install the [Kiro CLI](https://kiro.dev/docs/cli/) and run `kiro-cli login`, then enable it in **Settings → Providers** ([setup guide](./docs/user/providers-kiro.md))
 > - Pi: install [Pi](https://pi.dev) and run `/login` inside `pi`, then enable it in **Settings → Providers** ([setup guide](./docs/user/providers-pi.md))
 > - Muse Code: install [Muse Code](https://dev.meta.ai/docs/muse-code) and run `muse login`, then enable it in **Settings → Providers** ([setup guide](./docs/user/providers-muse.md))
+> - GitHub Copilot: install [Copilot CLI](https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli), then enable it in **Settings → Providers** and choose **Sign in** ([setup guide](./docs/user/providers-copilot.md))
 > - Other ACP agents: add one from the ACP Registry in **Settings → Providers** ([guide](./docs/user/providers-acp.md))
 
 ### Command line
@@ -89,11 +110,15 @@ Download the installer for your platform from [GitHub Releases](https://github.c
 - **Windows:** installers are unsigned, so SmartScreen warns; choose **More info → Run anyway**.
 - **Linux:** use the `.AppImage` or install the `.deb` with `sudo apt install ./Kinako-*.deb`.
 
-The upstream package registries (Homebrew, winget, Scoop, AUR, nixpkgs) and the hosted app at app.t3.codes ship upstream's builds, not this fork. [Mobile nightlies](./FORK.md#mobile-releases) go to an internal TestFlight group on iOS and Google Play Internal testing on Android.
+The upstream package registries (Homebrew, winget, Scoop, AUR, nixpkgs) and the hosted app at app.t3.codes ship upstream's builds, not this fork.
+
+### Mobile app
+
+[Mobile nightlies](./FORK.md#mobile-releases) go to an internal TestFlight group on iOS and Google Play Internal testing on Android, so there is no public download yet. [Kinako Nitro](./FORK.md#nitro-releases), an experimental native client, ships the same way as a separate app.
 
 ## Documentation
 
-User and internal docs are inherited from upstream and live in [docs/](./docs). Some pages still say "T3 Code" or use `t3` commands, which are `kinako` here, and some describe upstream-only infrastructure such as T3 Connect.
+User and internal docs live in [docs/](./docs). They come from upstream, with Kinako's features and names added. Some pages still say "T3 Code" where they mean this app, and the internal docs also cover upstream-only infrastructure such as T3 Connect.
 
 [All user guides](./docs/user/README.md#documentation-index) · [Install](./docs/user/install.md) · [Remote access](./docs/user/remote-access.md) · [Permissions](./docs/user/permission-modes.md) · [Source control](./docs/user/source-control.md) · [Outside agents](./docs/user/outside-agents.md) · [Updates](./docs/user/updating.md) · [FAQ](./docs/user/faq.md) · [Contributor docs](./docs/README.md#working-on-t3-code)
 
