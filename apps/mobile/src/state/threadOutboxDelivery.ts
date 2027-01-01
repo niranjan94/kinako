@@ -560,6 +560,9 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
           ? { interactionMode: queuedMessage.interactionMode }
           : {}),
         ...(queuedMessage.freshContext ? { freshContext: true } : {}),
+        ...(queuedMessage.creation?.securityMode
+          ? { securityMode: queuedMessage.creation.securityMode }
+          : {}),
         ...(queuedMessage.creation
           ? {
               workspaceSelection: {
@@ -1301,6 +1304,7 @@ export function createThreadOutboxDelivery(): {
           ...(workspace.repositories === undefined
             ? {}
             : { worktreeRepositories: workspace.repositories }),
+          ...(workspace.securityMode === undefined ? {} : { securityMode: workspace.securityMode }),
           ...(creation.group &&
           appAtomRegistry.get(
             serverEnvironment.threadGroupsEnabledAtom(queuedMessage.environmentId),

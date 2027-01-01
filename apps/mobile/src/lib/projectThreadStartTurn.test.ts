@@ -84,4 +84,37 @@ describe("project thread title", () => {
     // The server names an unnamed worktree's branch with the project's naming settings.
     expect(input.bootstrap.prepareWorktree).not.toHaveProperty("branch");
   });
+
+  it("starts a new thread in the chosen security engagement", () => {
+    const base = {
+      projectId: ProjectId.make("project"),
+      projectCwd: "/workspace",
+      threadId: "thread",
+      commandId: "command",
+      messageId: "message",
+      createdAt: "2026-09-04T00:00:00Z",
+      text: "Audit the app",
+      uploadedAttachments: [],
+      modelSelection: { instanceId: ProviderInstanceId.make("claude"), model: "claude-opus-5-6" },
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      workspaceMode: "local",
+      branch: null,
+      worktreePath: null,
+      startFromOrigin: false,
+    } satisfies ProjectThreadStartTurnSpec;
+
+    const engaged = buildProjectThreadStartTurnInput({
+      ...base,
+      securityMode: { engagementDir: "engagements/acme" },
+    });
+    expect(engaged.bootstrap.createThread.securityMode).toEqual({
+      engagementDir: "engagements/acme",
+    });
+
+    // A thread without an engagement leaves the field off so the server runs it normally.
+    expect(buildProjectThreadStartTurnInput(base).bootstrap.createThread).not.toHaveProperty(
+      "securityMode",
+    );
+  });
 });

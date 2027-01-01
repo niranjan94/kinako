@@ -39,7 +39,9 @@ import {
   type RuntimeMode,
 } from "@t3tools/contracts/providerPolicy";
 import {
+  OrchestrationV2SecurityMode as OrchestrationV2SecurityModeSchema,
   ThreadGroup as ThreadGroupSchema,
+  type OrchestrationV2SecurityMode,
   type ThreadGroup,
 } from "@t3tools/contracts/orchestrationV2";
 import * as Schema from "effect/Schema";
@@ -543,6 +545,8 @@ export interface ComposerDraft {
   readonly modelSelection?: ModelSelection;
   readonly runtimeMode?: RuntimeMode;
   readonly interactionMode?: ProviderInteractionMode;
+  /** The security engagement a new thread starts in; absent runs the thread normally. */
+  readonly securityMode?: OrchestrationV2SecurityMode;
   /** `/clear` armed this draft: its next message starts a fresh provider session. */
   readonly freshContext?: boolean;
   readonly workspaceSelection?: ComposerDraftWorkspaceSelection;
@@ -588,6 +592,7 @@ export type ComposerDraftSettingsUpdate = Pick<
   | "modelSelection"
   | "runtimeMode"
   | "interactionMode"
+  | "securityMode"
   | "freshContext"
   | "workspaceSelection"
   | "project"
@@ -624,6 +629,7 @@ const ComposerDraftSchema = Schema.Struct({
   modelSelection: Schema.optional(ModelSelectionSchema),
   runtimeMode: Schema.optional(RuntimeModeSchema),
   interactionMode: Schema.optional(ProviderInteractionModeSchema),
+  securityMode: Schema.optional(OrchestrationV2SecurityModeSchema),
   freshContext: Schema.optional(Schema.Boolean),
   workspaceSelection: Schema.optional(ComposerDraftWorkspaceSelectionSchema),
   project: Schema.optional(ComposerDraftProjectSchema),
@@ -858,6 +864,7 @@ function isEmptyDraft(draft: ComposerDraft): boolean {
     draft.modelSelection === undefined &&
     draft.runtimeMode === undefined &&
     draft.interactionMode === undefined &&
+    draft.securityMode === undefined &&
     draft.freshContext !== true &&
     draft.workspaceSelection === undefined
   );
