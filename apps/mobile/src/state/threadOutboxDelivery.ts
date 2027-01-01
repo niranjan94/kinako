@@ -19,6 +19,7 @@ import { threadFamilyRead, type ThreadFamilyRead } from "@t3tools/client-runtime
 import { currentThreadGroup } from "@t3tools/client-runtime/state/thread-groups";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
+import { securityEngagementLaunchBlock } from "@t3tools/client-runtime/state/security-engagement";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { CommandId, MessageId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts/chatAttachment";
@@ -1219,6 +1220,34 @@ export function createThreadOutboxDelivery(): {
       settings,
       currentConfig.providers,
     );
+    // Delivery spans reconnects, so re-evaluate the engagement guard against the connection that is
+    // about to receive the creation: the host may have rolled back to a build that drops securityMode
+    // or the provider may no longer sandbox native execution. Hold the item rather than launch the
+    // first turn unsandboxed, and keep the engagement intact so it can retry once support returns.
+    if (creation.securityMode) {
+      const deliveringProvider = currentConfig.providers.find(
+        (candidate) => candidate.instanceId === sendSettings.modelSelection.instanceId,
+      );
+      const securityLaunchBlock = securityEngagementLaunchBlock({
+        securityMode: creation.securityMode,
+        providerSupportsSecurityMode: deliveringProvider?.supportsSecurityMode === true,
+        serverSupportsEngagementCreate: currentConfig.securityEngagementCreate === true,
+      });
+      if (securityLaunchBlock) {
+        return yield* restoreQueuedMessage(
+          persistedMessage,
+          securityLaunchBlock === "unsupported-provider"
+            ? m(
+                msg`This provider can't run a security engagement. Switch to a supported provider, or turn off the engagement.`,
+              )
+            : securityLaunchBlock === "server-outdated"
+              ? m(
+                  msg`This machine's server is too old to start a thread in a security engagement. Update the server, or turn off the engagement.`,
+                )
+              : m(msg`Enter a valid engagement directory before starting this thread.`),
+        );
+      }
+    }
     if (!hasAccess()) return;
     let workspace = creation;
     const launched = launchedCreations.get(persistedMessage.messageId);

@@ -178,7 +178,7 @@ vi.mock("./use-composer-drafts", async () => {
     setFreshSessionPending: vi.fn(),
     undoComposerDraftMerge: vi.fn(),
     updateComposerDraftSettings: vi.fn(),
-    waitForComposerDraftsLoaded: vi.fn(),
+    waitForComposerDraftsLoaded: vi.fn(async () => {}),
   };
 });
 
@@ -560,6 +560,95 @@ describe("queued task launches", () => {
     expect(state.draftText).toBe("Keep this draft separate\nEdited idea");
     expect(state.start).toHaveBeenCalledOnce();
     expect(remaining()).toEqual([]);
+  });
+});
+
+describe("queued security engagement launches", () => {
+  const engagedTask = () =>
+    message({
+      threadId: ThreadId.make("engaged-thread"),
+      text: "Run this sandboxed",
+      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+      creation: {
+        projectId: ProjectId.make("project"),
+        projectCwd: "/repo",
+        workspaceMode: "local",
+        branch: null,
+        worktreePath: null,
+        securityMode: { engagementDir: "sandbox" },
+      },
+    });
+
+  // The delivering connection's capabilities drive the guard, so steer them per case and restore
+  // them afterwards since the config fixture is shared across tests.
+  function setEngagementSupport(input: {
+    providerSupports: boolean;
+    serverSupports: boolean;
+  }): void {
+    const mutableConfig = state.config as unknown as {
+      providers: Array<{
+        instanceId: string;
+        driver: string;
+        models: ReadonlyArray<unknown>;
+        supportsSecurityMode?: boolean;
+      }>;
+      securityEngagementCreate?: boolean;
+    };
+    const previousProviders = mutableConfig.providers;
+    const previousCreate = mutableConfig.securityEngagementCreate;
+    mutableConfig.providers = [
+      {
+        instanceId: "codex",
+        driver: "codex",
+        models: [],
+        ...(input.providerSupports ? { supportsSecurityMode: true } : {}),
+      },
+    ];
+    mutableConfig.securityEngagementCreate = input.serverSupports;
+    state.cleanups.push(() => {
+      mutableConfig.providers = previousProviders;
+      mutableConfig.securityEngagementCreate = previousCreate;
+    });
+  }
+
+  const failedOutcomeFor = (queued: QueuedThreadMessage) =>
+    Object.values(appAtomRegistry.get(pendingThreadCreationOutcomesAtom)).find(
+      (outcome) => outcome.message.messageId === queued.messageId,
+    );
+
+  it("launches the engaged creation with securityMode when the delivering server supports it", async () => {
+    setOperateGrant("secondary", true);
+    setEngagementSupport({ providerSupports: true, serverSupports: true });
+    await state.manager.enqueue(engagedTask());
+    await runDrain();
+    expect(state.start).toHaveBeenCalledOnce();
+    const bootstrap = state.start.mock.calls[0]?.[0].input.bootstrap;
+    expect(bootstrap.createThread.securityMode).toEqual({ engagementDir: "sandbox" });
+    expect(remaining()).toEqual([]);
+  });
+
+  it("holds the engaged creation without launching when the delivering server dropped engagement support", async () => {
+    setOperateGrant("secondary", true);
+    setEngagementSupport({ providerSupports: true, serverSupports: false });
+    const queued = engagedTask();
+    await state.manager.enqueue(queued);
+    await runDrain();
+    expect(state.start).not.toHaveBeenCalled();
+    const outcome = failedOutcomeFor(queued);
+    expect(outcome?.kind).toBe("failed");
+    expect(outcome?.kind === "failed" ? outcome.reason : "").toContain("security engagement");
+  });
+
+  it("holds the engaged creation when the delivering provider can no longer sandbox", async () => {
+    setOperateGrant("secondary", true);
+    setEngagementSupport({ providerSupports: false, serverSupports: true });
+    const queued = engagedTask();
+    await state.manager.enqueue(queued);
+    await runDrain();
+    expect(state.start).not.toHaveBeenCalled();
+    const outcome = failedOutcomeFor(queued);
+    expect(outcome?.kind).toBe("failed");
+    expect(outcome?.kind === "failed" ? outcome.reason : "").toContain("security engagement");
   });
 });
 
