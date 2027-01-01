@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { securityEngagementDirError } from "./securityEngagement.ts";
+import { securityEngagementDirError, securityEngagementLaunchBlock } from "./securityEngagement.ts";
 
 describe("securityEngagementDirError", () => {
   it("accepts a project-relative directory, including an interior parent that stays inside", () => {
@@ -32,5 +32,59 @@ describe("securityEngagementDirError", () => {
     expect(securityEngagementDirError(".")).toBe("escapes");
     expect(securityEngagementDirError("a/..")).toBe("escapes");
     expect(securityEngagementDirError("./.")).toBe("escapes");
+  });
+});
+
+describe("securityEngagementLaunchBlock", () => {
+  const engaged = { engagementDir: "engagements/acme" };
+
+  it("never blocks when there is no engagement", () => {
+    expect(
+      securityEngagementLaunchBlock({
+        securityMode: null,
+        providerSupportsSecurityMode: false,
+        serverSupportsEngagementCreate: false,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("blocks an engaged launch on a provider that cannot sandbox", () => {
+    expect(
+      securityEngagementLaunchBlock({
+        securityMode: engaged,
+        providerSupportsSecurityMode: false,
+        serverSupportsEngagementCreate: true,
+      }),
+    ).toBe("unsupported-provider");
+  });
+
+  it("blocks an engaged launch to a server that does not apply it at create", () => {
+    expect(
+      securityEngagementLaunchBlock({
+        securityMode: engaged,
+        providerSupportsSecurityMode: true,
+        serverSupportsEngagementCreate: false,
+      }),
+    ).toBe("server-outdated");
+  });
+
+  it("blocks an engaged launch with a malformed directory", () => {
+    expect(
+      securityEngagementLaunchBlock({
+        securityMode: { engagementDir: "../escape" },
+        providerSupportsSecurityMode: true,
+        serverSupportsEngagementCreate: true,
+      }),
+    ).toBe("invalid-dir");
+  });
+
+  it("allows an engaged launch when provider, server, and directory are all valid", () => {
+    expect(
+      securityEngagementLaunchBlock({
+        securityMode: engaged,
+        providerSupportsSecurityMode: true,
+        serverSupportsEngagementCreate: true,
+      }),
+    ).toBeUndefined();
   });
 });
