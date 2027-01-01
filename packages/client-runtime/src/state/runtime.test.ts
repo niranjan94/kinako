@@ -2681,7 +2681,7 @@ describe("persisted environment queries", () => {
           settled: [],
           turns: [],
           tasks: [],
-          spend: { since: 0, items: [], byDay: [] },
+          spend: { since: 0, items: [], byDay: [], byQuarterHour: [] },
           namesRetired: 1,
           countsPaths: 1,
           ...(readAt === null ? {} : { readAt: Date.parse(readAt) }),

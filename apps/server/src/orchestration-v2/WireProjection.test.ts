@@ -121,6 +121,7 @@ describe("orchestration V2 wire projection", () => {
       },
       runs: [],
       attempts: [],
+      subagents: [],
       runtimeRequests: [],
       messages: [
         {
@@ -179,6 +180,7 @@ describe("orchestration V2 wire projection", () => {
           deletedAt: null,
         },
         runs: [],
+        subagents: [],
         attempts: [],
         runtimeRequests: [],
         messages: [],

@@ -911,17 +911,18 @@ function ModelPickerContent() {
       }
     };
     const restoreOptions = (option: ModelOption) => {
-      // Without the default effort, which would hide the options the thread was saved with.
-      const { instanceId, model } = option.selection;
-      const remembered = withRememberedModelOptions(readPreferences().modelOptionMemory, {
-        instanceId,
-        model,
-      });
       const { stored } = threadPicks;
+      const { instanceId, model } = option.selection;
+      const remembered =
+        draftTarget === null
+          ? // Without the default effort, which would hide the options the thread was saved with.
+            withRememberedModelOptions(readPreferences().modelOptionMemory, { instanceId, model })
+          : option.selection;
       return withModelDefaults(
         config,
         option,
         stored ? withStoredModelOptions(remembered, stored) : remembered,
+        selection,
       );
     };
     actionsRef.current = {
@@ -931,7 +932,7 @@ function ModelPickerContent() {
         if (!option || target === null) return;
         if (!isDraftTarget(target) && isQueuedRunEditSaving(target)) return;
         if (key !== current?.key) {
-          applySelection(isDraftTarget(target) ? option.selection : restoreOptions(option));
+          applySelection(restoreOptions(option));
           if (runtimeMode !== undefined) {
             const mode = compatibleRuntimeModeForChoices(
               runtimeMode,

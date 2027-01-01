@@ -197,6 +197,7 @@ export function withModelDefaults(
   config: ServerConfig | null,
   option: Pick<ModelOption, "driver" | "capabilities">,
   selection: ModelSelection,
+  current?: ModelSelection | null,
 ): ModelSelection {
   // Antigravity keeps a selection as saved, so a catalog change cannot rewrite it.
   if (option.driver === "antigravity") return selection;
@@ -208,6 +209,7 @@ export function withModelDefaults(
     ),
     option.driver,
     option.capabilities,
+    current,
   );
 }
 

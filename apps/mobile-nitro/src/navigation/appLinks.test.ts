@@ -157,7 +157,7 @@ describe("parseAppLink", () => {
     });
   });
 
-  it("parses settings routes including diagnostics, scheduled-tasks/new, and direct language", () => {
+  it("parses settings routes including web page names, licenses, and scheduled-tasks/new", () => {
     expect(parseAppLink(`${FORK_NITRO_URL_SCHEME}://settings/language`)).toEqual({
       kind: "settings",
       screen: { name: "Language" },
@@ -165,6 +165,18 @@ describe("parseAppLink", () => {
     expect(parseAppLink(`${FORK_THREAD_LINK_ORIGIN}/settings/diagnostics`)).toEqual({
       kind: "settings",
       screen: { name: "Diagnostics" },
+    });
+    expect(parseAppLink(`${FORK_THREAD_LINK_ORIGIN}/settings/storage`)).toEqual({
+      kind: "settings",
+      screen: { name: "ServerSettings", page: "maintenance" },
+    });
+    expect(
+      parseAppLink(
+        `${FORK_URL_SCHEME}://settings/open-source-licenses/%40effect%2Fatom-react%404.1.5`,
+      ),
+    ).toEqual({
+      kind: "settings",
+      screen: { name: "LicenseDetail", entryKey: "@effect/atom-react@4.1.5" },
     });
     expect(parseAppLink(`${FORK_URL_SCHEME}://settings/scheduled-tasks/new`)).toEqual({
       kind: "settings",
