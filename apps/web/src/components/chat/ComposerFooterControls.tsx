@@ -225,7 +225,7 @@ export type ComposerSecurityModeControl = {
  * an optimistic override lasts only while a change is in flight, reverting on failure. The directory
  * text is held locally while the field is open.
  */
-export function ComposerSecurityModeSection({ control }: { control: ComposerSecurityModeControl }) {
+function ComposerSecurityModeSection({ control }: { control: ComposerSecurityModeControl }) {
   const gt = useGT();
   const switchId = useId();
   const committedDir = control.engagementDir;
