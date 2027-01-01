@@ -24,6 +24,7 @@ To work from a [phone or browser](./remote-access.md), run `kinako up` on that c
 - [Start, move, group or snooze threads](./thread-sidebar.md)
 - [Messages, attachments, activity log and rewind](./composer.md)
 - [Permission modes](./permission-modes.md)
+- [Security engagements](./security-engagements.md)
 - [Git, diffs, pull requests and issues](./source-control.md)
 - [Subagents and delegation](./subagents.md)
 - [Terminal](./terminal.md)

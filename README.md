@@ -21,7 +21,7 @@ What Kinako adds:
 **Agents and permissions**
 
 - **Kinako Auto:** a permission mode that runs routine local actions, always asks you about risky ones such as pushes, `sudo`, and credentials, and sends the rest to a reviewer model. It works with every provider that sends approval requests, including ones without their own Auto. [Guide](./docs/user/permission-modes.md#kinako-auto)
-- **Security engagements:** for authorized security testing, confine a Claude, Codex, or OpenCode thread to a Kali container with a shell, an intercepting proxy, and a headless browser. Findings are collected in a panel with severity and CVSS scores. Needs Docker on the host.
+- **Security engagements:** for authorized security testing, have a Claude, Codex, or OpenCode thread run its commands in a Kali container with a shell, an intercepting proxy, and a headless browser. Findings are collected in a panel with severity and CVSS scores. Needs Docker on the host. [Guide](./docs/user/security-engagements.md)
 - **CLI sessions:** import Claude Code and Codex history across folders, or copy a resume command to continue a thread in the terminal. [Guide](./docs/user/providers-claude.md#bring-a-claude-code-session-into-kinako)
 - **Models:** favorites, hidden models, ordering, and custom models sync across connected environments, and each model can have its own default reasoning effort. [Guide](./docs/user/composer.md#model-settings-across-environments)
 
