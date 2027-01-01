@@ -349,6 +349,35 @@ it("holds an incoming share until the sent draft is reset, and releases it when 
   await expect(failing).rejects.toThrow("disk full");
 });
 
+it("applies a valid draft security engagement and drops an invalid directory", async () => {
+  saved.config = {
+    settings: DEFAULT_SERVER_SETTINGS,
+    providers: [
+      {
+        instanceId: "codex",
+        driver: "codex",
+        enabled: true,
+        installed: true,
+        auth: { status: "authenticated" },
+        models: [
+          { slug: "gpt-5", name: "gpt-5", isCustom: false, isDefault: true, capabilities: null },
+        ],
+      },
+    ],
+  };
+  appAtomRegistry.set(unsentSettings, { securityMode: { engagementDir: "engagements/acme" } });
+  await send({ threadId: "unsent" });
+  expect(enqueueNewChat.mock.calls[0]?.[0].securityMode).toEqual({
+    engagementDir: "engagements/acme",
+  });
+
+  appAtomRegistry.set(unsentSettings, { securityMode: { engagementDir: "../escape" } });
+  await send({ threadId: "unsent" });
+  expect(enqueueNewChat.mock.calls[1]?.[0].securityMode).toBeUndefined();
+  appAtomRegistry.set(unsentSettings, {});
+  saved.config = null;
+});
+
 it("starts a new chat on the model and options the last one was sent with", async () => {
   const provider = (instanceId: string, model: string) => ({
     instanceId,

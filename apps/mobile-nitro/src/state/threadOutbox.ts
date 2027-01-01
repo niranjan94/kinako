@@ -23,7 +23,7 @@ import {
 import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
 import { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import { OrchestrationV2SecurityMode, ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
 import * as Cause from "effect/Cause";
@@ -77,6 +77,8 @@ const QueuedNewChat = Schema.Struct({
   title: Schema.String,
   modelSelection: ModelSelection,
   runtimeMode: RuntimeMode,
+  /** Starts the new thread as a security engagement; absent leaves it off. */
+  securityMode: Schema.optional(OrchestrationV2SecurityMode),
   interactionMode: ProviderInteractionMode,
   projectId: ProjectId,
   projectTitle: Schema.String,
@@ -416,6 +418,7 @@ async function deliver(chat: QueuedNewChat) {
               modelSelection: chat.modelSelection,
               runtimeMode: chat.runtimeMode,
               interactionMode: chat.interactionMode,
+              ...(chat.securityMode ? { securityMode: chat.securityMode } : {}),
               branch: workspace.branch,
               worktreePath: workspace.worktreePath,
               createdAt: chat.createdAt,
