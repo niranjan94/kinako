@@ -1032,7 +1032,13 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
     input.message.attachments,
     attachments,
   );
-  const resend = input.resendAfterSocketLoss ?? true;
+  // An engaged launch must not silently resend through a replacement socket: the host could have
+  // rolled back to a version that drops `securityMode` and would start the turn unsandboxed. Failing
+  // on socket loss makes the caller resend, which re-checks the live server capability first.
+  const resend =
+    input.bootstrap?.createThread?.securityMode !== undefined
+      ? false
+      : (input.resendAfterSocketLoss ?? true);
   input.onSent?.();
   const bootstrap = input.bootstrap?.createThread;
   const existingThread = input.bootstrap?.existingThread;

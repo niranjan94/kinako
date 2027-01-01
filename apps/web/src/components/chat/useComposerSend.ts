@@ -903,8 +903,9 @@ export function useComposerSend(input: ComposerSendInput) {
       return;
     }
     // Never launch a new thread carrying an engagement that the server or provider will not apply:
-    // a silently unsandboxed engagement is worse than refusing to start.
-    if (securityMode != null) {
+    // a silently unsandboxed engagement is worse than refusing to start. Only a draft thread creates
+    // with an engagement; an existing thread's mode is already set, so its follow-ups are never gated.
+    if (securityMode != null && isLocalDraftThread) {
       if (multipleModelSelections !== null) {
         setThreadError(
           activeThread.id,

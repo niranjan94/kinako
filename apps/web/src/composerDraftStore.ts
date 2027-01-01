@@ -2076,8 +2076,12 @@ function removeDraftThreadReferences(
         }
       }
     }
+    // The engagement is consumed when the thread is created, so the promoted thread's composer
+    // record must not carry it: its mode now lives on the server thread, read through the chip.
     restDraftsByThreadKey[destinationKey] = clearStaleFileUploadMetadata(
-      removedComposerDraft,
+      removedComposerDraft.securityMode === null
+        ? removedComposerDraft
+        : { ...removedComposerDraft, securityMode: null },
       composerDestination.environmentId,
     );
   } else {

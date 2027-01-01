@@ -272,7 +272,9 @@ function ComposerSecurityModeSection({ control }: { control: ComposerSecurityMod
   };
 
   const toggle = (next: boolean) => {
-    if (disabled || pending) return;
+    if (pending) return;
+    // An unsupported provider cannot enable an engagement, but a stored one must stay clearable.
+    if (next && disabled) return;
     setError(null);
     if (next) {
       // Reveal the directory field; nothing is sent until a valid path is confirmed.
@@ -296,7 +298,7 @@ function ComposerSecurityModeSection({ control }: { control: ComposerSecurityMod
         id={switchId}
         size="sm"
         checked={enabled}
-        disabled={disabled || pending}
+        disabled={(disabled && !enabled) || pending}
         aria-label={gt`Security engagement`}
         onCheckedChange={(checked) => toggle(Boolean(checked))}
       />
