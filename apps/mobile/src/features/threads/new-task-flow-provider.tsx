@@ -882,17 +882,19 @@ export function NewTaskFlowProvider(
     }
     const workspaceSelection = resolveWorkspaceSelection(draft.workspaceSelection);
     const mode = workspaceSelection.mode;
-    // Only a launchable engagement rides the creation. The send path blocks when the guard reports a
-    // reason, so this is the last line keeping an engagement from ever launching unsandboxed.
-    const creationSecurityMode =
+    // A draft holding an engagement the current provider or server can't sandbox must never yield a
+    // launchable queue item. Refuse the whole build (callers keep the draft intact) rather than
+    // stripping securityMode, so the queued-then-drained path can't launch the first turn unsandboxed.
+    if (
       draft.securityMode &&
       securityEngagementLaunchBlock({
         securityMode: draft.securityMode,
         providerSupportsSecurityMode: supportsSecurityMode,
         serverSupportsEngagementCreate,
-      }) === undefined
-        ? draft.securityMode
-        : undefined;
+      }) !== undefined
+    ) {
+      return null;
+    }
     return {
       environmentId: selectedProject.environmentId,
       threadId: ThreadId.make(metadata.threadId),
@@ -927,7 +929,7 @@ export function NewTaskFlowProvider(
           ? { startFromOrigin: true }
           : {}),
         ...(mode === "worktree" ? worktreeCreation(workspaceSelection.repositories) : {}),
-        ...(creationSecurityMode ? { securityMode: creationSecurityMode } : {}),
+        ...(draft.securityMode ? { securityMode: draft.securityMode } : {}),
         ...(draft.group ? { group: draft.group } : {}),
       },
       sourceDraftKey: selectedProjectDraftKey,
