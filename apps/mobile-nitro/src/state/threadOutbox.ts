@@ -1,6 +1,7 @@
 import { setBackgroundUse } from "@t3tools/client-runtime/connection";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import type { SecurityEngagementLaunchBlock } from "@t3tools/client-runtime/state/security-engagement";
 import { visibleThreadRefs } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { currentThreadGroup } from "@t3tools/client-runtime/state/thread-groups";
@@ -35,6 +36,7 @@ import { msg } from "gt-i18n";
 
 import { connectionAtomRuntime } from "../connection/runtime.ts";
 import { OutboxPairings } from "../connection/storage.ts";
+import { deliverySecurityEngagementBlock } from "./threadOutbox.logic.ts";
 import { m as mNow } from "../i18n/messages.ts";
 import { readDocumentFileMovedFromCache } from "../platform/documentFile.ts";
 import { t3Platform } from "../platform/native.ts";
@@ -360,6 +362,22 @@ function scheduleRetry(chat: QueuedNewChat) {
   setTimeout(() => toggle(retryingAtom, chat.messageId, false), threadOutboxRetryDelayMs(attempt));
 }
 
+/** Why a queued engagement was held at delivery, mirroring the send-path copy in `startNewChat`. */
+function securityEngagementHoldMessage(block: SecurityEngagementLaunchBlock): string {
+  switch (block) {
+    case "unsupported-provider":
+      return mNow(
+        msg(
+          "This provider does not support security engagements. Switch providers or turn it off.",
+        ),
+      );
+    case "server-outdated":
+      return mNow(msg("Update this server to start a new thread in a security engagement."));
+    case "invalid-dir":
+      return mNow(msg("Enter a valid engagement directory."));
+  }
+}
+
 /** A refused chat stays listed as Unsent for Retry or Delete; the alert says why it stopped. */
 function fail(chat: QueuedNewChat, message: string) {
   alert(mNow(msg("Could not start thread")), message);
@@ -379,6 +397,17 @@ async function deliver(chat: QueuedNewChat) {
       .some((shell) => shell.environmentId === chat.environmentId && shell.id === chat.threadId);
     if (delivered) {
       await finish(chat);
+      return;
+    }
+    // Delivery can span reconnects, so re-check a queued engagement against the current connection:
+    // a provider swap or a server rolled back below create-time securityMode support would otherwise
+    // launch it unsandboxed. Hold it with the engagement intact rather than strip-and-send.
+    const securityBlock = deliverySecurityEngagementBlock(
+      chat,
+      appAtomRegistry.get(serverEnvironment.configValueAtom(chat.environmentId)),
+    );
+    if (securityBlock !== undefined) {
+      await fail(chat, securityEngagementHoldMessage(securityBlock));
       return;
     }
     const uploaded = await uploadAttachmentsForSend(chat.environmentId, chat.attachments, signal);
