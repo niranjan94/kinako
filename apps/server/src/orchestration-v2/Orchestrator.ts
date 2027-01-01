@@ -5505,6 +5505,29 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
 
+    // Starting in security mode enforces the same gates as thread.security-mode.set: the provider
+    // must deny native execution, and the engagement dir must pass the shape check. No bypass.
+    if (command.securityMode !== undefined) {
+      const caps = yield* providerAdapters.get(command.modelSelection.instanceId).pipe(
+        Effect.flatMap((adapter) => adapter.getCapabilities()),
+        mapDispatchError(command),
+      );
+      if (caps.tools.supportsSecurityMode !== true) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: `Security mode is not available on provider ${command.modelSelection.instanceId}. Switch to a provider that sandboxes native execution first.`,
+        });
+      }
+      const shapeError = engagementDirShapeError(command.securityMode.engagementDir);
+      if (shapeError !== undefined)
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: shapeError.message,
+        });
+    }
+
     const now = yield* DateTime.now;
     const emitEvent = emit(events, command);
     // Clients hide groups while the setting is off. A thread one still asks to group starts ungrouped.
@@ -5544,6 +5567,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       modelSelection: command.modelSelection,
       runtimeMode: command.runtimeMode,
       interactionMode: command.interactionMode,
+      ...(command.securityMode === undefined ? {} : { securityMode: command.securityMode }),
       branch: command.branch,
       worktreePath: command.worktreePath,
       ...(command.toolOverrides === undefined ? {} : { toolOverrides: command.toolOverrides }),

@@ -896,6 +896,10 @@ export default function ChatView(props: ChatViewProps) {
   const composerRuntimeMode = useComposerDraftStore(
     (store) => store.getComposerDraft(composerDraftTarget)?.runtimeMode ?? null,
   );
+  const composerSecurityMode = useComposerDraftStore(
+    (store) => store.getComposerDraft(composerDraftTarget)?.securityMode ?? null,
+  );
+  const setComposerDraftSecurityMode = useComposerDraftStore((store) => store.setSecurityMode);
   const composerActiveProvider = useComposerDraftStore(
     (store) => store.getComposerDraft(composerDraftTarget)?.activeProvider ?? null,
   );
@@ -2475,7 +2479,12 @@ export default function ChatView(props: ChatViewProps) {
     async (
       securityMode: { readonly engagementDir: string } | null,
     ): Promise<SecurityModeChangeResult> => {
-      // The control is only wired on a server thread, so this guard is effectively unreachable.
+      // A draft thread has no server thread to dispatch against, so the choice rides the composer
+      // draft and is applied when the thread is created.
+      if (!isServerThread) {
+        setComposerDraftSecurityMode(composerDraftTarget, securityMode);
+        return { ok: true };
+      }
       if (activeThreadId === null) return { ok: false, message: "" };
       const result = await setThreadSecurityMode({
         environmentId,
@@ -2489,17 +2498,24 @@ export default function ChatView(props: ChatViewProps) {
       return { ok: false, message };
     },
   );
+  const securityModeDisabledReason =
+    activeProviderStatus?.supportsSecurityMode === true
+      ? undefined
+      : gt`This provider does not support security engagements.`;
   const securityModeControl: ComposerSecurityModeControl | undefined =
     isServerThread && activeThreadShell
       ? {
           engagementDir: activeThreadShell.securityMode?.engagementDir ?? null,
-          disabledReason:
-            activeProviderStatus?.supportsSecurityMode === true
-              ? undefined
-              : gt`This provider does not support security engagements.`,
+          disabledReason: securityModeDisabledReason,
           onChange: onSecurityModeChangeStable,
         }
-      : undefined;
+      : isLocalDraftThread
+        ? {
+            engagementDir: composerSecurityMode?.engagementDir ?? null,
+            disabledReason: securityModeDisabledReason,
+            onChange: onSecurityModeChangeStable,
+          }
+        : undefined;
   const workflowAgents = useWorkflowAgentCounts(isServerThread ? activeThreadRef : null);
   // Built only from hook outputs that keep their identity, so the compiler reuses the map and
   // timeline rows skip a render each time this view does.
@@ -3813,6 +3829,7 @@ export default function ChatView(props: ChatViewProps) {
     knownIsGitRepo,
     phase,
     runtimeMode,
+    securityMode: composerSecurityMode,
     sendEnvMode,
     worktreeRepositories,
     startFromOrigin,

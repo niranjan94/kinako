@@ -19,6 +19,7 @@ import type {
   OrchestrationV2Actor,
   OrchestrationV2CreationSource,
   OrchestrationV2DelegatedFrom,
+  OrchestrationV2SecurityMode,
   OrchestrationV2WorkflowOrigin,
   OrchestrationV2LinkOrigin,
   OrchestrationV2LinkedSender,
@@ -131,6 +132,8 @@ export interface ThreadLaunchInput {
   readonly modelSelection: ModelSelection;
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: ProviderInteractionMode;
+  /** Starts a new thread as a security engagement. */
+  readonly securityMode?: OrchestrationV2SecurityMode;
   readonly toolOverrides?: ThreadToolOverrides;
   /** The group a new thread starts in. */
   readonly group?: ThreadGroup;
@@ -1763,6 +1766,7 @@ const make = Effect.gen(function* () {
               modelSelection: input.modelSelection,
               runtimeMode: input.runtimeMode,
               interactionMode: input.interactionMode,
+              ...(input.securityMode === undefined ? {} : { securityMode: input.securityMode }),
               branch: initialBranch,
               worktreePath: initialWorktreePath,
               ...(input.reviewPullRequest === undefined
