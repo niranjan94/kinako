@@ -11,6 +11,7 @@ import { ComposerControl } from "./ComposerControl";
 import {
   ComposerFooterModeControls,
   ComposerModelPicker,
+  ComposerSecurityModeChip,
   type ComposerSecurityModeControl,
   type RuntimeModeOption,
 } from "./ComposerFooterControls";
@@ -186,7 +187,6 @@ export function ComposerControlsBar(props: {
               accessDisplay={accessDisplay}
               emphasized={!accessMatchesDefault}
               onRuntimeModeChange={handleRuntimeModeChange}
-              {...(securityModeControl ? { securityModeControl } : {})}
             />
           ),
         },
@@ -240,7 +240,6 @@ export function ComposerControlsBar(props: {
           runtimeMode={compatibleRuntimeMode}
           runtimeModeOptions={compatibleRuntimeModeOptions}
           onRuntimeModeChange={handleRuntimeModeChange}
-          {...(securityModeControl ? { securityModeControl } : {})}
         />
       }
       terminalOpen={terminalOpen}
@@ -277,6 +276,9 @@ export function ComposerControlsBar(props: {
   ) : (
     <>
       {composerModelPicker}
+      {securityModeControl ? (
+        <ComposerSecurityModeChip control={securityModeControl} size={controlSize} />
+      ) : null}
 
       <>
         {restingBlockDefs.map((def, index) => {
@@ -318,7 +320,6 @@ export function ComposerControlsBar(props: {
             // Permissions join the overflow only when their normal home is in it.
             showPermissions={overflowShowsPermissions}
             onRuntimeModeChange={handleRuntimeModeChange}
-            {...(securityModeControl ? { securityModeControl } : {})}
           />
         </div>
       </>

@@ -2366,3 +2366,62 @@ describe("composerDraftStore checkout pull request", () => {
     expect(toLink()).toBeNull();
   });
 });
+
+describe("composerDraftStore security engagement", () => {
+  const threadId = ThreadId.make("thread-engaged");
+  const threadRef = scopeThreadRef(TEST_ENVIRONMENT_ID, threadId);
+  const key = threadKeyFor(threadId, TEST_ENVIRONMENT_ID);
+
+  beforeEach(() => {
+    resetComposerDraftStore();
+  });
+
+  const mergeAfterReload = () => {
+    const persistApi = useComposerDraftStore.persist as unknown as {
+      getOptions: () => {
+        merge: (
+          persistedState: unknown,
+          currentState: ReturnType<typeof useComposerDraftStore.getState>,
+        ) => ReturnType<typeof useComposerDraftStore.getState>;
+      };
+    };
+    const persisted = partializeComposerDraftStoreState(useComposerDraftStore.getState());
+    return {
+      persisted,
+      hydrated: persistApi.getOptions().merge(persisted, useComposerDraftStore.getState()),
+    };
+  };
+
+  it("keeps the engagement through a reload when the draft has a prompt", () => {
+    const store = useComposerDraftStore.getState();
+    store.setPrompt(threadRef, "scan the staging host");
+    store.setSecurityMode(threadRef, { engagementDir: "engagements/acme" });
+
+    const { persisted, hydrated } = mergeAfterReload();
+    expect(persisted.draftsByThreadKey[key]?.securityMode).toEqual({
+      engagementDir: "engagements/acme",
+    });
+    expect(hydrated.draftsByThreadKey[key]?.securityMode).toEqual({
+      engagementDir: "engagements/acme",
+    });
+    expect(hydrated.draftsByThreadKey[key]?.prompt).toBe("scan the staging host");
+  });
+
+  it("keeps an engagement-only draft through a reload instead of pruning it", () => {
+    useComposerDraftStore.getState().setSecurityMode(threadRef, { engagementDir: "recon" });
+
+    const { persisted, hydrated } = mergeAfterReload();
+    expect(persisted.draftsByThreadKey[key]?.securityMode).toEqual({ engagementDir: "recon" });
+    expect(hydrated.draftsByThreadKey[key]?.securityMode).toEqual({ engagementDir: "recon" });
+  });
+
+  it("drops a fully empty draft once the engagement is cleared", () => {
+    const store = useComposerDraftStore.getState();
+    store.setSecurityMode(threadRef, { engagementDir: "recon" });
+    store.setSecurityMode(threadRef, null);
+
+    expect(
+      partializeComposerDraftStoreState(useComposerDraftStore.getState()).draftsByThreadKey[key],
+    ).toBeUndefined();
+  });
+});

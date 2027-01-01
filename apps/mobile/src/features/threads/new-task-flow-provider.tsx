@@ -15,7 +15,8 @@ import { type EnvironmentId, CommandId, MessageId, ThreadId } from "@t3tools/con
 import { repositoryGroupingKeyOf } from "@t3tools/contracts/environment";
 import type { ProviderOptionSelection } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import type { OrchestrationV2SecurityMode, ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import { securityEngagementLaunchBlock } from "@t3tools/client-runtime/state/security-engagement";
 import {
   type RuntimeMode,
   DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -178,6 +179,12 @@ type NewTaskFlowContextValue = {
   readonly availableBranches: ReadonlyArray<VcsRef>;
   readonly currentCheckoutBranchName: string | null;
   readonly runtimeMode: RuntimeMode;
+  /** The security engagement the new thread starts in; null runs it normally. */
+  readonly securityMode: OrchestrationV2SecurityMode | null;
+  /** Whether the selected provider can run a security engagement. */
+  readonly supportsSecurityMode: boolean;
+  /** Whether the selected environment's server validates and applies a new thread's engagement. */
+  readonly serverSupportsEngagementCreate: boolean;
   readonly expandedProvider: string | null;
   readonly environments: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
@@ -237,6 +244,7 @@ type NewTaskFlowContextValue = {
   readonly setSubmitting: (value: boolean) => void;
   readonly loadBranches: () => void;
   readonly setRuntimeMode: (value: RuntimeMode) => void;
+  readonly setSecurityMode: (value: OrchestrationV2SecurityMode | null) => void;
   readonly setSelectedModelOptions: (
     value: ReadonlyArray<ProviderOptionSelection> | undefined,
   ) => void;
@@ -819,6 +827,18 @@ export function NewTaskFlowProvider(
     }
   };
 
+  const supportsSecurityMode = selectedModelOption?.supportsSecurityMode === true;
+  const serverSupportsEngagementCreate =
+    selectedEnvironmentServerConfig?.securityEngagementCreate === true;
+  // The draft keeps the engagement through a provider switch so it stays visible and clearable; the
+  // launch guard, not a silent drop, decides whether an engagement the provider cannot sandbox sends.
+  const securityMode = selectedProjectDraft.securityMode ?? null;
+  const setSecurityMode = (value: OrchestrationV2SecurityMode | null) => {
+    if (selectedProjectDraftKey) {
+      updateComposerDraftSettings(selectedProjectDraftKey, { securityMode: value ?? undefined });
+    }
+  };
+
   const worktreeCreation = (chosen: ReadonlyArray<string> | undefined) => {
     const repositories = resolveWorktreeRepositorySelection({
       choices: worktreeRepositoryChoices,
@@ -862,6 +882,19 @@ export function NewTaskFlowProvider(
     }
     const workspaceSelection = resolveWorkspaceSelection(draft.workspaceSelection);
     const mode = workspaceSelection.mode;
+    // A draft holding an engagement the current provider or server can't sandbox must never yield a
+    // launchable queue item. Refuse the whole build (callers keep the draft intact) rather than
+    // stripping securityMode, so the queued-then-drained path can't launch the first turn unsandboxed.
+    if (
+      draft.securityMode &&
+      securityEngagementLaunchBlock({
+        securityMode: draft.securityMode,
+        providerSupportsSecurityMode: supportsSecurityMode,
+        serverSupportsEngagementCreate,
+      }) !== undefined
+    ) {
+      return null;
+    }
     return {
       environmentId: selectedProject.environmentId,
       threadId: ThreadId.make(metadata.threadId),
@@ -896,6 +929,7 @@ export function NewTaskFlowProvider(
           ? { startFromOrigin: true }
           : {}),
         ...(mode === "worktree" ? worktreeCreation(workspaceSelection.repositories) : {}),
+        ...(draft.securityMode ? { securityMode: draft.securityMode } : {}),
         ...(draft.group ? { group: draft.group } : {}),
       },
       sourceDraftKey: selectedProjectDraftKey,
@@ -1019,6 +1053,9 @@ export function NewTaskFlowProvider(
     availableBranches,
     currentCheckoutBranchName,
     runtimeMode,
+    securityMode,
+    supportsSecurityMode,
+    serverSupportsEngagementCreate,
     expandedProvider,
     environments,
     selectedProject,
@@ -1064,6 +1101,7 @@ export function NewTaskFlowProvider(
     },
     loadBranches,
     setRuntimeMode,
+    setSecurityMode,
     setSelectedModelOptions,
     setExpandedProvider: (value: string | null) => updateFlow({ expandedProvider: value }),
   } satisfies NewTaskFlowContextValue;

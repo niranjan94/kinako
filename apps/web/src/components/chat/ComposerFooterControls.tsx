@@ -38,8 +38,6 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
   /** Draw the icon in the label color, not muted (the mode differs from the user's default). */
   emphasized?: boolean;
   onRuntimeModeChange: (mode: RuntimeMode) => void;
-  /** Present on a server thread; the security-engagement toggle sits below Permissions. */
-  securityModeControl?: ComposerSecurityModeControl;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -100,9 +98,6 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
           runtimeModeOptions={props.runtimeModeOptions}
           onRuntimeModeChange={props.onRuntimeModeChange}
         />
-        {props.securityModeControl ? (
-          <ComposerSecurityModeSection control={props.securityModeControl} />
-        ) : null}
       </MenuPopup>
     </Menu>
   );
@@ -230,7 +225,7 @@ export type ComposerSecurityModeControl = {
  * an optimistic override lasts only while a change is in flight, reverting on failure. The directory
  * text is held locally while the field is open.
  */
-export function ComposerSecurityModeSection({ control }: { control: ComposerSecurityModeControl }) {
+function ComposerSecurityModeSection({ control }: { control: ComposerSecurityModeControl }) {
   const gt = useGT();
   const switchId = useId();
   const committedDir = control.engagementDir;
@@ -277,7 +272,9 @@ export function ComposerSecurityModeSection({ control }: { control: ComposerSecu
   };
 
   const toggle = (next: boolean) => {
-    if (disabled || pending) return;
+    if (pending) return;
+    // An unsupported provider cannot enable an engagement, but a stored one must stay clearable.
+    if (next && disabled) return;
     setError(null);
     if (next) {
       // Reveal the directory field; nothing is sent until a valid path is confirmed.
@@ -301,7 +298,7 @@ export function ComposerSecurityModeSection({ control }: { control: ComposerSecu
         id={switchId}
         size="sm"
         checked={enabled}
-        disabled={disabled || pending}
+        disabled={(disabled && !enabled) || pending}
         aria-label={gt`Security engagement`}
         onCheckedChange={(checked) => toggle(Boolean(checked))}
       />
@@ -355,6 +352,62 @@ export function ComposerSecurityModeSection({ control }: { control: ComposerSecu
     </div>
   );
 }
+
+/**
+ * The composer-footer home for security engagement: a shield chip that opens the enable toggle.
+ * Resting as a bare shield; once engaged it names the directory. Works on a draft thread too, so
+ * an engagement can be set before the thread exists.
+ */
+export const ComposerSecurityModeChip = memo(function ComposerSecurityModeChip(props: {
+  control: ComposerSecurityModeControl;
+  size?: "sm" | "xs";
+  hidden?: boolean;
+}) {
+  const gt = useGT();
+  const composerFloatingLayerProps = useComposerMenuProps();
+  const [open, setOpen] = useComposerMenuState(props.hidden);
+  const chipRef = useRef<HTMLButtonElement>(null);
+  const size = props.size ?? "sm";
+  const { control } = props;
+  const disabled = control.disabledReason !== undefined;
+  const engaged = control.engagementDir !== null;
+  const tooltip = disabled ? control.disabledReason : gt`Security engagement`;
+  return (
+    <Menu open={open} onOpenChange={setOpen}>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <MenuTrigger
+              render={
+                <ComposerControl
+                  ref={chipRef}
+                  size={size}
+                  className={engaged ? "ps-1.5 text-warning" : "ps-1.5"}
+                  aria-label={gt`Security engagement`}
+                />
+              }
+            />
+          }
+        >
+          <ComposerControlIcon
+            icon={ShieldIcon}
+            size={size}
+            {...(engaged ? { className: "text-current" } : {})}
+          />
+          {engaged ? (
+            <span data-composer-control-label>
+              {gt`Engagement · ${{ dir: control.engagementDir ?? "" }}`}
+            </span>
+          ) : null}
+        </TooltipTrigger>
+        <TooltipPopup side="top">{tooltip}</TooltipPopup>
+      </Tooltip>
+      <MenuPopup align="start" {...composerFloatingLayerProps}>
+        <ComposerSecurityModeSection control={control} />
+      </MenuPopup>
+    </Menu>
+  );
+});
 
 export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryActions(props: {
   children?: React.ReactNode;

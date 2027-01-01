@@ -305,6 +305,11 @@ type ThreadRef = { readonly environmentId: EnvironmentId; readonly threadId: Thr
 export type ComposerSettings = {
   readonly modelSelection?: ModelSelection;
   readonly runtimeMode?: RuntimeMode;
+  /**
+   * A not-yet-created thread's security engagement, applied when the thread is created; null is
+   * explicitly off. An existing server thread keeps its engagement on the server, not here.
+   */
+  readonly securityMode?: OrchestrationV2SecurityMode | null;
 };
 
 const composerSettingsFamily = Atom.family((_key: string) =>
@@ -391,8 +396,9 @@ export function setComposerRuntimeMode(ref: ThreadRef, runtimeMode: RuntimeMode)
 }
 
 /**
- * Enables or disables the thread's security engagement. Unlike runtime mode this is saved on the
- * thread at once, since the server enforces it for the whole engagement rather than per message.
+ * Enables or disables an existing thread's security engagement. Unlike runtime mode this is saved
+ * on the thread at once, since the server enforces it for the whole engagement rather than per
+ * message. A not-yet-created thread uses `setDraftSecurityMode` instead.
  */
 export function setComposerSecurityMode(
   ref: ThreadRef,
@@ -402,6 +408,17 @@ export function setComposerSecurityMode(
     environmentId: ref.environmentId,
     input: { threadId: ref.threadId, securityMode },
   });
+}
+
+/**
+ * Stores a new thread's security engagement in its composer settings, where `startNewChat` reads it
+ * and applies it when the thread is created. The thread does not exist yet, so nothing is sent.
+ */
+export function setDraftSecurityMode(
+  ref: ThreadRef,
+  securityMode: OrchestrationV2SecurityMode | null,
+) {
+  updateComposerSettings(ref, (current) => ({ ...current, securityMode }));
 }
 
 const BUSY_THREAD_STATUSES: ReadonlySet<string> = new Set([

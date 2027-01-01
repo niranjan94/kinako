@@ -1131,8 +1131,10 @@ function SecurityEngagementSection() {
   return (
     <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
       <SwitchRow
-        isLast={!enabled}
-        disabled={!supported || pending}
+        isLast={!enabled && supported}
+        // An unsupported provider cannot enable an engagement, but an already-enabled one must stay
+        // clearable so a provider switch does not strand a sandbox request the send would block.
+        disabled={pending || (!supported && !enabled)}
         label={gt({ context: "security engagement thread setting" })`Security engagement`}
         value={enabled}
         onValueChange={(next) => {
@@ -1146,6 +1148,11 @@ function SecurityEngagementSection() {
           else setOverride(null);
         }}
       />
+      {!supported ? (
+        <Text className="px-4 pb-3 text-sm text-foreground-muted">
+          {gt`This provider does not support security engagements.`}
+        </Text>
+      ) : null}
       {enabled ? (
         <View className="border-t border-border-subtle">
           <ListInputRow
@@ -1622,6 +1629,12 @@ export function NewTaskThreadSettingsRouteScreen() {
       onUpdateOptionSelections={flow.setSelectedModelOptions}
       runtimeMode={flow.runtimeMode}
       onUpdateRuntimeMode={flow.setRuntimeMode}
+      securityMode={flow.securityMode}
+      onUpdateSecurityMode={async (securityMode) => {
+        // A new thread has no server thread yet; the choice rides the draft and is applied at creation.
+        flow.setSecurityMode(securityMode);
+        return { ok: true };
+      }}
       onClose={() => navigation.goBack()}
     />
   );

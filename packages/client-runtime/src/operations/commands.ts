@@ -205,6 +205,8 @@ interface StartThreadBootstrap {
     readonly modelSelection: ModelSelection;
     readonly runtimeMode: RuntimeMode;
     readonly interactionMode: ProviderInteractionMode;
+    /** Starts the new thread as a security engagement. */
+    readonly securityMode?: import("@t3tools/contracts/orchestrationV2").OrchestrationV2SecurityMode;
     readonly branch: string | null;
     readonly worktreePath: string | null;
     readonly createdAt: string;
@@ -1030,7 +1032,13 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
     input.message.attachments,
     attachments,
   );
-  const resend = input.resendAfterSocketLoss ?? true;
+  // An engaged launch must not silently resend through a replacement socket: the host could have
+  // rolled back to a version that drops `securityMode` and would start the turn unsandboxed. Failing
+  // on socket loss makes the caller resend, which re-checks the live server capability first.
+  const resend =
+    input.bootstrap?.createThread?.securityMode !== undefined
+      ? false
+      : (input.resendAfterSocketLoss ?? true);
   input.onSent?.();
   const bootstrap = input.bootstrap?.createThread;
   const existingThread = input.bootstrap?.existingThread;
@@ -1082,6 +1090,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       modelSelection: input.modelSelection ?? thread.modelSelection,
       runtimeMode: input.runtimeMode,
       interactionMode: input.interactionMode,
+      ...(bootstrap?.securityMode === undefined ? {} : { securityMode: bootstrap.securityMode }),
       workspaceStrategy,
       ...(bootstrap?.group === undefined ? {} : { group: bootstrap.group }),
       initialMessage: {

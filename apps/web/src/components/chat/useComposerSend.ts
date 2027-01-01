@@ -36,6 +36,8 @@ import type {
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
 import { DEFAULT_MODEL } from "@t3tools/contracts/model";
+import type { OrchestrationV2SecurityMode } from "@t3tools/contracts/orchestrationV2";
+import { securityEngagementLaunchBlock } from "@t3tools/client-runtime/state/security-engagement";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { wasBootstrapThreadDeleted, wasLaunchThreadIdTaken } from "@t3tools/client-runtime/errors";
@@ -255,6 +257,10 @@ interface ComposerSendInput {
   readonly knownIsGitRepo: boolean | undefined;
   readonly phase: SessionPhase;
   readonly runtimeMode: RuntimeMode;
+  /** The engagement a new thread starts in, when the composer holds one. */
+  readonly securityMode: OrchestrationV2SecurityMode | null;
+  /** Whether the selected provider sandboxes native execution; gates an engaged launch. */
+  readonly providerSupportsSecurityMode: boolean;
   readonly sendEnvMode: DraftThreadEnvMode;
   /** Tracked repositories a new worktree takes; undefined leaves the choice to the server. */
   readonly worktreeRepositories: ReadonlyArray<{ readonly path: string }> | undefined;
@@ -361,6 +367,8 @@ export function useComposerSend(input: ComposerSendInput) {
     knownIsGitRepo,
     phase,
     runtimeMode,
+    securityMode,
+    providerSupportsSecurityMode,
     sendEnvMode,
     worktreeRepositories,
     startFromOrigin,
@@ -893,6 +901,47 @@ export function useComposerSend(input: ComposerSendInput) {
         }),
       );
       return;
+    }
+    // Never launch a new thread carrying an engagement that the server or provider will not apply:
+    // a silently unsandboxed engagement is worse than refusing to start. Only a draft thread creates
+    // with an engagement; an existing thread's mode is already set, so its follow-ups are never gated.
+    if (securityMode != null && isLocalDraftThread) {
+      if (multipleModelSelections !== null) {
+        setThreadError(
+          activeThread.id,
+          m(msg("Turn off the security engagement to start multiple models.")),
+        );
+        return;
+      }
+      const block = securityEngagementLaunchBlock({
+        securityMode,
+        providerSupportsSecurityMode,
+        serverSupportsEngagementCreate:
+          readEnvironmentPresentation(activeThread.environmentId)?.serverConfig
+            ?.securityEngagementCreate === true,
+      });
+      if (block === "unsupported-provider") {
+        setThreadError(
+          activeThread.id,
+          m(
+            msg(
+              "This provider does not support security engagements. Switch providers or turn it off.",
+            ),
+          ),
+        );
+        return;
+      }
+      if (block === "server-outdated") {
+        setThreadError(
+          activeThread.id,
+          m(msg("Update this server to start a new thread in a security engagement.")),
+        );
+        return;
+      }
+      if (block === "invalid-dir") {
+        setThreadError(activeThread.id, m(msg("Enter a valid engagement directory.")));
+        return;
+      }
     }
     const {
       images: sendContextImages,
@@ -1704,6 +1753,7 @@ export function useComposerSend(input: ComposerSendInput) {
                       modelSelection: threadCreateModelSelection,
                       runtimeMode,
                       interactionMode: DEFAULT_INTERACTION_MODE,
+                      ...(securityMode ? { securityMode } : {}),
                       branch: activeThreadBranch,
                       worktreePath: activeThread.worktreePath,
                       createdAt: activeThread.createdAt,

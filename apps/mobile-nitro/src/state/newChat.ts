@@ -1,6 +1,7 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { rememberModelOptions } from "@t3tools/client-runtime/model-option-memory";
 import { resolveNewThreadRuntimeMode } from "@t3tools/client-runtime/runtime-mode-choices";
+import { securityEngagementLaunchBlock } from "@t3tools/client-runtime/state/security-engagement";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import {
   CommandId,
@@ -604,6 +605,35 @@ export async function startNewChat(input: {
     defaultNewThreadRuntimeMode(config, project),
     config?.managedPolicy,
   );
+  // Never launch a new thread carrying an engagement the provider or server will not apply: a
+  // silently unsandboxed engagement is worse than refusing to start. The server re-validates on
+  // creation; this keeps a bad dir, an unsupporting provider, or an older server from reaching it.
+  const provider = config?.providers.find(
+    (candidate) => candidate.instanceId === modelSelection.instanceId,
+  );
+  const securityBlock = securityEngagementLaunchBlock({
+    securityMode: settings.securityMode,
+    providerSupportsSecurityMode: provider?.supportsSecurityMode === true,
+    serverSupportsEngagementCreate: config?.securityEngagementCreate === true,
+  });
+  if (securityBlock === "unsupported-provider") {
+    return {
+      failure: mNow(
+        msg(
+          "This provider does not support security engagements. Switch providers or turn it off.",
+        ),
+      ),
+    };
+  }
+  if (securityBlock === "server-outdated") {
+    return {
+      failure: mNow(msg("Update this server to start a new thread in a security engagement.")),
+    };
+  }
+  if (securityBlock === "invalid-dir") {
+    return { failure: mNow(msg("Enter a valid engagement directory.")) };
+  }
+  const securityMode = settings.securityMode ?? undefined;
   const canWorktree = input.isGitRepo !== false || input.tracksGitRepositories;
   const workspaceMode = canWorktree
     ? (draft.workspaceMode ??
@@ -638,6 +668,7 @@ export async function startNewChat(input: {
     title,
     modelSelection,
     runtimeMode,
+    ...(securityMode ? { securityMode } : {}),
     interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
     projectId: project.id,
     projectTitle: project.title,

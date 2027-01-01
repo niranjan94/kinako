@@ -438,6 +438,88 @@ it("keeps the first line's indentation in a multiline first message", async () =
   expect(message?.text).toBe('    if ready:\n        print("go")');
 });
 
+const engagementServerConfig = (options: {
+  readonly supportsSecurityMode: boolean;
+  readonly securityEngagementCreate: boolean;
+}) => ({
+  settings: DEFAULT_SERVER_SETTINGS,
+  ...(options.securityEngagementCreate ? { securityEngagementCreate: true } : {}),
+  providers: [
+    {
+      instanceId: "codex",
+      driver: "codex",
+      displayName: "Codex",
+      enabled: true,
+      installed: true,
+      ...(options.supportsSecurityMode ? { supportsSecurityMode: true } : {}),
+      auth: { status: "authenticated" },
+      models: [{ slug: "test-model", name: "Test Model", isCustom: false, capabilities: null }],
+    },
+  ],
+});
+
+it("refuses to build a launchable queue item for an engagement it can't sandbox", async () => {
+  using screen = setup();
+  mocks.serverConfig.mockReturnValue(
+    engagementServerConfig({ supportsSecurityMode: true, securityEngagementCreate: true }),
+  );
+  const project = screen.projects[0]!;
+  const draftId = mocks.createDraft({
+    environmentId: project.environmentId,
+    projectId: project.id,
+  });
+  mocks.writeSettings(draftId, {
+    text: "Audit the billing logic in this repository",
+    modelSelection: { instanceId: "codex", model: "test-model" },
+    workspaceSelection: { mode: "local", branch: "main", worktreePath: null },
+    securityMode: { engagementDir: "engagements/acme" },
+  });
+  await screen.render(true, undefined, draftId);
+  const metadata = {
+    commandId: "command-1",
+    messageId: "message-1",
+    threadId: "thread-1",
+    createdAt: "2026-10-26T00:00:00Z",
+  };
+
+  // A supported provider on a current server: the engagement rides creation.
+  expect(screen.current.supportsSecurityMode).toBe(true);
+  expect(screen.current.serverSupportsEngagementCreate).toBe(true);
+  expect(screen.current.securityMode).toEqual({ engagementDir: "engagements/acme" });
+  expect(screen.current.buildPendingTaskMessage(metadata)?.creation?.securityMode).toEqual({
+    engagementDir: "engagements/acme",
+  });
+
+  // A provider that cannot sandbox: the engagement stays on the draft (visible and clearable) but the
+  // builder refuses outright, so the queued-then-drained path cannot launch the first turn unsandboxed.
+  mocks.serverConfig.mockReturnValue(
+    engagementServerConfig({ supportsSecurityMode: false, securityEngagementCreate: true }),
+  );
+  await screen.render(true, undefined, draftId);
+  expect(screen.current.supportsSecurityMode).toBe(false);
+  expect(screen.current.securityMode).toEqual({ engagementDir: "engagements/acme" });
+  expect(screen.current.buildPendingTaskMessage(metadata)).toBeNull();
+
+  // A supported provider but an outdated server that cannot apply a new thread's engagement: the
+  // builder refuses rather than stripping the engagement.
+  mocks.serverConfig.mockReturnValue(
+    engagementServerConfig({ supportsSecurityMode: true, securityEngagementCreate: false }),
+  );
+  await screen.render(true, undefined, draftId);
+  expect(screen.current.supportsSecurityMode).toBe(true);
+  expect(screen.current.serverSupportsEngagementCreate).toBe(false);
+  expect(screen.current.buildPendingTaskMessage(metadata)).toBeNull();
+
+  // An invalid engagement directory on a supported provider and current server: also refused.
+  mocks.serverConfig.mockReturnValue(
+    engagementServerConfig({ supportsSecurityMode: true, securityEngagementCreate: true }),
+  );
+  mocks.writeSettings(draftId, { securityMode: { engagementDir: "../escapes" } });
+  await screen.render(true, undefined, draftId);
+  expect(screen.current.securityMode).toEqual({ engagementDir: "../escapes" });
+  expect(screen.current.buildPendingTaskMessage(metadata)).toBeNull();
+});
+
 it("owns a status stream only while the draft is active, retaining draft choices on reopen", async () => {
   using screen = setup();
   await screen.render(false);
