@@ -779,6 +779,7 @@ function OptionsCardView(props: { readonly state: OptionsState; readonly bottomI
     const securityTitle = securityEngagementTitle(m);
     const enabled = state.securityMode != null;
     const engagementDir = state.securityMode?.engagementDir ?? "";
+    const unsupported = !state.supportsSecurityMode;
     const promptForDir = async (initial: string) => {
       const entered = await promptForEngagementDir(m, initial);
       if (entered !== undefined) actions?.current.setSecurityMode({ engagementDir: entered });
@@ -789,15 +790,17 @@ function OptionsCardView(props: { readonly state: OptionsState; readonly bottomI
         <OptionMenuRow
           label={securityTitle}
           value={
-            state.supportsSecurityMode
-              ? enabled
+            unsupported
+              ? m(msg({ context: "security engagement unsupported by the model" })`Unsupported`)
+              : enabled
                 ? m(msg("On"))
                 : m(msg("Off"))
-              : m(msg({ context: "security engagement unsupported by the model" })`Unsupported`)
           }
-          disabled={!state.supportsSecurityMode}
+          // A stored engagement stays clearable on an unsupported provider, so a switch never leaves
+          // an unusable one silently on the draft; only turning it on is blocked there.
+          disabled={unsupported && !enabled}
           items={[
-            { id: "on", title: m(msg("On")), on: enabled },
+            { id: "on", title: m(msg("On")), on: enabled, disabled: unsupported },
             { id: "off", title: m(msg("Off")), on: !enabled },
           ]}
           onSelect={(id) => {
