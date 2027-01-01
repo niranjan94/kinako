@@ -26,7 +26,12 @@ import {
 } from "../ui/menu";
 import { Switch } from "../ui/switch";
 import type { ComposerControlSize } from "./ComposerControl";
-import { ComposerPermissionsSection, type RuntimeModeOption } from "./ComposerFooterControls";
+import {
+  ComposerPermissionsSection,
+  ComposerSecurityModeSection,
+  type ComposerSecurityModeControl,
+  type RuntimeModeOption,
+} from "./ComposerFooterControls";
 import { composerFloatingLayerProps, focusCheckedPermission } from "./composerEventScope";
 import { EffortGlyph, FastBolt, resolveEffortGlyph } from "./EffortGlyph";
 import { DockedPickerContext } from "./ProviderModelPicker";
@@ -696,6 +701,7 @@ function PermissionsMenu(props: {
   runtimeMode: RuntimeMode;
   options: ReadonlyArray<RuntimeModeOption>;
   onChange: (mode: RuntimeMode) => void;
+  securityModeControl?: ComposerSecurityModeControl;
 }) {
   const gt = useGT();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -754,6 +760,9 @@ function PermissionsMenu(props: {
           runtimeModeOptions={props.options}
           onRuntimeModeChange={props.onChange}
         />
+        {props.securityModeControl ? (
+          <ComposerSecurityModeSection control={props.securityModeControl} />
+        ) : null}
       </MenuPopup>
     </Menu>
   );
@@ -765,6 +774,7 @@ export function ComposerPickerFooter(props: {
   runtimeMode: RuntimeMode;
   runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
   onRuntimeModeChange: (mode: RuntimeMode) => void;
+  securityModeControl?: ComposerSecurityModeControl;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-muted/40 px-3 py-2">
@@ -774,6 +784,7 @@ export function ComposerPickerFooter(props: {
         runtimeMode={props.runtimeMode}
         options={props.runtimeModeOptions}
         onChange={props.onRuntimeModeChange}
+        {...(props.securityModeControl ? { securityModeControl: props.securityModeControl } : {})}
       />
     </div>
   );

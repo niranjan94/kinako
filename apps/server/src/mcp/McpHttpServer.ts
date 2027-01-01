@@ -134,6 +134,7 @@ import * as WorktreeMcpService from "./WorktreeMcpService.ts";
 import * as SecurityHandlers from "./toolkits/security/handlers.ts";
 import { SecurityToolkit } from "./toolkits/security/tools.ts";
 import * as BoxManager from "../security/BoxManager.ts";
+import * as BoxProxy from "../security/BoxProxy.ts";
 import * as BoxTerminals from "../security/BoxTerminals.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as PullRequestsHandlers from "./toolkits/pullRequests/handlers.ts";
@@ -1851,9 +1852,12 @@ const layerWorktreeToolkitRegistration = servedToolkitRegistration(
   WorktreeHandlers.layer,
 ).pipe(Layer.provide(WorktreeMcpService.layer));
 
-// One BoxManager shared by the tool handler and BoxTerminals, so box tracking has a single owner.
+// One BoxManager shared by the tool handler, BoxTerminals and BoxProxy, so box tracking has a
+// single owner.
 const layerBoxManager = BoxManager.layer.pipe(Layer.provide(ProcessRunner.layer));
-const layerSecurityBox = BoxTerminals.layer.pipe(Layer.provideMerge(layerBoxManager));
+const layerSecurityBox = Layer.mergeAll(BoxTerminals.layer, BoxProxy.layer).pipe(
+  Layer.provideMerge(layerBoxManager),
+);
 
 const layerSecurityToolkit = servedToolkitRegistration(
   SecurityToolkit,

@@ -36,6 +36,7 @@ export type ModelOption = {
   readonly providerDriver: string;
   readonly supportsAudioInput?: boolean;
   readonly supportedRuntimeModes?: ReadonlyArray<RuntimeMode>;
+  readonly supportsSecurityMode?: boolean;
   readonly providerIconUrl?: string | undefined;
   readonly providerBadge?: ProviderInstanceBadge;
   readonly isDefault: boolean;
@@ -441,6 +442,7 @@ function computeModelOptions(
         ...(provider.supportedRuntimeModes === undefined
           ? {}
           : { supportedRuntimeModes: provider.supportedRuntimeModes }),
+        ...(provider.supportsSecurityMode ? { supportsSecurityMode: true } : {}),
         ...(provider.iconUrl ? { providerIconUrl: provider.iconUrl } : {}),
         isHidden: !model.isCustom && hiddenModels.has(model.slug),
         isDefault: model.isDefault === true,

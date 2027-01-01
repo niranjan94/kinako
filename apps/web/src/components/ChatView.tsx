@@ -210,6 +210,7 @@ import { useStore } from "zustand";
 import { shallow } from "zustand/vanilla/shallow";
 import { useShallow } from "zustand/react/shallow";
 import {
+  atomCommandFailureMessage,
   isAtomCommandInterrupted,
   mapAtomCommandResult,
   runAtomCommand,
@@ -378,6 +379,10 @@ import {
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
+import type {
+  ComposerSecurityModeControl,
+  SecurityModeChangeResult,
+} from "./chat/ComposerFooterControls";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
@@ -670,6 +675,9 @@ export default function ChatView(props: ChatViewProps) {
     reportFailure: false,
   });
   const setThreadInteractionMode = useOrchestrationCommand(threadEnvironment.setInteractionMode, {
+    reportFailure: false,
+  });
+  const setThreadSecurityMode = useOrchestrationCommand(threadEnvironment.setSecurityMode, {
     reportFailure: false,
   });
   const startThreadTurn = useOrchestrationCommand(threadEnvironment.startTurn, {
@@ -2463,6 +2471,35 @@ export default function ChatView(props: ChatViewProps) {
       }));
   const securityFindingsSurfaceAvailable =
     isServerThread && activeThreadId !== null && activeThreadShell?.securityMode != null;
+  const onSecurityModeChangeStable = useStableCallback(
+    async (
+      securityMode: { readonly engagementDir: string } | null,
+    ): Promise<SecurityModeChangeResult> => {
+      // The control is only wired on a server thread, so this guard is effectively unreachable.
+      if (activeThreadId === null) return { ok: false, message: "" };
+      const result = await setThreadSecurityMode({
+        environmentId,
+        input: { threadId: activeThreadId, securityMode },
+      });
+      if (AsyncResult.isSuccess(result)) return { ok: true };
+      const message = atomCommandFailureMessage(result, messages);
+      // Also surface it outside the composer popup, so closing the menu before the rejection returns
+      // does not swallow the reason.
+      toastManager.add({ type: "warning", title: message });
+      return { ok: false, message };
+    },
+  );
+  const securityModeControl: ComposerSecurityModeControl | undefined =
+    isServerThread && activeThreadShell
+      ? {
+          engagementDir: activeThreadShell.securityMode?.engagementDir ?? null,
+          disabledReason:
+            activeProviderStatus?.supportsSecurityMode === true
+              ? undefined
+              : gt`This provider does not support security engagements.`,
+          onChange: onSecurityModeChangeStable,
+        }
+      : undefined;
   const workflowAgents = useWorkflowAgentCounts(isServerThread ? activeThreadRef : null);
   // Built only from hook outputs that keep their identity, so the compiler reuses the map and
   // timeline rows skip a render each time this view does.
@@ -4814,6 +4851,7 @@ export default function ChatView(props: ChatViewProps) {
                                 onOpenProviderSetup={openProviderSetupStable}
                                 getModelDisabledReason={getModelDisabledReason}
                                 handleRuntimeModeChange={handleRuntimeModeChangeStable}
+                                {...(securityModeControl ? { securityModeControl } : {})}
                                 focusComposer={focusComposerStable}
                                 scheduleComposerFocus={scheduleComposerFocusStable}
                                 setThreadError={setThreadError}

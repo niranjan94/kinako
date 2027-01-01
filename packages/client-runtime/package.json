@@ -238,6 +238,7 @@
     "./state/threads": "./src/state/threads.ts",
     "./state/thread-activity-announcement": "./src/state/threadActivityAnnouncement.ts",
     "./state/subagent-display": "./src/state/subagentDisplay.ts",
+    "./state/security-engagement": "./src/state/securityEngagement.ts",
     "./state/security-findings": "./src/state/securityFindings.ts",
     "./state/subagentRuntime": "./src/state/subagentRuntime.ts",
     "./state/thread-sort": "./src/state/threadSort.ts",

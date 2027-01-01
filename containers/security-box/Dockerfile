@@ -4,7 +4,8 @@
 # with an offensive toolkit, a non-root `pentester` sudo user, and /workspace as the working dir.
 # Strix-internal glue (its proxy SDK, browser automation, custom entrypoint, and private rulesets)
 # is omitted; Kinako drives terminals over `docker exec tmux` and keeps the box alive with `tail`.
-# Chromium and Caido ship here but are not started in this slice.
+# Chromium and mitmproxy ship here; the server's BoxProxy/BoxBrowser services start them per
+# engagement (the proxy mints its CA at runtime, the browser drives Chromium headless through it).
 
 # ---------------------------------------------------------------------------
 # Builder stage: compile the Go tools so the Go toolchain and caches never reach the runtime image.
@@ -65,6 +66,7 @@ RUN apt-get update && \
   iproute2 iputils-ping netcat-traditional \
   nmap ncat ndiff \
   sqlmap nuclei subfinder naabu ffuf \
+  mitmproxy \
   nodejs npm pipx \
   golang-go \
   libcap2-bin \
@@ -74,9 +76,9 @@ RUN apt-get update && \
 
 RUN setcap cap_net_raw,cap_net_admin,cap_net_bind_service+eip "$(which nmap)"
 
-# The HTTPS-interception CA (for the Caido proxy) is deliberately omitted: baking one key into the
-# image would share the same private trust material across every engagement. Slice 5 mints a
-# per-engagement CA at runtime when the proxy is actually wired up.
+# The HTTPS-interception CA is deliberately not baked into the image: one shared key across every
+# engagement would be dangerous. The server's BoxProxy mints a fresh CA inside the container at
+# proxy start (mitmproxy generates it in its confdir) and trusts it in the box's own stores only.
 
 RUN curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
 
@@ -131,20 +133,9 @@ ENV VIRTUAL_ENV="/app/.venv"
 
 WORKDIR /app
 
-ARG CAIDO_VERSION=0.56.0
-RUN ARCH="$(uname -m)" && \
-  if [ "$ARCH" = "x86_64" ]; then \
-  CAIDO_ARCH="x86_64"; \
-  elif [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then \
-  CAIDO_ARCH="aarch64"; \
-  else \
-  echo "Unsupported architecture: $ARCH" && exit 1; \
-  fi && \
-  wget -O caido-cli.tar.gz "https://caido.download/releases/v${CAIDO_VERSION}/caido-cli-v${CAIDO_VERSION}-linux-${CAIDO_ARCH}.tar.gz" && \
-  tar -xzf caido-cli.tar.gz && \
-  chmod +x caido-cli && \
-  rm caido-cli.tar.gz && \
-  mv caido-cli /usr/local/bin/
+# Read-side addon for `mitmdump -nr <flows> -s`, so the server can list captured traffic without
+# importing mitmproxy outside mitmdump's own interpreter.
+COPY proxy_read_addon.py /app/proxy_read_addon.py
 
 ENV REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
 ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt

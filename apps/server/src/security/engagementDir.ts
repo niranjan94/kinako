@@ -49,6 +49,14 @@ export const engagementDirShapeError = (engagementDir: string): EngagementDirErr
       engagementDir,
       detail: "resolves outside the project workspace root.",
     });
+  // `.` or `a/..` resolves to the workspace root; the box bind mount needs a strict subdirectory.
+  // `NodePath.sep` so a trailing-separator root (`.\` under win32) is caught too.
+  if (normalized === "." || normalized === `.${NodePath.sep}`)
+    return new EngagementDirError({
+      reason: "escapes_workspace",
+      engagementDir,
+      detail: "resolves to the project workspace root; use a subdirectory.",
+    });
   return undefined;
 };
 

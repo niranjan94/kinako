@@ -18,10 +18,15 @@ import {
 } from "@t3tools/client-runtime/runtime-mode-choices";
 import { textGenerationConfig } from "@t3tools/client-runtime/settings-models";
 import { pinnedQueuedEditModel } from "@t3tools/client-runtime/queued-run-edit";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { atomCommandFailureMessage, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import {
+  securityEngagementDirError,
+  type SecurityEngagementDirErrorReason,
+} from "@t3tools/client-runtime/state/security-engagement";
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import type { OrchestrationV2SecurityMode } from "@t3tools/contracts/orchestrationV2";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
@@ -86,6 +91,7 @@ import {
   environmentProjects,
   environmentThreadShells,
   setComposerRuntimeMode,
+  setComposerSecurityMode,
 } from "../../state/threads.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { MenuChevron, MenuOverlay } from "../../ui/MenuButton.tsx";
@@ -93,6 +99,7 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { Switch } from "../../ui/Switch.tsx";
+import { alert, prompt } from "../../ui/uikit.ts";
 import { useTheme } from "../../ui/theme.ts";
 import {
   buildModelOptions,
@@ -188,6 +195,8 @@ export function useThreadPicks(ref: ThreadRef | null) {
           config?.managedPolicy,
         )
       : (settings.runtimeMode ?? shell?.runtimeMode ?? "full-access"),
+    // A security engagement is saved on the thread, so a draft with no shell has none yet.
+    securityMode: shell?.securityMode ?? null,
   };
 }
 const lastModelSelectionOf = (preferences: Preferences) => preferences.lastModelSelection;
@@ -263,6 +272,7 @@ type PickerActions = {
   readonly toggleFavorite: (option: ModelOption) => void;
   readonly setOption: (id: string, value: string | boolean) => void;
   readonly setRuntimeMode: (mode: RuntimeMode) => void;
+  readonly setSecurityMode: (value: OrchestrationV2SecurityMode | null) => void;
 };
 
 type OptionsState = {
@@ -272,6 +282,9 @@ type OptionsState = {
   readonly runtimeModes: ReadonlyArray<RuntimeModeChoice>;
   readonly currentModelLabel: string | null;
   readonly showModelSubtitle: boolean;
+  /** Undefined for a draft with no thread yet; otherwise the thread's engagement, or null when off. */
+  readonly securityMode: OrchestrationV2SecurityMode | null | undefined;
+  readonly supportsSecurityMode: boolean;
 };
 
 const ActionsContext = createContext<React.RefObject<PickerActions> | null>(null);
@@ -563,10 +576,77 @@ function OptionMenuRow(props: {
     readonly on: boolean;
   }>;
   readonly onSelect: (id: string) => void;
+  readonly disabled?: boolean;
 }) {
   const theme = useTheme();
   return (
     <View
+      layout={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        minHeight: 48,
+        paddingLeft: 16,
+        paddingRight: 14,
+        paddingTop: 10,
+        paddingBottom: 10,
+      }}
+    >
+      <Text
+        fontSize={16}
+        color={props.disabled ? theme.secondary : theme.foreground}
+        numberOfLines={1}
+        iosRenderer="label"
+      >
+        {props.label}
+      </Text>
+      <View layout={{ flexGrow: 1 }} />
+      <Text
+        fontSize={15}
+        color={props.disabled ? theme.tertiary : theme.secondary}
+        numberOfLines={1}
+        iosRenderer="label"
+        ellipsizeMode="tail"
+        layout={{ flexShrink: 1 }}
+      >
+        {props.value}
+      </Text>
+      <MenuChevron />
+      {props.disabled ? null : (
+        <MenuOverlay
+          accessibilityTitle={props.label}
+          items={props.items.map((item) => ({ ...item, group: "" }))}
+          onSelect={props.onSelect}
+        />
+      )}
+    </View>
+  );
+}
+
+const securityDirErrorMessage = (
+  reason: SecurityEngagementDirErrorReason,
+  m: ReturnType<typeof useMessages>,
+): string => {
+  switch (reason) {
+    case "blank":
+      return m(msg("Enter a directory inside the project for this engagement."));
+    case "absolute":
+      return m(msg("Use a path relative to the project, not an absolute path."));
+    case "escapes":
+      return m(msg("The directory must stay inside the project."));
+  }
+};
+
+function OptionButtonRow(props: {
+  readonly label: string;
+  readonly value: string;
+  readonly onPress: () => void;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={props.onPress}
+      accessibilityTitle={props.label}
       layout={{
         flexDirection: "row",
         alignItems: "center",
@@ -593,12 +673,7 @@ function OptionMenuRow(props: {
         {props.value}
       </Text>
       <MenuChevron />
-      <MenuOverlay
-        accessibilityTitle={props.label}
-        items={props.items.map((item) => ({ ...item, group: "" }))}
-        onSelect={props.onSelect}
-      />
-    </View>
+    </Pressable>
   );
 }
 
@@ -711,6 +786,63 @@ function OptionsCardView(props: { readonly state: OptionsState; readonly bottomI
       ),
     });
   }
+  if (state.securityMode !== undefined) {
+    const securityTitle = m(
+      msg({ context: "security engagement thread setting" })`Security engagement`,
+    );
+    const enabled = state.securityMode != null;
+    const engagementDir = state.securityMode?.engagementDir ?? "";
+    const promptForDir = async (initial: string) => {
+      const entered = await prompt({
+        title: securityTitle,
+        message: m(msg("Enter a directory inside the project for this engagement.")),
+        placeholder: "engagements/acme/2027-audit",
+        initialValue: initial,
+        confirmText: m(msg({ context: "confirm security engagement directory" })`Save`),
+      });
+      if (entered === undefined) return;
+      const trimmed = entered.trim();
+      const reason = securityEngagementDirError(trimmed);
+      if (reason !== undefined) {
+        alert(m(msg("Invalid directory")), securityDirErrorMessage(reason, m));
+        return;
+      }
+      actions?.current.setSecurityMode({ engagementDir: trimmed });
+    };
+    rows.push({
+      key: "security",
+      node: (
+        <OptionMenuRow
+          label={securityTitle}
+          value={enabled ? m(msg("On")) : m(msg("Off"))}
+          disabled={!state.supportsSecurityMode}
+          items={[
+            { id: "on", title: m(msg("On")), on: enabled },
+            { id: "off", title: m(msg("Off")), on: !enabled },
+          ]}
+          onSelect={(id) => {
+            if (id === "off") {
+              actions?.current.setSecurityMode(null);
+              return;
+            }
+            void promptForDir(engagementDir);
+          }}
+        />
+      ),
+    });
+    if (enabled) {
+      rows.push({
+        key: "security-dir",
+        node: (
+          <OptionButtonRow
+            label={m(msg({ context: "security engagement directory field" })`Directory`)}
+            value={engagementDir}
+            onPress={() => void promptForDir(engagementDir)}
+          />
+        ),
+      });
+    }
+  }
 
   return (
     <View
@@ -818,6 +950,8 @@ function ModelPickerContent() {
   const selection = draftTarget ? draftTarget.selection : threadPicks.selection;
   const current = draftTarget ? draftCurrent : threadPicks.current;
   const runtimeMode = draftTarget ? draftTarget.runtimeMode : threadPicks.runtimeMode;
+  // Security mode is saved on the server thread, so a draft has no engagement to show or change.
+  const securityMode = draftTarget ? undefined : threadPicks.securityMode;
 
   const favorites = resolveModelPreferences(config?.settings ?? DEFAULT_SERVER_SETTINGS).favorites;
   const providers = config?.providers ?? [];
@@ -874,6 +1008,7 @@ function ModelPickerContent() {
   );
   const compatibleRuntimeMode =
     runtimeMode && compatibleRuntimeModeForChoices(runtimeMode, runtimeModes);
+  const supportsSecurityMode = current?.supportsSecurityMode ?? false;
 
   const actionsRef = useRef<PickerActions>({
     selectRail: () => {},
@@ -883,6 +1018,7 @@ function ModelPickerContent() {
     toggleFavorite: () => {},
     setOption: () => {},
     setRuntimeMode: () => {},
+    setSecurityMode: () => {},
   });
   useLayoutEffect(() => {
     const updateDraft = (
@@ -979,6 +1115,18 @@ function ModelPickerContent() {
         if (selection) applySelection(withOption(selection, id, value));
       },
       setRuntimeMode: applyRuntimeMode,
+      // The row's shown state follows the committed thread value, so a rejected change leaves it
+      // correct; surface the server's message so the user learns the change did not take.
+      setSecurityMode: async (value) => {
+        if (target === null || isDraftTarget(target)) return;
+        const result = await setComposerSecurityMode(target, value);
+        if (result._tag !== "Success") {
+          alert(
+            m(msg({ context: "security engagement thread setting" })`Security engagement`),
+            atomCommandFailureMessage(result, m),
+          );
+        }
+      },
     };
   });
 
@@ -1043,8 +1191,11 @@ function ModelPickerContent() {
     descriptors
       .map((item) => `${item.id}=${String(getProviderOptionCurrentValue(item, selection) ?? "")}`)
       .join("|"),
+    securityMode === undefined ? "-" : (securityMode?.engagementDir ?? ""),
+    supportsSecurityMode ? "1" : "0",
   ].join("\0");
-  const hasOptions = runtimeMode !== undefined || descriptors.length > 0;
+  const hasOptions =
+    runtimeMode !== undefined || descriptors.length > 0 || securityMode !== undefined;
   const pinsOptions =
     hasOptions &&
     !searching &&
@@ -1057,6 +1208,8 @@ function ModelPickerContent() {
     runtimeModes,
     currentModelLabel: current?.shortName ?? selection?.model ?? null,
     showModelSubtitle: !currentInVisibleRail,
+    securityMode,
+    supportsSecurityMode,
   };
 
   const railItems = [

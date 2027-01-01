@@ -7,9 +7,13 @@ import { type ComponentProps, memo, use, useId, useRef, useState } from "react";
 
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { ShieldIcon } from "lucide-react";
 import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { Input } from "../ui/input";
+import { Switch } from "../ui/switch";
 import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
+import { securityEngagementDirError } from "@t3tools/client-runtime/state/security-engagement";
 import { focusRequestedPermission, useComposerMenuProps } from "./composerEventScope";
 import { ContextWindowMeter, ContextWindowMeterPlaceholder } from "./ContextWindowMeter";
 import { ComposerPrimaryActions, type ComposerStopHandle } from "./ComposerPrimaryActions";
@@ -34,6 +38,8 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
   /** Draw the icon in the label color, not muted (the mode differs from the user's default). */
   emphasized?: boolean;
   onRuntimeModeChange: (mode: RuntimeMode) => void;
+  /** Present on a server thread; the security-engagement toggle sits below Permissions. */
+  securityModeControl?: ComposerSecurityModeControl;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -94,6 +100,9 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
           runtimeModeOptions={props.runtimeModeOptions}
           onRuntimeModeChange={props.onRuntimeModeChange}
         />
+        {props.securityModeControl ? (
+          <ComposerSecurityModeSection control={props.securityModeControl} />
+        ) : null}
       </MenuPopup>
     </Menu>
   );
@@ -194,6 +203,155 @@ export function ComposerPermissionsSection(props: {
           {shown.disabledReason ?? shown.description}
         </span>
       </div>
+    </div>
+  );
+}
+
+/** The outcome of a security-mode change: a failure carries the message to surface. */
+export type SecurityModeChangeResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly message: string };
+
+/** A thread's security-engagement control: the current directory, why it is blocked, and how to set it. */
+export type ComposerSecurityModeControl = {
+  /** The current engagement directory, or null when security mode is off. */
+  readonly engagementDir: string | null;
+  /** Set when the provider cannot run security mode: disables the control and names why. */
+  readonly disabledReason: string | undefined;
+  /** Awaited so the toggle can revert and surface the error when the server rejects the change. */
+  readonly onChange: (
+    securityMode: { readonly engagementDir: string } | null,
+  ) => Promise<SecurityModeChangeResult>;
+};
+
+/**
+ * The security-engagement toggle shown beside Permissions on a server thread. The server can reject
+ * the change while the thread has unfinished work, so the switch follows the thread's committed value:
+ * an optimistic override lasts only while a change is in flight, reverting on failure. The directory
+ * text is held locally while the field is open.
+ */
+export function ComposerSecurityModeSection({ control }: { control: ComposerSecurityModeControl }) {
+  const gt = useGT();
+  const switchId = useId();
+  const committedDir = control.engagementDir;
+  const disabled = control.disabledReason !== undefined;
+  const committedEnabled = committedDir !== null;
+  const [value, setValue] = useState(committedDir ?? "");
+  // Non-null only while the user is editing or a change is in flight; otherwise the switch follows
+  // the committed value, so it never shows a state the server has not confirmed.
+  const [override, setOverride] = useState<boolean | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Once the committed value matches the optimistic override, drop it without a flicker.
+  if (override !== null && override === committedEnabled) setOverride(null);
+  const enabled = override ?? committedEnabled;
+  const reason = enabled && !disabled ? securityEngagementDirError(value) : undefined;
+  const reasonMessage =
+    reason === "blank"
+      ? gt`Enter an engagement directory.`
+      : reason === "absolute"
+        ? gt`Use a path relative to the project, not an absolute path.`
+        : reason === "escapes"
+          ? gt`The directory must stay inside the project.`
+          : undefined;
+
+  const dispatch = async (next: { readonly engagementDir: string } | null) => {
+    setPending(true);
+    setError(null);
+    setOverride(next !== null);
+    const result = await control.onChange(next);
+    setPending(false);
+    // On success the committed value catches up and the render-time reconcile drops the override;
+    // on failure revert to the committed value and surface the server's message.
+    if (!result.ok) {
+      setOverride(null);
+      setValue(control.engagementDir ?? "");
+      if (result.message.length > 0) setError(result.message);
+    }
+  };
+
+  const commit = () => {
+    const trimmed = value.trim();
+    if (securityEngagementDirError(trimmed) !== undefined) return;
+    if (trimmed !== committedDir) void dispatch({ engagementDir: trimmed });
+  };
+
+  const toggle = (next: boolean) => {
+    if (disabled || pending) return;
+    setError(null);
+    if (next) {
+      // Reveal the directory field; nothing is sent until a valid path is confirmed.
+      setOverride(true);
+      return;
+    }
+    setValue("");
+    if (committedDir !== null) void dispatch(null);
+    else setOverride(null);
+  };
+
+  const row = (
+    <label htmlFor={switchId} className="flex cursor-pointer items-center justify-between gap-3">
+      <span className="flex min-w-0 items-center gap-1.5 font-medium text-muted-foreground text-xs">
+        <ShieldIcon aria-hidden="true" className="size-3.5 shrink-0" />
+        <span className="truncate">
+          <T>Security engagement</T>
+        </span>
+      </span>
+      <Switch
+        id={switchId}
+        size="sm"
+        checked={enabled}
+        disabled={disabled || pending}
+        aria-label={gt`Security engagement`}
+        onCheckedChange={(checked) => toggle(Boolean(checked))}
+      />
+    </label>
+  );
+
+  return (
+    <div
+      data-composer-security-mode
+      className="grid w-72 gap-1.5 border-t border-border/60 px-2 py-1.5"
+    >
+      {disabled && control.disabledReason !== undefined ? (
+        <Tooltip>
+          <TooltipTrigger render={row} />
+          <TooltipPopup side="top">{control.disabledReason}</TooltipPopup>
+        </Tooltip>
+      ) : (
+        row
+      )}
+      {!disabled && enabled ? (
+        <div className="grid gap-1">
+          <Input
+            size="sm"
+            font="mono"
+            value={value}
+            placeholder={gt`path/to/engagement`}
+            aria-label={gt`Engagement directory`}
+            aria-invalid={reasonMessage !== undefined}
+            onValueChange={(next) => setValue(next)}
+            // Keep typing (and the caret) inside the field; let the menu own Escape to close.
+            onKeyDown={(event) => {
+              if (event.key === "Escape") return;
+              event.stopPropagation();
+              if (event.key === "Enter") {
+                event.preventDefault();
+                commit();
+              }
+            }}
+            onBlur={commit}
+          />
+          {reasonMessage !== undefined ? (
+            <span className="text-destructive text-xs">{reasonMessage}</span>
+          ) : (
+            <span className="text-muted-foreground text-xs">
+              <T>Relative to the project. The agent works and records findings here.</T>
+            </span>
+          )}
+        </div>
+      ) : null}
+      {error !== null ? <span className="text-destructive text-xs">{error}</span> : null}
     </div>
   );
 }

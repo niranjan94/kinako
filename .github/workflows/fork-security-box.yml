@@ -1,0 +1,86 @@
+name: Fork security box image
+
+# Publishes the security engagement box image to GHCR so clients pull it instead of running a slow
+# local Kali build on first use. BoxManager falls back to a local build when the pull fails, so a
+# failed or missing publish never blocks an engagement.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - containers/security-box/**
+      - apps/server/src/security/BoxManager.ts
+      - .github/workflows/fork-security-box.yml
+
+concurrency:
+  group: fork-security-box
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/niranjan94/kinako-security-box
+
+jobs:
+  publish:
+    # Never publish from a fork of this fork or from upstream, and only from main, so a manual
+    # dispatch on a feature branch cannot overwrite the tag installed clients trust.
+    if: github.repository == 'niranjan94/kinako' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read box image version
+        id: ver
+        run: |
+          version=$(grep -oP 'SECURITY_BOX_IMAGE_VERSION\s*=\s*"\K[^"]+' \
+            apps/server/src/security/BoxManager.ts)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@ce360397dd3f832beb865e1373c09c0e9f86d70a # v4.0.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # A published tag is immutable by policy: changing the box must bump SECURITY_BOX_IMAGE_VERSION
+      # so cached and fresh installs never diverge on the same tag. Refuse to overwrite an existing one.
+      - name: Refuse to overwrite an existing version tag
+        run: |
+          tag="${IMAGE}:${{ steps.ver.outputs.version }}"
+          if out=$(docker manifest inspect "$tag" 2>&1); then
+            echo "::error::$tag already exists. Bump SECURITY_BOX_IMAGE_VERSION in apps/server/src/security/BoxManager.ts before publishing a box change."
+            exit 1
+          fi
+          # Proceed only on a manifest-specific absence. A transient registry error or a generic 404
+          # from an intermediary must not be read as absent, or the build could overwrite an existing
+          # tag once the registry recovers.
+          if ! printf '%s' "$out" | grep -qiE "manifest unknown|no such manifest"; then
+            echo "::error::could not confirm $tag is absent (registry error): $out"
+            exit 1
+          fi
+          echo "$tag is absent; proceeding."
+      - name: Build and push the multi-arch image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: containers/security-box
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ steps.ver.outputs.version }}
+          provenance: false
+      # A Kali pentest image carries many OS CVEs by design, so the scan is report-only and never
+      # gates the publish; it surfaces fixable library criticals for review in the run log.
+      - name: Vulnerability scan (report only)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ steps.ver.outputs.version }}
+          format: table
+          vuln-type: library
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+          exit-code: "0"

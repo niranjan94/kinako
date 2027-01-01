@@ -12,7 +12,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeURL from "node:url";
 import * as NodePath from "node:path";
 
-import { FORK_SECURITY_BOX_IMAGE_NAME } from "@t3tools/shared/forkBrand";
+import { FORK_REPOSITORY, FORK_SECURITY_BOX_IMAGE_NAME } from "@t3tools/shared/forkBrand";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { ProcessRunner, type ProcessRunOutput } from "../processRunner.ts";
 import { type EngagementDirError, resolveEngagementDir } from "./engagementDir.ts";
@@ -21,8 +21,13 @@ import { type EngagementDirError, resolveEngagementDir } from "./engagementDir.t
  * Bump when `containers/security-box/Dockerfile` or the toolkit it installs changes, so a built
  * image from an older definition is rebuilt rather than reused.
  */
-const SECURITY_BOX_IMAGE_VERSION = "1";
+const SECURITY_BOX_IMAGE_VERSION = "2";
 export const SECURITY_BOX_IMAGE = `${FORK_SECURITY_BOX_IMAGE_NAME}:${SECURITY_BOX_IMAGE_VERSION}`;
+
+// Prebuilt image published by CI (fork-security-box.yml). Derived from the fork identity constants,
+// never a new literal (FORK.md). The box pulls this before falling back to a slow local build.
+const SECURITY_BOX_REGISTRY = `ghcr.io/${FORK_REPOSITORY.split("/")[0]}/${FORK_SECURITY_BOX_IMAGE_NAME}`;
+const SECURITY_BOX_REMOTE_IMAGE = `${SECURITY_BOX_REGISTRY}:${SECURITY_BOX_IMAGE_VERSION}`;
 
 const CONTAINER_NAME_PREFIX = "kinako-sec-";
 const BOX_LABEL = "kinako.security-box";
@@ -32,6 +37,7 @@ const MEMORY_LIMIT = "4g";
 const PIDS_LIMIT = "2048";
 
 const IMAGE_BUILD_TIMEOUT = Duration.minutes(30);
+const IMAGE_PULL_TIMEOUT = Duration.minutes(5);
 const RUN_TIMEOUT = Duration.seconds(60);
 const INSPECT_TIMEOUT = Duration.seconds(15);
 const REAP_INTERVAL = Duration.minutes(5);
@@ -164,8 +170,39 @@ const make = Effect.gen(function* () {
       timeout: INSPECT_TIMEOUT,
     });
     if (present.code === 0) return;
+    // Prefer a prebuilt image from GHCR so first use is a pull, not a 30-minute Kali build. Any pull
+    // or tag failure (offline, a timeout, or a missing/private tag because the published image is
+    // behind this checkout's Dockerfile) is not fatal: fall through to the local build, which stays
+    // correct because both the pull and the build are keyed on the same version.
+    const pulledOk = yield* docker(["pull", SECURITY_BOX_REMOTE_IMAGE], {
+      timeout: IMAGE_PULL_TIMEOUT,
+    }).pipe(
+      Effect.flatMap((pulled) =>
+        pulled.code === 0
+          ? docker(["tag", SECURITY_BOX_REMOTE_IMAGE, SECURITY_BOX_IMAGE], {
+              timeout: INSPECT_TIMEOUT,
+            }).pipe(Effect.map((tagged) => tagged.code === 0))
+          : Effect.succeed(false),
+      ),
+      Effect.orElseSucceed(() => false),
+    );
+    if (pulledOk) {
+      yield* Effect.logInfo(`Pulled prebuilt security box image ${SECURITY_BOX_REMOTE_IMAGE}.`);
+      return;
+    }
+    // Packaged installs (CLI/desktop) ship no build context, so the build fallback only works from a
+    // source checkout. When the context is missing, the real failure is that the registry image was
+    // unreachable; report that rather than a confusing docker build error.
+    const hasBuildContext = yield* fs
+      .exists(NodePath.join(SECURITY_BOX_CONTEXT_DIR, "Dockerfile"))
+      .pipe(Effect.orElseSucceed(() => false));
+    if (!hasBuildContext)
+      return yield* new BoxUnavailableError({
+        reason: "image_build_failed",
+        detail: `could not pull ${SECURITY_BOX_REMOTE_IMAGE} and this install has no build context to fall back to; the registry image must be reachable.`,
+      });
     yield* Effect.logInfo(
-      `Building security box image ${SECURITY_BOX_IMAGE}; first build is slow.`,
+      `Building security box image ${SECURITY_BOX_IMAGE} locally; first build is slow.`,
     );
     const built = yield* docker(["build", "-t", SECURITY_BOX_IMAGE, SECURITY_BOX_CONTEXT_DIR], {
       timeout: IMAGE_BUILD_TIMEOUT,
@@ -177,10 +214,18 @@ const make = Effect.gen(function* () {
       });
   });
 
-  const isRunning = (containerName: string) =>
-    docker(["inspect", "-f", "{{.State.Running}}", containerName], {
+  // Reusable only when it is running AND was started from the current image version. A leftover
+  // container from an older version (e.g. after an unclean shutdown) has the same version-independent
+  // name, so without the image check a v1 box could keep serving a v2 client; a mismatch here makes
+  // ensureBox remove and recreate it from the current image.
+  const isReusableBox = (containerName: string) =>
+    docker(["inspect", "-f", "{{.State.Running}} {{.Config.Image}}", containerName], {
       timeout: INSPECT_TIMEOUT,
-    }).pipe(Effect.map((result) => result.code === 0 && result.stdout.trim() === "true"));
+    }).pipe(
+      Effect.map(
+        (result) => result.code === 0 && result.stdout.trim() === `true ${SECURITY_BOX_IMAGE}`,
+      ),
+    );
 
   const resolve = (box: EngagementBox) =>
     resolveEngagementDir(box.workspaceRoot, box.engagementDir).pipe(
@@ -218,8 +263,6 @@ const make = Effect.gen(function* () {
         "NET_RAW",
         "--add-host",
         "host.docker.internal:host-gateway",
-        "-e",
-        "STRIX_DISABLE_PROXY=1",
         "--memory",
         MEMORY_LIMIT,
         "--memory-swap",
@@ -251,7 +294,7 @@ const make = Effect.gen(function* () {
     return yield* lock.withLock(
       containerName,
       Effect.gen(function* () {
-        if (!(yield* isRunning(containerName)))
+        if (!(yield* isReusableBox(containerName)))
           yield* startContainer(box, resolvedDir, containerName);
         yield* touch(containerName);
         return { containerName } satisfies BoxHandle;

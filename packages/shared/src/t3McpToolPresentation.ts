@@ -102,6 +102,8 @@ export type T3McpToolSummaryAction =
   | "feedback"
   | "security-shell"
   | "security-finding"
+  | "security-proxy"
+  | "security-browser"
   | "tool-search";
 
 export interface T3McpToolDefinition {
@@ -294,6 +296,14 @@ const T3_MCP_TOOL_DEFINITIONS = {
   security_finding: tool(
     ["Record", "Recording", "Recorded", "a security finding"],
     "security-finding",
+  ),
+  security_proxy: tool(
+    ["Control", "Controlling", "Controlled", "the engagement proxy"],
+    "security-proxy",
+  ),
+  security_browser: tool(
+    ["Browse", "Browsing", "Browsed", "through the engagement proxy"],
+    "security-browser",
   ),
   preview_status: tool(["Get", "Getting", "Got", "preview browser status"], "browser", "browser"),
   preview_open: tool(
