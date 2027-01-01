@@ -10,14 +10,13 @@ A security engagement turns a thread into a penetration testing workspace. The a
 
 ## Start an engagement
 
-1. Open a thread that has already started and wait for the agent to finish. The option does not appear on a new, unsent thread.
-2. Turn on **Security engagement** in the permissions menu next to the composer. On mobile it is in the thread's model and settings options.
-3. Enter an engagement directory, such as `engagements/acme`. It must be a folder inside the project, not the project root. Kinako creates it if needed.
-4. Tell the agent what is in scope, what is off limits and what you want tested.
+1. Turn on **Security engagement**. You can set it on a brand new thread before you send anything, or on a thread that has already started. On web, it is the shield **Engagement** chip in the composer's controls, next to the model picker (a plain shield icon until it is on). On mobile, it is on the new thread screen and in an existing thread's settings.
+2. Enter an engagement directory, such as `engagements/acme`. It must be a folder inside the project, not the project root. Kinako creates it if needed.
+3. Tell the agent what is in scope, what is off limits and what you want tested.
 
-The container starts when the agent first needs it. Threads that use the same directory in the same environment share one container.
+Set on a new thread, the engagement applies the moment the thread starts. The container starts when the agent first needs it. Threads that use the same directory in the same environment share one container.
 
-Turn the switch off to return the thread to normal. Turn it off before you switch to a provider that can't run engagements.
+Turn the switch off to return the thread to normal; you can turn it off even after switching to a provider that can't run engagements. Kinako will not start a new engaged thread on a provider or server that can't apply the engagement, so pick a supported provider or turn the engagement off.
 
 ## What the agent can use
 
