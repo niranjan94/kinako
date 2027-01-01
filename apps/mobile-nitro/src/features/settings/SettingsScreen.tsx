@@ -167,6 +167,7 @@ function settingsSections(input: {
           terms: [
             msg({ context: "settings search keyword" })`pair`,
             msg({ context: "settings search keyword" })`pairing link`,
+            "iroh",
             msg({ context: "settings search keyword" })`QR code`,
             msg({ context: "settings search keyword" })`authorized clients`,
             msg({ context: "settings search keyword" })`devices`,

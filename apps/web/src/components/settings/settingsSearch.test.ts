@@ -144,6 +144,7 @@ describe("searchSettings", () => {
         .slice(0, 2)
         .map((item) => item.id),
     ).toEqual(["network-access", "connections-environment"]);
+    expect(searchSettings("iroh")[0]?.id).toBe("iroh");
   });
 
   it("hides settings whose controls are unavailable", () => {
