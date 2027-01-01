@@ -16,7 +16,7 @@ import { repositoryGroupingKeyOf } from "@t3tools/contracts/environment";
 import type { ProviderOptionSelection } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { OrchestrationV2SecurityMode, ThreadGroup } from "@t3tools/contracts/orchestrationV2";
-import { securityEngagementDirError } from "@t3tools/client-runtime/state/security-engagement";
+import { securityEngagementLaunchBlock } from "@t3tools/client-runtime/state/security-engagement";
 import {
   type RuntimeMode,
   DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -183,6 +183,8 @@ type NewTaskFlowContextValue = {
   readonly securityMode: OrchestrationV2SecurityMode | null;
   /** Whether the selected provider can run a security engagement. */
   readonly supportsSecurityMode: boolean;
+  /** Whether the selected environment's server validates and applies a new thread's engagement. */
+  readonly serverSupportsEngagementCreate: boolean;
   readonly expandedProvider: string | null;
   readonly environments: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
@@ -826,12 +828,11 @@ export function NewTaskFlowProvider(
   };
 
   const supportsSecurityMode = selectedModelOption?.supportsSecurityMode === true;
-  // The draft keeps the choice while the provider supports it; a switch to a provider that does
-  // not drops it, so the setup surface and the send never carry an unusable engagement.
-  const securityMode =
-    supportsSecurityMode && selectedProjectDraft.securityMode
-      ? selectedProjectDraft.securityMode
-      : null;
+  const serverSupportsEngagementCreate =
+    selectedEnvironmentServerConfig?.securityEngagementCreate === true;
+  // The draft keeps the engagement through a provider switch so it stays visible and clearable; the
+  // launch guard, not a silent drop, decides whether an engagement the provider cannot sandbox sends.
+  const securityMode = selectedProjectDraft.securityMode ?? null;
   const setSecurityMode = (value: OrchestrationV2SecurityMode | null) => {
     if (selectedProjectDraftKey) {
       updateComposerDraftSettings(selectedProjectDraftKey, { securityMode: value ?? undefined });
@@ -881,12 +882,15 @@ export function NewTaskFlowProvider(
     }
     const workspaceSelection = resolveWorkspaceSelection(draft.workspaceSelection);
     const mode = workspaceSelection.mode;
-    // Only a valid engagement on a provider that supports it rides the creation; the server
-    // re-validates, but sending an unusable one would reject the whole launch.
+    // Only a launchable engagement rides the creation. The send path blocks when the guard reports a
+    // reason, so this is the last line keeping an engagement from ever launching unsandboxed.
     const creationSecurityMode =
-      supportsSecurityMode &&
       draft.securityMode &&
-      securityEngagementDirError(draft.securityMode.engagementDir) === undefined
+      securityEngagementLaunchBlock({
+        securityMode: draft.securityMode,
+        providerSupportsSecurityMode: supportsSecurityMode,
+        serverSupportsEngagementCreate,
+      }) === undefined
         ? draft.securityMode
         : undefined;
     return {
@@ -1049,6 +1053,7 @@ export function NewTaskFlowProvider(
     runtimeMode,
     securityMode,
     supportsSecurityMode,
+    serverSupportsEngagementCreate,
     expandedProvider,
     environments,
     selectedProject,

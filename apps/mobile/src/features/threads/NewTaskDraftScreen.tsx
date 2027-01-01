@@ -1,6 +1,7 @@
 import { createWorktreeWhileTyping } from "@t3tools/client-runtime/state/vcs";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { securityEngagementLaunchBlock } from "@t3tools/client-runtime/state/security-engagement";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
 import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMarker";
 import { DraftThreadHeader } from "./DraftThreadHeader";
@@ -745,6 +746,24 @@ export function NewTaskDraftScreen(props: {
       );
       return null;
     }
+    // The draft may still hold an engagement the current provider or server cannot sandbox. Block
+    // rather than launch, so asking for a sandbox never silently runs the first turn unsandboxed.
+    const securityLaunchBlock = securityEngagementLaunchBlock({
+      securityMode: draft.securityMode ?? null,
+      providerSupportsSecurityMode: flow.supportsSecurityMode,
+      serverSupportsEngagementCreate: flow.serverSupportsEngagementCreate,
+    });
+    if (securityLaunchBlock) {
+      Dialog.alert(
+        gt`Can't start in a security engagement`,
+        securityLaunchBlock === "unsupported-provider"
+          ? gt`This provider can't run a security engagement. Switch to a supported provider, or turn off the engagement.`
+          : securityLaunchBlock === "server-outdated"
+            ? gt`This machine's server is too old to start a thread in a security engagement. Update the server, or turn off the engagement.`
+            : gt`Enter a valid engagement directory before starting this thread.`,
+      );
+      return null;
+    }
 
     const contextBlockReason = composerContextSendBlockReason(draft.context, m);
     if (contextBlockReason) {
@@ -1150,27 +1169,30 @@ export function NewTaskDraftScreen(props: {
     </View>
   );
 
-  const securityControls = flow.supportsSecurityMode ? (
-    <View className="flex-row flex-wrap items-center gap-x-1 px-2">
-      <View className="min-w-0 shrink">
-        <ComposerInlineControl
-          accessibilityHint={gt`Runs this thread in a sandboxed security engagement`}
-          accessibilityLabel={
-            flow.securityMode
-              ? gt`Security engagement: ${{ directory: flow.securityMode.engagementDir }}`
-              : gt`Security engagement off`
-          }
-          chevronDirection="right"
-          disabled={isComposerInteractionLocked}
-          icon="shield"
-          label={flow.securityMode ? flow.securityMode.engagementDir : gt`Security engagement`}
-          maxWidth="100%"
-          selected={flow.securityMode !== null}
-          onPress={openSecurityEngagement}
-        />
+  // Show the control when the provider supports engagements, or when a stored engagement needs to
+  // stay visible and clearable after a switch to a provider that does not.
+  const securityControls =
+    flow.supportsSecurityMode || flow.securityMode !== null ? (
+      <View className="flex-row flex-wrap items-center gap-x-1 px-2">
+        <View className="min-w-0 shrink">
+          <ComposerInlineControl
+            accessibilityHint={gt`Runs this thread in a sandboxed security engagement`}
+            accessibilityLabel={
+              flow.securityMode
+                ? gt`Security engagement: ${{ directory: flow.securityMode.engagementDir }}`
+                : gt`Security engagement off`
+            }
+            chevronDirection="right"
+            disabled={isComposerInteractionLocked}
+            icon="shield"
+            label={flow.securityMode ? flow.securityMode.engagementDir : gt`Security engagement`}
+            maxWidth="100%"
+            selected={flow.securityMode !== null}
+            onPress={openSecurityEngagement}
+          />
+        </View>
       </View>
-    </View>
-  ) : null;
+    ) : null;
 
   const draftControls = (viewportHeight: number) => (
     <View className="pb-1">
