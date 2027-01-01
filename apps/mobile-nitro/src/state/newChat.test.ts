@@ -349,31 +349,57 @@ it("holds an incoming share until the sent draft is reset, and releases it when 
   await expect(failing).rejects.toThrow("disk full");
 });
 
-it("applies a valid draft security engagement and drops an invalid directory", async () => {
+const securityProvider = (overrides: object = {}) => ({
+  instanceId: "codex",
+  driver: "codex",
+  enabled: true,
+  installed: true,
+  auth: { status: "authenticated" },
+  models: [{ slug: "gpt-5", name: "gpt-5", isCustom: false, isDefault: true, capabilities: null }],
+  ...overrides,
+});
+
+it("applies a valid draft security engagement and refuses an invalid directory", async () => {
   saved.config = {
     settings: DEFAULT_SERVER_SETTINGS,
-    providers: [
-      {
-        instanceId: "codex",
-        driver: "codex",
-        enabled: true,
-        installed: true,
-        auth: { status: "authenticated" },
-        models: [
-          { slug: "gpt-5", name: "gpt-5", isCustom: false, isDefault: true, capabilities: null },
-        ],
-      },
-    ],
+    securityEngagementCreate: true,
+    providers: [securityProvider({ supportsSecurityMode: true })],
   };
   appAtomRegistry.set(unsentSettings, { securityMode: { engagementDir: "engagements/acme" } });
-  await send({ threadId: "unsent" });
+  expect((await send({ threadId: "unsent" })).failure).toBeNull();
   expect(enqueueNewChat.mock.calls[0]?.[0].securityMode).toEqual({
     engagementDir: "engagements/acme",
   });
 
   appAtomRegistry.set(unsentSettings, { securityMode: { engagementDir: "../escape" } });
-  await send({ threadId: "unsent" });
-  expect(enqueueNewChat.mock.calls[1]?.[0].securityMode).toBeUndefined();
+  expect((await send({ threadId: "unsent" })).failure).toEqual(expect.any(String));
+  expect(enqueueNewChat).toHaveBeenCalledTimes(1);
+  appAtomRegistry.set(unsentSettings, {});
+  saved.config = null;
+});
+
+it("refuses an engaged draft on an unsupporting provider or an outdated server", async () => {
+  const engagement = { securityMode: { engagementDir: "engagements/acme" } };
+  appAtomRegistry.set(unsentSettings, engagement);
+
+  // The provider does not sandbox native execution, so the engagement would not apply.
+  saved.config = {
+    settings: DEFAULT_SERVER_SETTINGS,
+    securityEngagementCreate: true,
+    providers: [securityProvider()],
+  };
+  expect((await send({ threadId: "unsent" })).failure).toEqual(expect.any(String));
+
+  // An older server silently drops the create-time securityMode field.
+  saved.config = {
+    settings: DEFAULT_SERVER_SETTINGS,
+    providers: [securityProvider({ supportsSecurityMode: true })],
+  };
+  expect((await send({ threadId: "unsent" })).failure).toEqual(expect.any(String));
+
+  expect(enqueueNewChat).not.toHaveBeenCalled();
+  // The refusal keeps the draft's engagement intact for the user to fix or clear.
+  expect(appAtomRegistry.get(unsentSettings)).toEqual(engagement);
   appAtomRegistry.set(unsentSettings, {});
   saved.config = null;
 });
