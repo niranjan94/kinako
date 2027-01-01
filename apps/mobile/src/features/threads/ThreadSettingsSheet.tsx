@@ -1132,7 +1132,9 @@ function SecurityEngagementSection() {
     <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
       <SwitchRow
         isLast={!enabled && supported}
-        disabled={!supported || pending}
+        // An unsupported provider cannot enable an engagement, but an already-enabled one must stay
+        // clearable so a provider switch does not strand a sandbox request the send would block.
+        disabled={pending || (!supported && !enabled)}
         label={gt({ context: "security engagement thread setting" })`Security engagement`}
         value={enabled}
         onValueChange={(next) => {
