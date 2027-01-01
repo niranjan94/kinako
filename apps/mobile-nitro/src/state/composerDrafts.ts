@@ -11,7 +11,7 @@ import {
   OrchestrationMessageContext,
   type ComposerContextRecord,
 } from "@t3tools/contracts/composerContext";
-import { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import { OrchestrationV2SecurityMode, ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import {
@@ -66,6 +66,8 @@ const NewChat = Schema.Struct({
 const NewChatPicks = Schema.Struct({
   modelSelection: Schema.optionalKey(ModelSelection),
   runtimeMode: Schema.optionalKey(RuntimeMode),
+  // A new thread's security engagement, or null when the user turned it off; absent is also off.
+  securityMode: Schema.optionalKey(Schema.NullOr(OrchestrationV2SecurityMode)),
   attachments: Schema.Array(SavedDraftAttachment),
 });
 

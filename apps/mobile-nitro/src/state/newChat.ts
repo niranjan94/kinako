@@ -1,6 +1,7 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { rememberModelOptions } from "@t3tools/client-runtime/model-option-memory";
 import { resolveNewThreadRuntimeMode } from "@t3tools/client-runtime/runtime-mode-choices";
+import { securityEngagementDirError } from "@t3tools/client-runtime/state/security-engagement";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import {
   CommandId,
@@ -604,6 +605,12 @@ export async function startNewChat(input: {
     defaultNewThreadRuntimeMode(config, project),
     config?.managedPolicy,
   );
+  // The server re-validates on creation; guard the shape here so a bad dir never reaches the outbox.
+  const securityMode =
+    settings.securityMode != null &&
+    securityEngagementDirError(settings.securityMode.engagementDir) === undefined
+      ? settings.securityMode
+      : undefined;
   const canWorktree = input.isGitRepo !== false || input.tracksGitRepositories;
   const workspaceMode = canWorktree
     ? (draft.workspaceMode ??
@@ -638,6 +645,7 @@ export async function startNewChat(input: {
     title,
     modelSelection,
     runtimeMode,
+    ...(securityMode ? { securityMode } : {}),
     interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
     projectId: project.id,
     projectTitle: project.title,

@@ -19,10 +19,6 @@ import {
 import { textGenerationConfig } from "@t3tools/client-runtime/settings-models";
 import { pinnedQueuedEditModel } from "@t3tools/client-runtime/queued-run-edit";
 import { atomCommandFailureMessage, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import {
-  securityEngagementDirError,
-  type SecurityEngagementDirErrorReason,
-} from "@t3tools/client-runtime/state/security-engagement";
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderOptionDescriptor } from "@t3tools/contracts/model";
@@ -92,6 +88,7 @@ import {
   environmentThreadShells,
   setComposerRuntimeMode,
   setComposerSecurityMode,
+  setDraftSecurityMode,
 } from "../../state/threads.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { MenuChevron, MenuOverlay } from "../../ui/MenuButton.tsx";
@@ -99,7 +96,7 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { Switch } from "../../ui/Switch.tsx";
-import { alert, prompt } from "../../ui/uikit.ts";
+import { alert } from "../../ui/uikit.ts";
 import { useTheme } from "../../ui/theme.ts";
 import {
   buildModelOptions,
@@ -111,6 +108,7 @@ import {
   withOption,
 } from "./modelOptions.ts";
 import { ProviderIcon, ProviderInstanceIcon } from "./ProviderIcon.tsx";
+import { promptForEngagementDir, securityEngagementTitle } from "./securityEngagementDir.ts";
 
 type ThreadRef = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
 export type DraftModelPickerTarget = {
@@ -195,8 +193,13 @@ export function useThreadPicks(ref: ThreadRef | null) {
           config?.managedPolicy,
         )
       : (settings.runtimeMode ?? shell?.runtimeMode ?? "full-access"),
-    // A security engagement is saved on the thread, so a draft with no shell has none yet.
-    securityMode: shell?.securityMode ?? null,
+    /**
+     * A new-thread draft holds its engagement in the composer settings until the thread is created;
+     * an existing thread keeps it on the server shell.
+     */
+    securityMode: draftProjectId ? (settings.securityMode ?? null) : (shell?.securityMode ?? null),
+    /** True for a not-yet-created thread, so its engagement is stored locally rather than sent. */
+    isNewThreadDraft: draftProjectId !== null,
   };
 }
 const lastModelSelectionOf = (preferences: Preferences) => preferences.lastModelSelection;
@@ -623,20 +626,6 @@ function OptionMenuRow(props: {
   );
 }
 
-const securityDirErrorMessage = (
-  reason: SecurityEngagementDirErrorReason,
-  m: ReturnType<typeof useMessages>,
-): string => {
-  switch (reason) {
-    case "blank":
-      return m(msg("Enter a directory inside the project for this engagement."));
-    case "absolute":
-      return m(msg("Use a path relative to the project, not an absolute path."));
-    case "escapes":
-      return m(msg("The directory must stay inside the project."));
-  }
-};
-
 function OptionButtonRow(props: {
   readonly label: string;
   readonly value: string;
@@ -787,34 +776,25 @@ function OptionsCardView(props: { readonly state: OptionsState; readonly bottomI
     });
   }
   if (state.securityMode !== undefined) {
-    const securityTitle = m(
-      msg({ context: "security engagement thread setting" })`Security engagement`,
-    );
+    const securityTitle = securityEngagementTitle(m);
     const enabled = state.securityMode != null;
     const engagementDir = state.securityMode?.engagementDir ?? "";
     const promptForDir = async (initial: string) => {
-      const entered = await prompt({
-        title: securityTitle,
-        message: m(msg("Enter a directory inside the project for this engagement.")),
-        placeholder: "engagements/acme/2027-audit",
-        initialValue: initial,
-        confirmText: m(msg({ context: "confirm security engagement directory" })`Save`),
-      });
-      if (entered === undefined) return;
-      const trimmed = entered.trim();
-      const reason = securityEngagementDirError(trimmed);
-      if (reason !== undefined) {
-        alert(m(msg("Invalid directory")), securityDirErrorMessage(reason, m));
-        return;
-      }
-      actions?.current.setSecurityMode({ engagementDir: trimmed });
+      const entered = await promptForEngagementDir(m, initial);
+      if (entered !== undefined) actions?.current.setSecurityMode({ engagementDir: entered });
     };
     rows.push({
       key: "security",
       node: (
         <OptionMenuRow
           label={securityTitle}
-          value={enabled ? m(msg("On")) : m(msg("Off"))}
+          value={
+            state.supportsSecurityMode
+              ? enabled
+                ? m(msg("On"))
+                : m(msg("Off"))
+              : m(msg({ context: "security engagement unsupported by the model" })`Unsupported`)
+          }
           disabled={!state.supportsSecurityMode}
           items={[
             { id: "on", title: m(msg("On")), on: enabled },
@@ -950,7 +930,7 @@ function ModelPickerContent() {
   const selection = draftTarget ? draftTarget.selection : threadPicks.selection;
   const current = draftTarget ? draftCurrent : threadPicks.current;
   const runtimeMode = draftTarget ? draftTarget.runtimeMode : threadPicks.runtimeMode;
-  // Security mode is saved on the server thread, so a draft has no engagement to show or change.
+  // An external draft (a scheduled task) has no engagement to show; a thread or new-thread draft does.
   const securityMode = draftTarget ? undefined : threadPicks.securityMode;
 
   const favorites = resolveModelPreferences(config?.settings ?? DEFAULT_SERVER_SETTINGS).favorites;
@@ -1115,16 +1095,18 @@ function ModelPickerContent() {
         if (selection) applySelection(withOption(selection, id, value));
       },
       setRuntimeMode: applyRuntimeMode,
-      // The row's shown state follows the committed thread value, so a rejected change leaves it
-      // correct; surface the server's message so the user learns the change did not take.
+      // A new-thread draft keeps its engagement locally until the thread is created. The row's shown
+      // state follows the committed thread value, so a rejected change leaves it correct; surface the
+      // server's message so the user learns the change did not take.
       setSecurityMode: async (value) => {
         if (target === null || isDraftTarget(target)) return;
+        if (threadPicks.isNewThreadDraft) {
+          setDraftSecurityMode(target, value);
+          return;
+        }
         const result = await setComposerSecurityMode(target, value);
         if (result._tag !== "Success") {
-          alert(
-            m(msg({ context: "security engagement thread setting" })`Security engagement`),
-            atomCommandFailureMessage(result, m),
-          );
+          alert(securityEngagementTitle(m), atomCommandFailureMessage(result, m));
         }
       },
     };

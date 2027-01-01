@@ -11,7 +11,9 @@ import {
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { createWorktreeWhileTyping } from "@t3tools/client-runtime/state/vcs";
 import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
+import type { OrchestrationV2SecurityMode } from "@t3tools/contracts/orchestrationV2";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { truncate } from "@t3tools/shared/String";
 import * as Atom from "effect/reactivity/Atom";
@@ -54,6 +56,7 @@ import { useEnvironmentScope } from "../../state/server.ts";
 import {
   type ComposerSettings,
   composerSettingsAtom,
+  setDraftSecurityMode,
   shownConnectionPhaseAtom,
 } from "../../state/threads.ts";
 import { vcsEnvironment } from "../../state/vcs.ts";
@@ -66,6 +69,12 @@ import { useIOSChromePosture } from "../../ui/chromePosture.ts";
 import { useTheme } from "../../ui/theme.ts";
 import { alert, dismissKeyboard } from "../../ui/uikit.ts";
 import { changeRequestTermKind } from "../pull-requests/pullRequestPresentation.ts";
+import { useThreadPicks } from "../modelPicker/ModelPicker.tsx";
+import {
+  promptForEngagementDir,
+  securityEngagementTitle,
+} from "../modelPicker/securityEngagementDir.ts";
+import { MenuChevron, MenuOverlay } from "../../ui/MenuButton.tsx";
 import { Composer } from "../thread/Composer.tsx";
 import { useNewChatContext } from "./newChatContext.ts";
 import { ProjectCloneBanner } from "./ProjectCloneBanner.tsx";
@@ -138,6 +147,80 @@ function WorkspaceIcon(props: { readonly worktree: boolean }) {
       <View layout={{ position: "absolute", right: -4, bottom: -4 }}>
         <Icon name="arrow.triangle.branch" size={9} color={theme.iconMuted} />
       </View>
+    </View>
+  );
+}
+
+/**
+ * The new-thread security engagement control: a shielded row that turns the engagement on (with a
+ * directory prompt) or off. Hidden unless the selected model's provider supports it, since only
+ * those threads can start an engagement. The draft keeps it until the thread is created.
+ */
+function SecurityEngagementControl(props: {
+  readonly threadRef: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
+  readonly supported: boolean;
+  readonly securityMode: OrchestrationV2SecurityMode | null;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  if (!props.supported) return null;
+  const enabled = props.securityMode != null;
+  const engagementDir = props.securityMode?.engagementDir ?? "";
+  const editDir = async (initial: string) => {
+    const entered = await promptForEngagementDir(m, initial);
+    if (entered !== undefined) setDraftSecurityMode(props.threadRef, { engagementDir: entered });
+  };
+  const label = enabled ? m(msg`Security: ${{ dir: engagementDir }}`) : securityEngagementTitle(m);
+  return (
+    <View
+      layout={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        height: 44,
+        paddingLeft: 8,
+        paddingRight: 8,
+        flexShrink: 1,
+      }}
+    >
+      <Icon
+        name={enabled ? "shield.lefthalf.filled" : "shield"}
+        size={16}
+        color={enabled ? theme.icon : theme.iconMuted}
+      />
+      <Text
+        fontSize={14}
+        fontWeight="medium"
+        color={enabled ? theme.foreground : theme.muted}
+        numberOfLines={1}
+        iosRenderer="label"
+        ellipsizeMode="tail"
+        layout={{ flexShrink: 1 }}
+      >
+        {label}
+      </Text>
+      <MenuChevron />
+      <MenuOverlay
+        accessibilityTitle={securityEngagementTitle(m)}
+        items={
+          enabled
+            ? [
+                { id: "edit", title: m(msg("Edit directory")), group: "", on: false },
+                { id: "off", title: m(msg("Turn off")), group: "", on: false },
+              ]
+            : [
+                { id: "on", title: m(msg("On")), group: "", on: false },
+                { id: "off", title: m(msg("Off")), group: "", on: true },
+              ]
+        }
+        onSelect={(id) => {
+          if (id === "off") {
+            setDraftSecurityMode(props.threadRef, null);
+            return;
+          }
+          void editDir(id === "edit" ? engagementDir : "");
+        }}
+      />
     </View>
   );
 }
@@ -284,6 +367,9 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
     baseBranch,
   };
   const threadRef = environmentId === null ? null : { environmentId, threadId: draft.threadId };
+  // The draft's model decides whether a security engagement is offered, and holds it until creation.
+  const picks = useThreadPicks(threadRef);
+  const securitySupported = picks.current?.supportsSecurityMode ?? false;
   const prepareWorktree = () => {
     if (workspaceMode !== "worktree" || draft.pullRequestReference) return;
     createWorktreeWhileTyping(
@@ -562,6 +648,13 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
         <View layout={{ paddingLeft: 7, paddingRight: 7, marginBottom: -2 }}>
           {editing ? contextControls : null}
           {isScratchDraft ? null : workspaceControls}
+          {threadRef !== null && securitySupported ? (
+            <SecurityEngagementControl
+              threadRef={threadRef}
+              supported={securitySupported}
+              securityMode={picks.securityMode}
+            />
+          ) : null}
         </View>
       </>
     );
