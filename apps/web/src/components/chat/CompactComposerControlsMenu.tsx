@@ -6,12 +6,7 @@ import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
 import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
 import { focusRequestedPermission, useComposerMenuProps } from "./composerEventScope";
 import { useComposerMenuState } from "./useComposerMenuState";
-import {
-  ComposerPermissionsSection,
-  ComposerSecurityModeSection,
-  type ComposerSecurityModeControl,
-  type RuntimeModeOption,
-} from "./ComposerFooterControls";
+import { ComposerPermissionsSection, type RuntimeModeOption } from "./ComposerFooterControls";
 
 export const CompactComposerControlsMenu = memo(function CompactComposerControlsMenu(props: {
   runtimeMode: RuntimeMode;
@@ -21,8 +16,6 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
   /** Close the portaled popup when its trigger hides. */
   hidden?: boolean;
   onRuntimeModeChange: (mode: RuntimeMode) => void;
-  /** Present on a server thread; the security-engagement toggle joins the overflow menu. */
-  securityModeControl?: ComposerSecurityModeControl;
 }) {
   const gt = useGT();
   const composerFloatingLayerProps = useComposerMenuProps();
@@ -56,9 +49,6 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
             runtimeModeOptions={props.runtimeModeOptions}
             onRuntimeModeChange={props.onRuntimeModeChange}
           />
-        ) : null}
-        {props.securityModeControl ? (
-          <ComposerSecurityModeSection control={props.securityModeControl} />
         ) : null}
       </MenuPopup>
     </Menu>
