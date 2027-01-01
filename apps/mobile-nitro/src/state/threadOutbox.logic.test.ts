@@ -58,8 +58,19 @@ describe("deliverySecurityEngagementBlock", () => {
     ).toBe("unsupported-provider");
   });
 
-  it("holds an engaged chat when the environment has no config yet", () => {
-    expect(deliverySecurityEngagementBlock(engagement, null)).toBe("unsupported-provider");
+  it("waits, rather than holding, for an engaged chat whose config is still loading", () => {
+    expect(deliverySecurityEngagementBlock(engagement, null)).toBe("config-unknown");
+  });
+
+  it("does not wait on a loaded config that cannot apply the engagement", () => {
+    expect(deliverySecurityEngagementBlock(engagement, config({}))).toBe("unsupported-provider");
+    expect(
+      deliverySecurityEngagementBlock(engagement, config({ supportsSecurityMode: true })),
+    ).toBe("server-outdated");
+  });
+
+  it("does not wait for a chat that carries no engagement while config is unknown", () => {
+    expect(deliverySecurityEngagementBlock({ modelSelection }, null)).toBeUndefined();
   });
 
   it("delivers a chat that carries no engagement", () => {

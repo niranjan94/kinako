@@ -7,10 +7,16 @@ import type { OrchestrationV2SecurityMode } from "@t3tools/contracts/orchestrati
 import type { ServerConfig } from "@t3tools/contracts/server";
 
 /**
- * Re-checks a queued engagement against the environment it is about to be delivered to: delivery
- * spans reconnects, so a provider swap or a server rolled back below create-time `securityMode`
- * support could otherwise launch it unsandboxed. Returns why to hold the chat, or undefined when it
- * carries no engagement or the current connection can apply it.
+ * Config for the delivering environment is not loaded yet, so its engagement capability is unknown
+ * (distinct from a loaded config that lacks support). The queued engagement waits rather than being
+ * failed to Unsent: once config loads it is re-checked and either delivered or held.
+ */
+export type DeliverySecurityEngagementWait = "config-unknown";
+
+/**
+ * Re-checks a queued engagement against the environment it is about to be delivered to, since a
+ * reconnect could otherwise launch it unsandboxed. `"config-unknown"` means wait (config loading),
+ * a launch block means hold (loaded but unsupported), undefined means send.
  */
 export const deliverySecurityEngagementBlock = (
   chat: {
@@ -18,14 +24,17 @@ export const deliverySecurityEngagementBlock = (
     readonly modelSelection: ModelSelection;
   },
   config: ServerConfig | null,
-): SecurityEngagementLaunchBlock | undefined => {
+): SecurityEngagementLaunchBlock | DeliverySecurityEngagementWait | undefined => {
   if (chat.securityMode === undefined) return undefined;
-  const provider = config?.providers.find(
+  // Config unknown is not the same as unsupported: sending would risk an unsandboxed launch and
+  // failing would force a manual retry, so wait for config and re-decide once it loads.
+  if (config === null) return "config-unknown";
+  const provider = config.providers.find(
     (candidate) => candidate.instanceId === chat.modelSelection.instanceId,
   );
   return securityEngagementLaunchBlock({
     securityMode: chat.securityMode,
     providerSupportsSecurityMode: provider?.supportsSecurityMode === true,
-    serverSupportsEngagementCreate: config?.securityEngagementCreate === true,
+    serverSupportsEngagementCreate: config.securityEngagementCreate === true,
   });
 };
