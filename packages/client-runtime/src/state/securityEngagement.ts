@@ -28,3 +28,27 @@ export const securityEngagementDirError = (
   if (depth === 0) return "escapes";
   return undefined;
 };
+
+export type SecurityEngagementLaunchBlock =
+  | "unsupported-provider"
+  | "server-outdated"
+  | "invalid-dir";
+
+/**
+ * Why a new thread holding an engagement cannot be launched, or undefined when it is safe to send.
+ * Used by every client's send path so an engagement never silently launches unsandboxed: the
+ * selected provider must sandbox native execution, the server must apply `securityMode` at create,
+ * and the directory must be well-shaped.
+ */
+export const securityEngagementLaunchBlock = (input: {
+  readonly securityMode: { readonly engagementDir: string } | null | undefined;
+  readonly providerSupportsSecurityMode: boolean;
+  readonly serverSupportsEngagementCreate: boolean;
+}): SecurityEngagementLaunchBlock | undefined => {
+  if (input.securityMode == null) return undefined;
+  if (!input.providerSupportsSecurityMode) return "unsupported-provider";
+  if (!input.serverSupportsEngagementCreate) return "server-outdated";
+  if (securityEngagementDirError(input.securityMode.engagementDir) !== undefined)
+    return "invalid-dir";
+  return undefined;
+};

@@ -2410,6 +2410,11 @@ function normalizePersistedDraftsByThreadId(
       draftCandidate.interactionMode === "plan" || draftCandidate.interactionMode === "default"
         ? draftCandidate.interactionMode
         : null;
+    const securityMode =
+      draftCandidate.securityMode != null &&
+      typeof draftCandidate.securityMode.engagementDir === "string"
+        ? { engagementDir: draftCandidate.securityMode.engagementDir }
+        : null;
     const contextIds = new Map<string, string>();
     for (const [kind, entries] of [
       ["image", attachments],
@@ -2501,7 +2506,8 @@ function normalizePersistedDraftsByThreadId(
       replyTo === null &&
       !hasModelData &&
       !runtimeMode &&
-      !interactionMode
+      !interactionMode &&
+      !securityMode
     ) {
       continue;
     }
@@ -2536,6 +2542,7 @@ function normalizePersistedDraftsByThreadId(
         : {}),
       ...(runtimeMode ? { runtimeMode } : {}),
       ...(interactionMode ? { interactionMode } : {}),
+      ...(securityMode ? { securityMode } : {}),
     };
   }
 

@@ -2498,6 +2498,7 @@ export const layerServerConfigWsRpc = (options: {
           shellResumeCompletionMarker: true,
           shellThreadFamilies: true,
           threadLinkMetadata: true,
+          securityEngagementCreate: true,
           shellOlderSettled: true,
           threadResumeCompletionMarker: true,
           threadSnapshotPagination: true,

@@ -3830,6 +3830,7 @@ export default function ChatView(props: ChatViewProps) {
     phase,
     runtimeMode,
     securityMode: composerSecurityMode,
+    providerSupportsSecurityMode: activeProviderStatus?.supportsSecurityMode === true,
     sendEnvMode,
     worktreeRepositories,
     startFromOrigin,
