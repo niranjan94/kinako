@@ -165,9 +165,20 @@ const attempts = new Map<MessageId, number>();
 /** The chats the outbox may send now, first sends and retries alike, hidden threads included. */
 const dispatchableChatsAtom = Atom.make((get) => {
   const retrying = get(retryingAtom);
-  return get(sendableChatsAtom).filter(
-    (chat) => retrying[chat.messageId] !== true && get(environmentReadyAtom(chat.environmentId)),
-  );
+  return get(sendableChatsAtom).filter((chat) => {
+    if (retrying[chat.messageId] === true || !get(environmentReadyAtom(chat.environmentId)))
+      return false;
+    // An engaged creation waits for its environment's config so its capability is known before
+    // delivery: sending with config unknown risks an unsandboxed launch. A loaded-but-blocked
+    // config still dispatches so `deliver` holds it with a surfaced error.
+    if (chat.securityMode === undefined) return true;
+    return (
+      deliverySecurityEngagementBlock(
+        chat,
+        get(serverEnvironment.configValueAtom(chat.environmentId)),
+      ) !== "config-unknown"
+    );
+  });
 }).pipe(Atom.withLabel("nitro:thread-outbox:dispatchable"));
 
 /**
@@ -406,6 +417,12 @@ async function deliver(chat: QueuedNewChat) {
       chat,
       appAtomRegistry.get(serverEnvironment.configValueAtom(chat.environmentId)),
     );
+    if (securityBlock === "config-unknown") {
+      // Config is still loading: keep it queued and let config load re-drive delivery rather than
+      // failing an engagement whose capability is not yet known.
+      scheduleRetry(chat);
+      return;
+    }
     if (securityBlock !== undefined) {
       await fail(chat, securityEngagementHoldMessage(securityBlock));
       return;
