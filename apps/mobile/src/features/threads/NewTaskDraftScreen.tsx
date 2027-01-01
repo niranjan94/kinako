@@ -872,6 +872,14 @@ export function NewTaskDraftScreen(props: {
     void KeyboardController.dismiss({ animated: true });
     navigation.navigate(routeName);
   };
+  const openSecurityEngagement = () => {
+    if (isComposerInteractionLocked) {
+      return;
+    }
+    promptInputRef.current?.blur();
+    void KeyboardController.dismiss({ animated: true });
+    navigation.dispatch(StackActions.push("NewTaskThreadSettings"));
+  };
 
   const environmentControl = (
     <DraftEnvironmentControl
@@ -1142,6 +1150,28 @@ export function NewTaskDraftScreen(props: {
     </View>
   );
 
+  const securityControls = flow.supportsSecurityMode ? (
+    <View className="flex-row flex-wrap items-center gap-x-1 px-2">
+      <View className="min-w-0 shrink">
+        <ComposerInlineControl
+          accessibilityHint={gt`Runs this thread in a sandboxed security engagement`}
+          accessibilityLabel={
+            flow.securityMode
+              ? gt`Security engagement: ${{ directory: flow.securityMode.engagementDir }}`
+              : gt`Security engagement off`
+          }
+          chevronDirection="right"
+          disabled={isComposerInteractionLocked}
+          icon="shield"
+          label={flow.securityMode ? flow.securityMode.engagementDir : gt`Security engagement`}
+          maxWidth="100%"
+          selected={flow.securityMode !== null}
+          onPress={openSecurityEngagement}
+        />
+      </View>
+    </View>
+  ) : null;
+
   const draftControls = (viewportHeight: number) => (
     <View className="pb-1">
       {projectClone && projectClone.phase !== "done" && selectedProject ? (
@@ -1170,6 +1200,7 @@ export function NewTaskDraftScreen(props: {
       ) : null}
       {viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? contextControls : null}
       {flow.canChooseWorkspace ? workspaceControls : null}
+      {securityControls}
     </View>
   );
 
