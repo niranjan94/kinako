@@ -458,7 +458,7 @@ const engagementServerConfig = (options: {
   ],
 });
 
-it("keeps an engagement on the draft but never launches it unsandboxed", async () => {
+it("refuses to build a launchable queue item for an engagement it can't sandbox", async () => {
   using screen = setup();
   mocks.serverConfig.mockReturnValue(
     engagementServerConfig({ supportsSecurityMode: true, securityEngagementCreate: true }),
@@ -490,25 +490,34 @@ it("keeps an engagement on the draft but never launches it unsandboxed", async (
     engagementDir: "engagements/acme",
   });
 
-  // A provider that cannot sandbox: the engagement stays on the draft (visible and clearable) but
-  // is never sent, so the first turn cannot silently run unsandboxed.
+  // A provider that cannot sandbox: the engagement stays on the draft (visible and clearable) but the
+  // builder refuses outright, so the queued-then-drained path cannot launch the first turn unsandboxed.
   mocks.serverConfig.mockReturnValue(
     engagementServerConfig({ supportsSecurityMode: false, securityEngagementCreate: true }),
   );
   await screen.render(true, undefined, draftId);
   expect(screen.current.supportsSecurityMode).toBe(false);
   expect(screen.current.securityMode).toEqual({ engagementDir: "engagements/acme" });
-  expect(screen.current.buildPendingTaskMessage(metadata)?.creation?.securityMode).toBeUndefined();
+  expect(screen.current.buildPendingTaskMessage(metadata)).toBeNull();
 
-  // A supported provider but an outdated server that cannot apply a new thread's engagement: still
-  // never sent.
+  // A supported provider but an outdated server that cannot apply a new thread's engagement: the
+  // builder refuses rather than stripping the engagement.
   mocks.serverConfig.mockReturnValue(
     engagementServerConfig({ supportsSecurityMode: true, securityEngagementCreate: false }),
   );
   await screen.render(true, undefined, draftId);
   expect(screen.current.supportsSecurityMode).toBe(true);
   expect(screen.current.serverSupportsEngagementCreate).toBe(false);
-  expect(screen.current.buildPendingTaskMessage(metadata)?.creation?.securityMode).toBeUndefined();
+  expect(screen.current.buildPendingTaskMessage(metadata)).toBeNull();
+
+  // An invalid engagement directory on a supported provider and current server: also refused.
+  mocks.serverConfig.mockReturnValue(
+    engagementServerConfig({ supportsSecurityMode: true, securityEngagementCreate: true }),
+  );
+  mocks.writeSettings(draftId, { securityMode: { engagementDir: "../escapes" } });
+  await screen.render(true, undefined, draftId);
+  expect(screen.current.securityMode).toEqual({ engagementDir: "../escapes" });
+  expect(screen.current.buildPendingTaskMessage(metadata)).toBeNull();
 });
 
 it("owns a status stream only while the draft is active, retaining draft choices on reopen", async () => {
