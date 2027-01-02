@@ -1,3 +1,4 @@
+import { startPhoneCallSync } from "./state/phoneCalls";
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
@@ -401,6 +402,9 @@ function SplashScreenCoordinator({
   const [waitEnded, setWaitEnded] = useState(false);
   const welcomeHeld = useLaunchSplashWelcomeHeld();
   const hidden = useRef(false);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps voice agents equal on every connected machine while the app runs
+  useEffect(() => startPhoneCallSync(), []);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the limit on how long the native splash screen waits for cached shells and their rows
   useEffect(() => {

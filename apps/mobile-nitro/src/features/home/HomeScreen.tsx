@@ -1321,6 +1321,7 @@ function ChatsContent() {
         pinningSupported: listEnvironments.pinningEnvironmentIds.has(environmentId),
         autoSettleOptOutSupported:
           listEnvironments.autoSettleOptOutEnvironmentIds.has(environmentId),
+        phoneCallConfig: listEnvironments.phoneCallConfigs.get(environmentId),
         titleRegenerationSupported:
           listEnvironments.titleRegenerationEnvironmentIds.has(environmentId),
         reorderSupported: pinned

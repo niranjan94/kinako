@@ -123,6 +123,7 @@ export const invalidateSettingsSecrets = Effect.fn("SettingsSecrets.invalidate")
       | "easDeviceHosts"
       | "simlockDeviceHosts"
       | "cloudSpeechCredentials"
+      | "phoneCalls"
     >,
     E
   >,
@@ -136,6 +137,9 @@ export const invalidateSettingsSecrets = Effect.fn("SettingsSecrets.invalidate")
       ),
       ...collectDeviceHostSecretReferences(current),
       ...Object.values(current.cloudSpeechCredentials).filter(isSecretReference),
+      ...Object.values(current.phoneCalls.providers)
+        .map(({ apiKey }) => apiKey)
+        .filter(isSecretReference),
     ]),
     Effect.orElseSucceed(() => undefined),
   );

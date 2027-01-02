@@ -72,6 +72,8 @@ export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   "/settings/snap-shot",
   "/settings/connections",
   "/settings/access",
+  // One set of voice agents for every machine.
+  "/settings/voice-agents",
   "/settings/about",
   "/settings/open-source-licenses",
 ]);

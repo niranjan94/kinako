@@ -1201,6 +1201,10 @@ export function summarizeT3ToolCalls(
         ? resolve(msg("Updated its status"))
         : resolve(msg("Tried to update its status"));
       break;
+    case "call-user": {
+      label = done ? resolve(msg("Called you")) : resolve(msg("Tried to call you"));
+      break;
+    }
     // In on-request mode the user still decides whether to send, so this says "wrote", not "sent".
     case "feedback": {
       const count = selected.length;

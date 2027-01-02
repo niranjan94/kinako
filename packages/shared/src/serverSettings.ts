@@ -37,6 +37,7 @@ import * as Schema from "effect/Schema";
 import { deepMerge } from "./Struct.ts";
 import { fromLenientJson } from "./schemaJson.ts";
 import { createModelSelection, readCustomModelEntries } from "./model.ts";
+import { mergePhoneCallSettings } from "./phoneCalls.ts";
 import {
   getBackgroundActivityBaseProfile,
   normalizeBackgroundActivitySettings,
@@ -489,6 +490,7 @@ export function applyServerSettingsPatch(
     usageLimitSources: usageLimitSourcesPatch,
     textGenerators: textGeneratorsPatch,
     decisionApis: decisionApisPatch,
+    phoneCalls: phoneCallsPatch,
     secretProviders: secretProvidersPatch,
     sourceControlHosts: sourceControlHostsPatch,
     usagePriceOverrides: usagePriceOverridesPatch,
@@ -780,6 +782,9 @@ export function applyServerSettingsPatch(
       : {}),
     ...(decisionApisPatch !== undefined
       ? { decisionApis: mergeSettingsEntries(current.decisionApis, decisionApisPatch) }
+      : {}),
+    ...(phoneCallsPatch !== undefined
+      ? { phoneCalls: mergePhoneCallSettings(current.phoneCalls, phoneCallsPatch) }
       : {}),
     ...(secretProvidersPatch !== undefined
       ? { secretProviders: mergeSettingsEntries(current.secretProviders, secretProvidersPatch) }

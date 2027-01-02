@@ -1,3 +1,4 @@
+import { PhoneCallId } from "@t3tools/contracts/phoneCalls";
 import * as NodeZlib from "node:zlib";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
@@ -885,6 +886,31 @@ it.live("a move to an older machine leaves the context behind, not the messages"
           },
         })),
       });
+
+      const phoneCall = (state: "calling" | "ended") =>
+        a.orchestrator.dispatch({
+          type: "thread.phone-call.record",
+          commandId: CommandId.make(`phone-call:${state}`),
+          threadId,
+          call: {
+            callId: PhoneCallId.make("call-1"),
+            agentName: "Quick question",
+            cause: "manual",
+            state,
+            transcript: [],
+            lookups: [],
+          },
+        });
+      yield* phoneCall("calling");
+      const onThePhone = yield* a.handoff
+        .start({ threadId, environmentId: box.environmentId })
+        .pipe(Effect.flip);
+      expect(onThePhone.message).toContain("on the phone");
+      yield* phoneCall("ended");
+      const { runs, turnItems } = yield* a.orchestrator.getThreadProjection(threadId);
+      expect(turnItems.filter(({ type }) => type === "phone_call")).toMatchObject([
+        { runId: runs.at(-1)!.id, state: "ended", status: "completed" },
+      ]);
 
       const moved = yield* a.handoff.start({ threadId, environmentId: box.environmentId });
       if (moved.state !== "departed") return yield* Effect.die("the thread did not move");

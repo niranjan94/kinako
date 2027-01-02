@@ -1056,6 +1056,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.captain.set":
     case "thread.captain.assign":
     case "thread.tool-overrides.set":
+    case "thread.phone-calls.set":
     case "thread.visit":
     case "thread.mark-unread":
     case "thread.metadata.update":
@@ -1130,6 +1131,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "link_request.record":
     case "feedback_request.record":
     case "handoff_request.record":
+    case "thread.phone-call.record":
       return command.threadId;
     case "thread.fork":
     case "thread.merge_back":
@@ -6336,6 +6338,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           | "thread.group.set"
           | "thread.captain.set"
           | "thread.tool-overrides.set"
+          | "thread.phone-calls.set"
           | "thread.active.reorder"
           | "thread.mark-unread"
           | "thread.metadata.update"
@@ -7426,6 +7429,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             captainEndedAt: command.captain ? null : DateTime.formatIso(now),
             updatedAt: now,
           };
+        case "thread.phone-calls.set":
+          return { ...thread, phoneCalls: command.phoneCalls };
         case "thread.group.set":
           return groupSnoozedUntil === null
             ? { ...thread, group: command.group }
@@ -8008,6 +8013,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return "thread.tags-updated" as const;
         case "thread.captain.set":
         case "thread.tool-overrides.set":
+          return "thread.tool-overrides-updated" as const;
+        // A switch on what the thread may do, like its tools. Older clients decode this event.
+        case "thread.phone-calls.set":
           return "thread.tool-overrides-updated" as const;
         case "thread.mark-unread":
           return "thread.marked-unread" as const;
@@ -15893,6 +15901,63 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
+  /** Adds a phone call to the thread, or updates it as the call goes on. */
+  const dispatchPhoneCallRecord = Effect.fn("orchestrationV2.dispatch.phoneCallRecord")(function* (
+    command: Extract<OrchestrationV2InternalCommand, { readonly type: "thread.phone-call.record" }>,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+  ) {
+    const id = TurnItemId.make(`phone-call:${command.call.callId}`);
+    const { thread, turnItems } = yield* loadProjectionForCommand(command, ["turnItems"], {
+      turnItemId: id,
+    });
+    const existing = turnItems.find((item) => item.id === id);
+    // Timelines order by turn, so a call belongs to the one it follows.
+    const runId =
+      existing === undefined
+        ? ((yield* loadProjectionForCommand(command, ["runs"], { latestStartedRunOnly: true }))
+            .runs[0]?.id ?? null)
+        : existing.runId;
+    const now = yield* DateTime.now;
+    const { state, outcome } = command.call;
+    yield* emit(
+      events,
+      command,
+    )({
+      type: "turn-item.updated",
+      threadId: thread.id,
+      ...(runId === null ? {} : { runId }),
+      providerInstanceId: thread.providerInstanceId,
+      occurredAt: now,
+      payload: {
+        ...command.call,
+        type: "phone_call",
+        id,
+        threadId: thread.id,
+        runId,
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: existing?.ordinal ?? (yield* nextTurnItemOrdinal({ thread })),
+        status:
+          state === "held"
+            ? "waiting"
+            : state === "calling"
+              ? "running"
+              : outcome === "failed"
+                ? "failed"
+                : outcome === "cancelled"
+                  ? "cancelled"
+                  : "completed",
+        title: null,
+        startedAt: existing?.startedAt ?? now,
+        completedAt: state === "ended" ? now : null,
+        updatedAt: now,
+      },
+    });
+  });
+
   /**
    * Records or updates the card for a link an agent asked the user to make.
    * The pairing code goes straight to the link and never through orchestration.
@@ -23288,6 +23353,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.tag.set":
       case "thread.group.set":
       case "thread.tool-overrides.set":
+      case "thread.phone-calls.set":
       case "thread.mark-unread":
       case "thread.pull-request.merge-settlement":
       case "thread.pull-request.link":
@@ -23717,6 +23783,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "handoff_request.record":
         yield* dispatchHandoffRequestRecord(command, events);
+        break;
+      case "thread.phone-call.record":
+        yield* dispatchPhoneCallRecord(command, events);
         break;
       case "link_request.record":
         yield* dispatchLinkRequestRecord(command, events, effects);

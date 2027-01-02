@@ -1,3 +1,4 @@
+import { startPhoneCallSync } from "./state/phoneCalls.ts";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
@@ -173,6 +174,7 @@ export function App() {
   // Restore unsent threads once navigation mounts.
   useEffect(() => {
     installAppLinks();
+    const stopPhoneCallSync = startPhoneCallSync();
     void restoreUnsentNewChats();
     // iOS can suspend the app before a debounced draft save runs.
     const stopDraftFlush = onAppStateChange((state) => {
@@ -188,6 +190,7 @@ export function App() {
     const stopIdleThreadPages = installIdleThreadPages();
     const stopStoreUpdateChecks = installStoreUpdateChecks();
     return () => {
+      stopPhoneCallSync();
       stopMovedThreadDrafts();
       stopIdleThreadPages();
       stopStoreUpdateChecks();

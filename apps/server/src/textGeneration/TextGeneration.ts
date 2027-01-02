@@ -51,7 +51,8 @@ type TextGenerationOp =
   | "generateConversationSummary"
   | "generateReviewGuide"
   | "generateTranscriptionPostProcessing"
-  | "generateApprovalReview";
+  | "generateApprovalReview"
+  | "generateThreadAnswer";
 
 const resolveInstance = (
   registry: ProviderInstanceRegistry.ProviderInstanceRegistry["Service"],
@@ -271,6 +272,22 @@ export const make = Effect.gen(function* () {
                 }),
               )
             : service.generateApprovalReview({ ...input, modelSelection }),
+      );
+    }),
+    generateThreadAnswer: Effect.fn("TextGeneration.generateThreadAnswer")(function (input) {
+      return generate(
+        "generateThreadAnswer",
+        input.modelSelection,
+        null,
+        (service, modelSelection) =>
+          service.generateThreadAnswer === undefined
+            ? Effect.fail(
+                new TextGenerationError({
+                  operation: "generateThreadAnswer",
+                  detail: "This model's provider cannot answer questions. Choose another model.",
+                }),
+              )
+            : service.generateThreadAnswer({ ...input, modelSelection }),
       );
     }),
     generateThreadTitle: Effect.fn("TextGeneration.generateThreadTitle")(function (input) {

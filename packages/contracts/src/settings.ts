@@ -45,6 +45,7 @@ import {
   ProviderOptionSelections,
 } from "./model.ts";
 import { ModelSelection } from "./modelSelection.ts";
+import { PhoneCallOverrides, PhoneCallSettings, PhoneCallSettingsPatch } from "./phoneCalls.ts";
 import { ProjectScript, type ProjectMutation } from "./project.ts";
 import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
 import { BrowserProfile, BrowserProfileId, DEFAULT_BROWSER_PROFILE_ID } from "./browserProfile.ts";
@@ -1481,7 +1482,8 @@ export const ProjectSettingsOverrides = Schema.Struct({
   // Sparse: merged per name over the environment's value, not a replacement.
   mcpServers: ForwardCompatibleOptional(McpServerProjectOverrides),
   disabledSkills: ForwardCompatibleOptional(DisabledSkillsProjectOverride),
-} satisfies Record<ProjectScopedServerSettingKey | "providerInstances", unknown>);
+  phoneCalls: ForwardCompatibleOptional(PhoneCallOverrides),
+} satisfies Record<ProjectScopedServerSettingKey | "providerInstances" | "phoneCalls", unknown>);
 export type ProjectSettingsOverrides = typeof ProjectSettingsOverrides.Type;
 
 // Whole-entry writers must round-trip unknown keys; keep the type closed to catch misspellings.
@@ -1963,6 +1965,7 @@ export const ServerSettings = Schema.Struct({
   decisionApis: Schema.Record(ProviderInstanceId, DecisionApiConfig).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
+  phoneCalls: PhoneCallSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
 });
 export type ServerSettings = typeof ServerSettings.Type;
 
@@ -2725,6 +2728,7 @@ export const ServerSettingsPatch = Schema.Struct({
   decisionApis: Schema.optionalKey(
     Schema.Record(ProviderInstanceId, Schema.NullOr(DecisionApiConfig)),
   ),
+  phoneCalls: Schema.optionalKey(PhoneCallSettingsPatch),
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
 
@@ -2785,6 +2789,8 @@ export function requiredScopesForServerSettingsPatch(
       changesSettings = true;
     }
   }
+  // The provider bills this machine's calls to its key.
+  if (patch.phoneCalls?.providers !== undefined) changesProviders = true;
   // A reference can name any secret the store holds; choosing where one goes is provider authority.
   if (containsSecretReference(patch)) changesProviders = true;
   // Removing a secret provider also clears the settings fields that read from it.

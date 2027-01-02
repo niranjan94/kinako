@@ -2581,6 +2581,34 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:list-decision-api-models",
       tag: WS_METHODS.serverListDecisionApiModels,
     }),
+    publishVoiceAgent: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:phone-calls:publish-agent",
+      tag: WS_METHODS.phoneCallsPublishAgent,
+    }),
+    removeVoiceAgent: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:phone-calls:remove-agent",
+      tag: WS_METHODS.phoneCallsRemoveAgent,
+    }),
+    voiceProviderOptions: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:phone-calls:provider-options",
+      tag: WS_METHODS.phoneCallsProviderOptions,
+    }),
+    phoneCallMachineStatus: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:phone-calls:machine-status",
+      tag: WS_METHODS.phoneCallsMachineStatus,
+    }),
+    startPhoneCall: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:phone-calls:start",
+      tag: WS_METHODS.phoneCallsStart,
+    }),
+    getPhoneCall: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:phone-calls:get",
+      tag: WS_METHODS.phoneCallsGet,
+    }),
+    cancelPhoneCall: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:phone-calls:cancel",
+      tag: WS_METHODS.phoneCallsCancel,
+    }),
     retryResourceTelemetry: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:retry-resource-telemetry",
       tag: WS_METHODS.serverRetryResourceTelemetry,

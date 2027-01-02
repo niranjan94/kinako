@@ -97,6 +97,7 @@ Upstream code usually reaches the tunnel through `hasCloudPublicConfig()` on cli
 - Sharing & access → MCP URL uses the host's live public route before its local address when there is no Connect tunnel.
 - Guest share links: `servedHostnames` in `apps/server/src/guest/GuestShareService.ts`.
 - Scheduled task webhook URLs: `webhookBaseUrl` in `apps/server/src/scheduledTasks/ScheduledTaskService.ts`.
+- Live lookups during phone calls: `/api/hooks/voice_*` in `apps/server/src/scheduledTasks/webhookRoute.ts` needs a public route and has no T3 Connect equivalent, because the relay cannot return an answer. It is reachable before sign-in: a call's one-time token is the only credential, every refusal is the same 404, and it can only read the thread that placed the call.
 - Workflow webhooks: `kinako workflow hooks` prints paths served directly by `apps/server/src/scheduledTasks/webhookRoute.ts`. Use the host's public route address with those paths.
 
 ## Unauthenticated surface

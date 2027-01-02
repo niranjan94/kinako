@@ -1,5 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
+import {
+  phoneCallMenu,
+  type PhoneCallConfig,
+  type PhoneCallMenuItem,
+} from "@t3tools/client-runtime/phone-calls";
 import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { issueChoiceLabels } from "@t3tools/client-runtime/issue-presentation";
@@ -417,6 +422,7 @@ export interface ThreadRowContext {
   readonly snoozePresets: ReadonlyArray<SnoozePresetSetting> | undefined;
   readonly pinningSupported: boolean;
   readonly autoSettleOptOutSupported: boolean;
+  readonly phoneCallConfig: PhoneCallConfig | undefined;
   readonly titleRegenerationSupported: boolean;
   readonly reorderSupported: boolean;
   readonly searchMatch: EnvironmentThreadSearchMatch | undefined;
@@ -751,6 +757,14 @@ type RowMenuAction = ThreadListMenuAction & {
   readonly on?: boolean;
   readonly subactions?: ReadonlyArray<RowMenuAction>;
 };
+
+const phoneCallRowAction = (item: PhoneCallMenuItem): RowMenuAction => ({
+  id: item.id,
+  title: item.label,
+  ...(item.checked === undefined ? {} : { on: item.checked }),
+  ...(item.disabled === undefined ? {} : { disabled: item.disabled }),
+  ...(item.children === undefined ? {} : { subactions: item.children.map(phoneCallRowAction) }),
+});
 
 function toMenuEntry(action: ThreadListMenuGroup<RowMenuAction>): MenuEntry {
   const children = action.subactions?.map(toMenuEntry);
@@ -1483,6 +1497,7 @@ function ThreadListRowView(props: ThreadRowData) {
     id: string,
     displayedPresets: RowSnoozePresets,
   ): void | Promise<boolean> => {
+    if (id.startsWith("phone-calls:")) return void Actions.runPhoneCallMenuAction(thread, id);
     switch (id) {
       case "select":
         context.onStartMultiSelect(thread);
@@ -2270,6 +2285,10 @@ function threadRowMenu(input: {
         },
       ]
     : [];
+  const phoneCallItem = phoneCallMenu(thread, context.phoneCallConfig, m);
+  const phoneCalls: RowMenuAction[] = phoneCallItem
+    ? [{ ...phoneCallRowAction(phoneCallItem), image: "iphone" }]
+    : [];
   const secondaryMeta: RowMenuAction[] = [
     ...(canMarkThreadUnread(thread)
       ? [{ id: "mark-unread", title: m(msg("Mark unread")), image: "envelope.badge" }]
@@ -2410,7 +2429,7 @@ function threadRowMenu(input: {
     handOff,
     destructive: [DELETE],
   };
-  const trailingWithArchive = [...copy, ...autoSettle, ARCHIVE];
+  const trailingWithArchive = [...copy, ...autoSettle, ...phoneCalls, ARCHIVE];
   const layout = (parts: Parameters<typeof layoutThreadListRowMenuActions<RowMenuAction>>[0]) =>
     layoutThreadListRowMenuActions<RowMenuAction>(parts, m).map(toMenuEntry);
   const settle: RowMenuAction = {

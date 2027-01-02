@@ -1,3 +1,5 @@
+import { phoneCallMenuAction } from "@t3tools/client-runtime/phone-calls";
+import { phoneCallActions } from "../../state/phoneCalls.ts";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
@@ -636,6 +638,35 @@ export async function setThreadAutoSettle(input: Thread, enabled: boolean) {
     return false;
   }
   return true;
+}
+
+/** Applies a choice from the thread's Phone calls menu. */
+export async function runPhoneCallMenuAction(input: Thread, id: string) {
+  const thread = liveThread(input);
+  const config = appAtomRegistry.get(environmentServerConfigsAtom).get(thread.environmentId);
+  const choice = config === undefined ? null : phoneCallMenuAction(id, thread, config);
+  if (choice === null) return;
+  impactHaptic();
+  if (choice === "call-now") {
+    const called = await phoneCallActions.callAboutThread(thread.environmentId, thread.id, m);
+    if (!called.ok) alert(m(msg("Could not call you")), called.problem);
+    return;
+  }
+  const result = await runAtomCommand(
+    appAtomRegistry,
+    threadEnvironment.setPhoneCalls,
+    {
+      environmentId: thread.environmentId,
+      input: { threadId: thread.id, phoneCalls: choice.phoneCalls },
+    },
+    { reportFailure: false },
+  );
+  if (result._tag === "Failure") {
+    alert(
+      m(msg("Could not update phone calls")),
+      failureText(result.cause, m(msg("Check the connection and try again."))),
+    );
+  }
 }
 
 const titleRegenerationsInFlight = new Set<string>();

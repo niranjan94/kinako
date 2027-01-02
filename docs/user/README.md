@@ -36,6 +36,7 @@ To work from a [phone or browser](./remote-access.md), run `kinako up` on that c
 - [Visual replies and MCP apps](./html-renders.md)
 - [SnapShots](./snap-shot.md)
 - [Voice input](./voice-input.md)
+- [Voice agents that phone you](./voice-agents.md)
 - [Prompt links](./prompt-links.md)
 - [Databases](./databases.md)
 

@@ -68,6 +68,7 @@ import {
   OrchestrationGetTurnDiffResult,
 } from "./checkpointDiff.ts";
 import { ModelSelection } from "./modelSelection.ts";
+import { PhoneCall, PhoneCallFields, ThreadPhoneCalls } from "./phoneCalls.ts";
 import { ThreadIssueKey, ThreadIssueLink, ThreadIssueLinkSource } from "./issue.ts";
 import {
   ThreadLinkedPullRequest,
@@ -867,6 +868,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
   takenOver: Schema.optional(Schema.NullOr(ThreadTakenOver)),
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
+  /** The user lets this thread phone them. Never inherited by forks or subagents. */
+  phoneCalls: Schema.optional(ThreadPhoneCalls),
   /** When the last result before the latest quiet scheduled runs came in. Read only while `latestRunQuiet`. */
   lastResultAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   lastVisitedAt: Schema.NullOr(Schema.DateTimeUtc).pipe(
@@ -2880,6 +2883,11 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
     }),
     Schema.Struct({
       ...base,
+      type: Schema.Literal("phone_call"),
+      ...PhoneCallFields,
+    }),
+    Schema.Struct({
+      ...base,
       type: Schema.Literal("subagent"),
       subagentId: NodeId,
       origin: Schema.Literals(["provider_native", "app_owned"]),
@@ -3317,6 +3325,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   captain: Schema.optional(Schema.NullOr(ThreadCaptain)),
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
+  phoneCalls: Schema.optional(ThreadPhoneCalls),
   /** The result a quiet latest run leaves unread. Absent from older servers. */
   lastResultAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   lastVisitedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -3421,6 +3430,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   group: OrchestrationV2ThreadShell.fields.group,
   captain: OrchestrationV2ThreadShell.fields.captain,
   toolOverrides: OrchestrationV2ThreadShell.fields.toolOverrides,
+  phoneCalls: OrchestrationV2ThreadShell.fields.phoneCalls,
   lastResultAt: OrchestrationV2ThreadShell.fields.lastResultAt,
   lastVisitedAt: OrchestrationV2ThreadShell.fields.lastVisitedAt,
   opens: OrchestrationV2ThreadShell.fields.opens,
@@ -4328,6 +4338,13 @@ export const OrchestrationV2Command = Schema.Union([
     toolOverrides: ThreadToolOverrides,
   }),
   Schema.Struct({
+    /** Only a client sends this: an agent must not grant itself the right to phone the user. */
+    type: Schema.Literal("thread.phone-calls.set"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    phoneCalls: ThreadPhoneCalls,
+  }),
+  Schema.Struct({
     type: Schema.Literal("thread.pin.reorder"),
     commandId: CommandId,
     threadId: ThreadId,
@@ -5133,6 +5150,13 @@ const OrchestrationV2InternalCommand = Schema.Union([
     preview: AgentFeedbackPreview,
     conversationTrace: Schema.optionalKey(AgentFeedbackTrace),
     feedbackStatus: AgentFeedbackRequestStatus,
+  }),
+  /** Internal so no client can put words in the user's mouth. */
+  Schema.Struct({
+    type: Schema.Literal("thread.phone-call.record"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    call: PhoneCall,
   }),
   /** Internal so no client can mark a move accepted without the move starting. */
   Schema.Struct({

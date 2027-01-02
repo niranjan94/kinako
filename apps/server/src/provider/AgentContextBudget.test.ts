@@ -63,6 +63,10 @@ import * as IssueTrackerBindings from "../persistence/IssueTrackerBindings.ts";
 import * as PullRequestFilesViewed from "../persistence/PullRequestFilesViewed.ts";
 import * as PullRequestReviewGuides from "../persistence/PullRequestReviewGuides.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as Scheduler from "../scheduling/Scheduler.ts";
+import * as PhoneCalls from "../phoneCalls/PhoneCalls.ts";
+import * as PhoneCallStore from "../phoneCalls/PhoneCallStore.ts";
+import * as VoiceAgents from "../phoneCalls/VoiceAgents.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DesktopBrowserChannel from "../preview/DesktopBrowserChannel.ts";
 import * as PreviewManager from "../preview/Manager.ts";
@@ -318,6 +322,18 @@ const layerPublicRoute = Layer.merge(PublicRoute.layerTest(), IrohRoute.layerTes
 
 const layerAdvertisedTools = McpHttpServer.layerTools.pipe(
   Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+  Layer.provide(
+    PhoneCalls.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          VoiceAgents.layer,
+          PhoneCallStore.layer,
+          Scheduler.layer,
+          PublicRoute.layerTest(),
+        ),
+      ),
+    ),
+  ),
   Layer.provide(PullRequestSyncReactor.layer),
   Layer.provide(layerPeersAndHandoff),
   Layer.provide(layerPublicRoute),

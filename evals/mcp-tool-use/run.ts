@@ -99,6 +99,7 @@ import { SVG_TEXT_STRETCH_WARNING } from "../../apps/server/src/htmlRender/headl
 import { HtmlToolkit } from "../../apps/server/src/mcp/toolkits/html/tools.ts";
 import { IssuesToolkit } from "../../apps/server/src/mcp/toolkits/issues/tools.ts";
 import { MessageToolkit } from "../../apps/server/src/mcp/toolkits/message/tools.ts";
+import { PhoneCallToolkit } from "../../apps/server/src/mcp/toolkits/phoneCall/tools.ts";
 import { OrchestratorToolkit } from "../../apps/server/src/mcp/toolkits/orchestrator/tools.ts";
 import { PreviewToolkit } from "../../apps/server/src/mcp/toolkits/preview/tools.ts";
 import { PreviewControlsToolkit } from "../../apps/server/src/mcp/toolkits/previewControls/tools.ts";
@@ -619,6 +620,7 @@ const t3SourceTools: ReadonlyArray<Tool.Any> = [
   DeviceToolkit,
   HtmlToolkit,
   MessageToolkit,
+  PhoneCallToolkit,
 ].flatMap((toolkit): ReadonlyArray<Tool.Any> => Object.values(toolkit.tools));
 // McpHttpServer decodes arguments with each tool's JSON codec, which drops undeclared keys.
 const t3InputDecoders = new Map(
@@ -678,6 +680,7 @@ const hiddenFromOutsideClients = new Set(
   [
     McpInvocationContext.hiddenFromOutsideClients,
     McpInvocationContext.hiddenWithoutBackgroundWait,
+    McpInvocationContext.hiddenUnlessPhoneCalls,
     McpInvocationContext.linkedCallersOnly,
   ].flatMap((predicate) => [...enabledWhen(predicate)]),
 );

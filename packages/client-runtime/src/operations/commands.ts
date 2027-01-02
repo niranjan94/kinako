@@ -22,6 +22,7 @@ import {
 import type { ChatAttachment, UploadChatAttachment } from "@t3tools/contracts/chatAttachment";
 import type { ThreadEnvMode } from "@t3tools/contracts/environment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ThreadPhoneCalls } from "@t3tools/contracts/phoneCalls";
 import { OrchestrationDispatchCommandError } from "@t3tools/contracts/orchestrationDispatch";
 import {
   ORCHESTRATION_V2_WS_METHODS,
@@ -1000,6 +1001,20 @@ export const setThreadSecurityMode = Effect.fn("EnvironmentCommands.setThreadSec
     });
   },
 );
+
+export interface SetThreadPhoneCallsInput extends ThreadCommandInput {
+  readonly phoneCalls: ThreadPhoneCalls;
+}
+export const setThreadPhoneCalls = Effect.fn("EnvironmentCommands.setThreadPhoneCalls")(function* (
+  input: SetThreadPhoneCallsInput,
+) {
+  return yield* dispatch({
+    type: "thread.phone-calls.set",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    phoneCalls: input.phoneCalls,
+  });
+});
 
 export const setThreadToolOverrides = Effect.fn("EnvironmentCommands.setThreadToolOverrides")(
   function* (input: SetThreadToolOverridesInput) {

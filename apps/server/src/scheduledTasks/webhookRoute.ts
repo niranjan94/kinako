@@ -3,6 +3,7 @@ import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import * as Tracer from "effect/Tracer";
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
@@ -13,9 +14,14 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import * as Metrics from "../observability/Metrics.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import * as PhoneCalls from "../phoneCalls/PhoneCalls.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as RelayDeliveryProof from "./RelayDeliveryProof.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
+
+const decodeLookup = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ question: Schema.String })),
+);
 
 /** The relay enforces the same cap. */
 export const WEBHOOK_MAX_BODY_BYTES = 1024 * 1024;
@@ -42,6 +48,7 @@ export const layer = HttpApiBuilder.group(
     const relayDeliveryProof = yield* RelayDeliveryProof.RelayDeliveryProof;
     const workflows = yield* Workflows.Workflows;
     const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
+    const phoneCalls = yield* PhoneCalls.PhoneCallLookups;
     /**
      * The endpoint is raw so the signature is checked over the exact body
      * bytes; the service checks the token and signature.
@@ -81,6 +88,25 @@ export const layer = HttpApiBuilder.group(
       if (Option.isNone(body)) return yield* tooLarge("body_too_large_or_unreadable");
       if (body.value.byteLength > WEBHOOK_MAX_BODY_BYTES) {
         return yield* tooLarge("body_too_large");
+      }
+
+      if (params.hookId.startsWith(PhoneCalls.LOOKUP_HOOK_PREFIX)) {
+        // Every refusal looks the same, so a caller learns nothing about which calls exist.
+        const refused = json(404, { error: "hook_not_found" }, "not_found");
+        const asked = decodeLookup(new TextDecoder().decode(body.value));
+        if (
+          request.method !== "POST" ||
+          Option.isNone(asked) ||
+          ManagedPolicy.deniedBy(managedPolicy, "webhookTasks") !== undefined
+        ) {
+          return refused;
+        }
+        const answer = yield* phoneCalls.lookup({
+          callId: params.hookId.slice(PhoneCalls.LOOKUP_HOOK_PREFIX.length),
+          token: params.token,
+          question: asked.value.question,
+        });
+        return Option.isNone(answer) ? refused : json(200, { answer: answer.value }, "answered");
       }
 
       const headers: Record<string, string> = {};

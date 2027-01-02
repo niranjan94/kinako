@@ -75,6 +75,9 @@ import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as FollowUpService from "../followUps/FollowUpService.ts";
 import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
+import * as PhoneCalls from "../phoneCalls/PhoneCalls.ts";
+import * as PhoneCallStore from "../phoneCalls/PhoneCallStore.ts";
+import * as VoiceAgents from "../phoneCalls/VoiceAgents.ts";
 import * as FeedbackStore from "../feedback/FeedbackStore.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import * as AgentSourceControlEnvironment from "../sourceControl/AgentSourceControlEnvironment.ts";
@@ -338,6 +341,13 @@ const layerFollowUpProvided = FollowUpService.layer.pipe(
     ).pipe(Layer.provideMerge(layerProjectService)),
   ),
 );
+const layerPhoneCallsProvided = PhoneCalls.layerLookups.pipe(
+  Layer.provideMerge(PhoneCalls.layer),
+  Layer.provide(
+    Layer.mergeAll(layerThreadManagementProvided, ProjectStore.layer, PhoneCallStore.layer),
+  ),
+  Layer.provideMerge(VoiceAgents.layer),
+);
 // Cards are shown from /mcp and answered over WebSocket; one instance serializes both.
 const layerFeedbackStoreProvided = FeedbackStore.layer.pipe(
   Layer.provide(layerThreadManagementProvided),
@@ -479,6 +489,7 @@ export const layerProduction = Layer.mergeAll(
   layerFollowUpProvided,
   SnoozeWakeReactor.layer.pipe(Layer.provide(layerOrchestratorProvided)),
   layerFeedbackStoreProvided,
+  layerPhoneCallsProvided,
   GuestShareService.layer.pipe(Layer.provide(layerOrchestratorProvided)),
   UsageLimitRecoveryWorker.layer.pipe(
     Layer.provide(Layer.merge(layerThreadManagementProvided, layerOrchestratorProvided)),

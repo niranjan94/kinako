@@ -1,5 +1,6 @@
 import type { WorkflowAgentCounts } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import type { ThreadPendingApproval, ThreadPendingUserInput } from "../state/threadRequests.ts";
+import { phoneCallTitle } from "../phoneCalls.ts";
 import { isWithdrawnConversationSummary } from "../state/conversationSummary.ts";
 import { getProjectionArrayReplacementIndex } from "../state/orchestrationV2Projection.ts";
 import type { CutOffRun, ThreadHistoryRow } from "../state/threadHistoryMerge.ts";
@@ -569,6 +570,12 @@ export function isHandoffRequestActivityGroup(entry: ThreadFeedActivityGroup): b
   );
 }
 
+export function isPhoneCallActivityGroup(entry: ThreadFeedActivityGroup): boolean {
+  return (
+    entry.activities.length === 1 && entry.activities[0]?.projectedItem.item.type === "phone_call"
+  );
+}
+
 export function isLinkRequestActivityGroup(entry: ThreadFeedActivityGroup): boolean {
   return (
     entry.activities.length === 1 && entry.activities[0]?.projectedItem.item.type === "link_request"
@@ -620,6 +627,7 @@ function itemIsProminent(item: OrchestrationV2TurnItem): boolean {
     item.type === "follow_up" ||
     item.type === "feedback_request" ||
     item.type === "handoff_request" ||
+    item.type === "phone_call" ||
     item.type === "link_request"
   );
 }
@@ -745,6 +753,8 @@ function itemIcon(item: OrchestrationV2TurnItem): ThreadFeedActivity["icon"] {
       return "lock";
     case "feedback_request":
       return "message";
+    case "phone_call":
+      return "message";
     case "handoff_request":
       return "computer";
     case "link_request":
@@ -826,6 +836,8 @@ function itemSummary(
       return item.label;
     case "feedback_request":
       return resolve(msg("Feedback for the T3 team"));
+    case "phone_call":
+      return phoneCallTitle(item, resolve, locale);
     case "handoff_request":
       return resolve(msg("Move this thread"));
     case "link_request":
@@ -909,6 +921,8 @@ function itemPreview(item: OrchestrationV2TurnItem, resolve: M, locale?: string)
       return item.prompt;
     case "feedback_request":
       return item.preview.subject;
+    case "phone_call":
+      return item.decision ?? item.instructions ?? item.problem ?? null;
     case "handoff_request":
       return item.acceptedLabel ?? item.label ?? null;
     case "subagent":
