@@ -199,6 +199,7 @@ it("keeps the number just saved when the first agent is created before settings 
       publishVoiceAgent: command(() => {}),
     } as any,
     machines: () => [{ environmentId: desk, label: "Desk", settings: settingsWith() }],
+    mayWrite: () => true,
     now: () => Date.parse(at(1)),
   });
   await actions.savePreferences({ phoneNumber: "+14155550100" }, mSource);

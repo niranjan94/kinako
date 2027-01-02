@@ -8,7 +8,6 @@ import {
   type VoiceAgentId,
   type VoiceAgentPublication,
   type VoiceProviderId,
-  type VoiceProviderKind,
   type VoiceProviderOptions,
   type VoiceProviderOptionsInput,
 } from "@t3tools/contracts/phoneCalls";
@@ -56,6 +55,9 @@ export class VoiceAgents extends Context.Service<
 const notConfigured = (message: string) =>
   new PhoneCallError({ reason: "not-configured", message });
 
+const unsupported = () =>
+  notConfigured("This machine needs a newer Kinako to use this voice provider.");
+
 const unreadable = () =>
   new PhoneCallError({ reason: "unavailable", message: "Kinako could not read its settings." });
 
@@ -67,7 +69,7 @@ export const layer = Layer.effect(
     const environment = yield* ServerEnvironment.ServerEnvironment;
     const environmentId = yield* environment.getEnvironmentId;
     const scope = yield* Effect.scope;
-    const providers: Readonly<Record<VoiceProviderKind, VoiceProvider>> = {
+    const providers: Readonly<Record<string, VoiceProvider>> = {
       smallest: yield* SmallestVoiceProvider.make,
     };
     const publishing = Semaphore.makeUnsafe(1);
@@ -99,11 +101,13 @@ export const layer = Layer.effect(
         if (connection === undefined) {
           return yield* notConfigured("This voice agent's provider was removed.");
         }
+        const provider = providers[connection.kind];
+        if (provider === undefined) return yield* unsupported();
         if (connection.apiKey === "") {
           return yield* notConfigured("This machine needs the voice provider's API key.");
         }
         return {
-          provider: providers[connection.kind],
+          provider,
           access: { apiKey: yield* readKey(connection.apiKey) },
           fromNumber: connection.fromNumber,
         };
@@ -237,7 +241,9 @@ export const layer = Layer.effect(
       if (kind === undefined || apiKey === undefined || apiKey === "") {
         return yield* notConfigured("Enter the voice provider's API key first.");
       }
-      return yield* providers[kind].options({ apiKey: yield* readKey(apiKey) });
+      const provider = providers[kind];
+      if (provider === undefined) return yield* unsupported();
+      return yield* provider.options({ apiKey: yield* readKey(apiKey) });
     });
 
     // A publish this machine was running when it stopped.

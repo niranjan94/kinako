@@ -11,6 +11,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
 
 /** What the call settles, which decides where the user's answer goes. */
@@ -64,6 +65,14 @@ export class PhoneCallStore extends Context.Service<
   PhoneCallStore,
   {
     readonly save: (call: StoredPhoneCall) => Effect.Effect<void>;
+    /**
+     * Changes the call as it is now, so a lookup, a poll and a cancel cannot undo each other.
+     * Returns what was saved, or undefined when there is no call or `change` declined.
+     */
+    readonly update: (
+      id: string,
+      change: (current: StoredPhoneCall) => StoredPhoneCall | undefined,
+    ) => Effect.Effect<StoredPhoneCall | undefined>;
     readonly get: (id: string) => Effect.Effect<StoredPhoneCall | undefined>;
     readonly listOpen: Effect.Effect<ReadonlyArray<StoredPhoneCall>>;
     readonly hasCause: (causeKey: string) => Effect.Effect<boolean>;
@@ -76,22 +85,31 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const read = (row: { readonly record_json: string }) => decode(row.record_json);
+    const changing = Semaphore.makeUnsafe(1);
+    const save = Effect.fn("PhoneCallStore.save")(function* (call: StoredPhoneCall) {
+      const record = yield* encode(call);
+      yield* sql`
+        INSERT INTO phone_calls (call_id, state, cause_key, record_json)
+        VALUES (${call.callId}, ${call.state}, ${call.causeKey}, ${record})
+        ON CONFLICT (call_id) DO UPDATE SET
+          state = excluded.state, record_json = excluded.record_json
+      `;
+    }, Effect.orDie);
+    const get = Effect.fn("PhoneCallStore.get")(function* (id: string) {
+      const rows = yield* sql<{ readonly record_json: string }>`
+        SELECT record_json FROM phone_calls WHERE call_id = ${id}
+      `;
+      return rows[0] === undefined ? undefined : yield* read(rows[0]);
+    }, Effect.orDie);
     return PhoneCallStore.of({
-      save: Effect.fn("PhoneCallStore.save")(function* (call) {
-        const record = yield* encode(call);
-        yield* sql`
-          INSERT INTO phone_calls (call_id, state, cause_key, record_json)
-          VALUES (${call.callId}, ${call.state}, ${call.causeKey}, ${record})
-          ON CONFLICT (call_id) DO UPDATE SET
-            state = excluded.state, record_json = excluded.record_json
-        `;
-      }, Effect.orDie),
-      get: Effect.fn("PhoneCallStore.get")(function* (id) {
-        const rows = yield* sql<{ readonly record_json: string }>`
-          SELECT record_json FROM phone_calls WHERE call_id = ${id}
-        `;
-        return rows[0] === undefined ? undefined : yield* read(rows[0]);
-      }, Effect.orDie),
+      save,
+      get,
+      update: Effect.fn("PhoneCallStore.update")(function* (id, change) {
+        const current = yield* get(id);
+        const next = current === undefined ? undefined : change(current);
+        if (next !== undefined) yield* save(next);
+        return next;
+      }, changing.withPermits(1)),
       listOpen: sql<{ readonly record_json: string }>`
         SELECT record_json FROM phone_calls WHERE state <> 'ended'
       `.pipe(

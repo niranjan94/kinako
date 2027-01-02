@@ -8,7 +8,7 @@ import {
   providerEntries,
   quickQuestionAgent,
   VOICE_PROVIDER_KEYS_URL,
-  VOICE_PROVIDER_NAMES,
+  voiceProviderName,
   VOICE_PROVIDER_NUMBERS_URL,
   voiceAgentProblem,
   voiceAgentStatus,
@@ -156,7 +156,7 @@ function ProviderForm({
   const m = useMessages();
   const sources = useSecretSources(environmentId);
   const kind = saved?.kind ?? "smallest";
-  const name = VOICE_PROVIDER_NAMES[kind];
+  const name = voiceProviderName(kind);
   const [key, setKey] = useState<string | SecretReference>(
     isSecretReference(saved?.apiKey) ? saved.apiKey : "",
   );
@@ -333,7 +333,7 @@ export function VoiceProviderDialog({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const name = VOICE_PROVIDER_NAMES[saved?.kind ?? "smallest"];
+  const name = voiceProviderName(saved?.kind ?? "smallest");
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogPopup className="max-w-md">
@@ -741,7 +741,7 @@ export function VoiceAgentDialog({
                   value={providerId}
                   options={providers.map(([value, provider]) => ({
                     value,
-                    label: `${VOICE_PROVIDER_NAMES[provider.kind]} · ${provider.fromNumber}`,
+                    label: `${voiceProviderName(provider.kind)} · ${provider.fromNumber}`,
                   }))}
                   onChange={(value) => change({ providerId: VoiceProviderId.make(value) })}
                 />

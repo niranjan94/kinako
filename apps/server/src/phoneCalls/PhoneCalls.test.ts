@@ -206,7 +206,8 @@ const makeWorld = (change: Parameters<typeof callSettings>[0] = {}) => {
     aborted: 0,
     shown: [] as Array<PhoneCall>,
     answers: [] as Array<unknown>,
-    written: "Two refund tests.",
+    written: "Two refund tests." as string | ((prompt: string) => string),
+    whileWriting: Effect.void as Effect.Effect<unknown>,
   };
   const layerHttp = Layer.succeed(
     HttpClient.HttpClient,
@@ -254,7 +255,12 @@ const makeWorld = (change: Parameters<typeof callSettings>[0] = {}) => {
     Effect.map(TextGeneration.TextGeneration, (real) =>
       TextGeneration.TextGeneration.of({
         ...real,
-        generateThreadAnswer: () => Effect.sync(() => ({ answer: state.written })),
+        generateThreadAnswer: ({ prompt }) =>
+          Effect.suspend(() => state.whileWriting).pipe(
+            Effect.map(() => ({
+              answer: typeof state.written === "string" ? state.written : state.written(prompt),
+            })),
+          ),
       }),
     ),
   );
@@ -507,6 +513,99 @@ it.effect("calls back once at the time the user asked for", () => {
       yield* run(due);
       expect(state.dialed).toHaveLength(2);
     }),
+  );
+});
+
+it.effect("answers each question of a request, and leaves it open when one was skipped", () => {
+  const world = makeWorld();
+  const { state } = world;
+  const option = (label: string) => ({ label, description: label });
+  const several: Questions = [
+    ...shipQuestion,
+    {
+      id: "where",
+      header: "Where",
+      question: "Which regions?",
+      options: [option("Europe"), option("Asia"), option("America")],
+      multiSelect: true,
+    },
+  ];
+  return scenario(
+    world,
+    (run) =>
+      Effect.gen(function* () {
+        state.shell = { ...state.shell, ...waitingSince(yield* DateTime.now) };
+        for (const regions of ["NONE", "Europe\nAsia"]) {
+          state.written = (prompt) => (prompt.includes("Question: Ship it?") ? "Yes" : regions);
+          state.log = { status: "pending" };
+          yield* run((calls) => calls.callNow({ threadId }));
+          state.log = answered;
+          yield* run(due);
+        }
+        expect(state.answers).toEqual([{ ship: "Yes", where: ["Europe", "Asia"] }]);
+      }),
+    several,
+  );
+});
+
+it.effect("checks a held call again before it rings", () => {
+  const world = makeWorld({ quiet: true });
+  const { state } = world;
+  return scenario(world, (run) =>
+    Effect.gen(function* () {
+      state.shell = { ...state.shell, ...waitingSince(yield* DateTime.now) };
+      yield* TestClock.adjust("10 minutes");
+      yield* run(due);
+      expect(state.shown.at(-1)).toMatchObject({ state: "held" });
+      state.shell = {
+        ...state.shell,
+        phoneCalls: {
+          allowed: true,
+          triggers: { question: { enabled: false, minutes: 10, agentId: null } },
+        },
+      };
+      yield* TestClock.adjust("8 hours");
+      yield* run(due);
+      expect(state.dialed).toHaveLength(0);
+      expect(state.shown.at(-1)).toMatchObject({ state: "ended", outcome: "cancelled" });
+    }),
+  );
+});
+
+it.effect(
+  "stops ringing about a question answered in Kinako, even on a call they asked for",
+  () => {
+    const world = makeWorld();
+    const { state } = world;
+    return scenario(world, (run) =>
+      Effect.gen(function* () {
+        state.shell = { ...state.shell, ...waitingSince(yield* DateTime.now) };
+        yield* run((calls) => calls.callNow({ threadId }));
+        yield* run(due);
+        expect(state.aborted).toBe(0);
+        state.shell = { ...state.shell, pendingRuntimeRequest: null };
+        yield* run(due);
+        expect(state.aborted).toBe(1);
+      }),
+    );
+  },
+);
+
+it.effect("does not answer a lookup, or reopen the call, once they hang up", () => {
+  const world = makeWorld();
+  const { state } = world;
+  return scenario(world, (run) =>
+    run((calls) =>
+      Effect.gen(function* () {
+        const { callId } = yield* calls.callNow({ threadId });
+        const token = String(state.dialed[0]!.variables.lookup_token);
+        state.log = answered;
+        state.whileWriting = calls.runDueWork.pipe(Effect.orDie);
+        const told = yield* calls.lookup({ callId, token, question: "Which tests failed?" });
+        expect(Option.isNone(told)).toBe(true);
+        expect(yield* calls.get(callId)).toMatchObject({ state: "ended", outcome: "answered" });
+      }),
+    ),
   );
 });
 

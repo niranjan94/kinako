@@ -8,7 +8,7 @@ import {
   phoneCallMachineProblems,
   phoneNumberProblem,
   providerEntries,
-  VOICE_PROVIDER_NAMES,
+  voiceProviderName,
   voiceAgentStatus,
   voiceAgentSummary,
 } from "@t3tools/client-runtime/phone-calls";
@@ -314,7 +314,7 @@ function VoiceAgentsSections({ environmentId }: { readonly environmentId: Enviro
             {providers.map(([id, provider]) => (
               <SettingsRow
                 key={id}
-                title={VOICE_PROVIDER_NAMES[provider.kind]}
+                title={voiceProviderName(provider.kind)}
                 description={gt`Calls from ${{ number: provider.fromNumber }}`}
                 control={
                   <Button

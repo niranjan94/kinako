@@ -31,7 +31,7 @@ During quiet hours, calls wait until they end and are placed only if the thread 
 
 ## What happens to your answer
 
-- A waiting question gets your answer, as if you typed it. If it only takes listed choices, the [text generation model](./text-generation.md) matches what you said to one of them. If none fits, the question keeps waiting and the call says so.
+- A waiting question gets your answer, as if you typed it. If it asks several things or only takes listed choices, the [text generation model](./text-generation.md) works out your answers from the call. If one is missing or unclear, the question keeps waiting and the call says so.
 - An approval stays open. You approve or decline it in Kinako.
 - After finished or failed work, your instructions become your next message.
 - When the agent asked to call, it gets your answer and the transcript.
@@ -46,6 +46,6 @@ Variables and transcripts are sent to your voice provider and stay in its call l
 
 ## Ask about the thread during a call
 
-With **Live lookups** on, the voice agent can answer questions such as "which tests failed?" from that thread. The [text generation model](./text-generation.md) writes the answer from the thread's recent work. It can't run commands, read files or see other threads. Anything the thread has printed can be sent to that model and to your voice provider.
+With **Live lookups** on, the voice agent can answer questions such as "which tests failed?" from that thread. The [text generation model](./text-generation.md) writes the answer from the thread's recent work. It can't run commands, read files or see other threads. ACP Registry agents and Muse Code can't write these answers, so pick another provider for text generation. Anything the thread has printed can be sent to that model and to your voice provider.
 
 Lookups need a [public route](./remote-access.md#public-routes-with-your-cloudflare-account) on the machine that runs the thread. **Webhooks only** is enough. Without one, calls still work, and the voice agent says it can't check.

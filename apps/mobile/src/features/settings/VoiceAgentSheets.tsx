@@ -6,7 +6,7 @@ import {
   phoneCallTitle,
   phoneNumberProblem,
   providerEntries,
-  VOICE_PROVIDER_NAMES,
+  voiceProviderName,
   voiceAgentProblem,
   voiceChoices,
   voiceLanguageChoices,
@@ -76,7 +76,7 @@ export function VoiceProviderSheet(props: {
   const m = useMessages();
   const { open, setOpen, saving, problem, setProblem, submit } = useFormSheet();
   const kind = props.saved?.kind ?? "smallest";
-  const provider = VOICE_PROVIDER_NAMES[kind];
+  const provider = voiceProviderName(kind);
   const [apiKey, setApiKey] = useState("");
   const [fromNumber, setFromNumber] = useState(props.saved?.fromNumber ?? "");
   const [phoneNumber, setPhoneNumber] = useState(props.setUp?.phoneNumber ?? "");
@@ -382,7 +382,7 @@ export function VoiceAgentSheet(props: {
               value={props.settings.providers[providerId]?.fromNumber ?? ""}
               actions={providers.map(([id, provider]) => ({
                 id,
-                title: `${VOICE_PROVIDER_NAMES[provider.kind]} · ${provider.fromNumber}`,
+                title: `${voiceProviderName(provider.kind)} · ${provider.fromNumber}`,
                 state: id === providerId ? "on" : "off",
               }))}
               onSelect={(id) => change({ providerId: VoiceProviderId.make(id) })}

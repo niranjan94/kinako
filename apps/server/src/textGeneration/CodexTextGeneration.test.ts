@@ -322,6 +322,25 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
     ),
   );
 
+  it.effect("answers a phone caller without a shell to read files with", () =>
+    withFakeCodexEnv(
+      {
+        output: JSON.stringify({ answer: "Two." }),
+        launchArgs: "--config features.shell_tool=true",
+        requireArg: "--config features.shell_tool=false --config features.unified_exec=false",
+      },
+      (textGeneration) =>
+        Effect.gen(function* () {
+          const result = yield* textGeneration.generateThreadAnswer!({
+            cwd: process.cwd(),
+            prompt: "How many tests failed?",
+            modelSelection: DEFAULT_TEST_MODEL_SELECTION,
+          });
+          expect(result.answer).toBe("Two.");
+        }),
+    ),
+  );
+
   it.effect("keeps user hooks off over launch args that turn them on", () =>
     withFakeCodexEnv(
       {

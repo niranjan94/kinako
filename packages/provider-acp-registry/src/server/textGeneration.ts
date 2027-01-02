@@ -159,9 +159,11 @@ export const makeAcpRegistryTextGeneration = Effect.fn("AcpRegistryTextGeneratio
         Effect.provideService(FileSystem.FileSystem, fs),
       ),
   );
-  return TextGenerationOperations.fromRunner(
+  // An ACP agent keeps its own tools, so it could read files out to a phone caller.
+  const { generateThreadAnswer: _, ...operations } = TextGenerationOperations.fromRunner(
     "AcpRegistryTextGeneration",
     TextGenerationOperations.withoutInvestigation("ACP Registry", run),
     { timesResponse: true },
-  ) satisfies ProviderTextGeneration;
+  );
+  return operations satisfies ProviderTextGeneration;
 });

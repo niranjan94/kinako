@@ -2789,8 +2789,11 @@ export function requiredScopesForServerSettingsPatch(
       changesSettings = true;
     }
   }
-  // The provider bills this machine's calls to its key.
-  if (patch.phoneCalls?.providers !== undefined) changesProviders = true;
+  // The provider bills this machine's calls to its key, and a publication names the agent there
+  // that the key calls with and archives.
+  if (patch.phoneCalls?.providers !== undefined || patch.phoneCalls?.publications !== undefined) {
+    changesProviders = true;
+  }
   // A reference can name any secret the store holds; choosing where one goes is provider authority.
   if (containsSecretReference(patch)) changesProviders = true;
   // Removing a secret provider also clears the settings fields that read from it.

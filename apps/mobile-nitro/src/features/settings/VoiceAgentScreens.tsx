@@ -14,7 +14,7 @@ import {
   phoneNumberProblem,
   providerEntries,
   TRIGGER_MINUTE_CHOICES,
-  VOICE_PROVIDER_NAMES,
+  voiceProviderName,
   voiceAgentProblem,
   voiceAgentStatus,
   voiceAgentSummary,
@@ -209,7 +209,7 @@ export function VoiceAgentsScreen() {
             {providers.map(([id, provider]) => (
               <GroupedRow
                 key={id}
-                title={VOICE_PROVIDER_NAMES[provider.kind]}
+                title={voiceProviderName(provider.kind)}
                 subtitle={m(msg`Calls from ${{ number: provider.fromNumber }}`)}
                 chevron
                 disabled={readOnly}
@@ -473,7 +473,7 @@ export function VoiceProviderScreen() {
   const readOnly = useReadOnly(machines[0]?.environmentId);
   const [saved] = useState(() => shared.providers[providerId]);
   const kind = saved?.kind ?? "smallest";
-  const provider = VOICE_PROVIDER_NAMES[kind];
+  const provider = voiceProviderName(kind);
   const [apiKey, setApiKey] = useState("");
   const [fromNumber, setFromNumber] = useState(saved?.fromNumber ?? "");
   // The field is uncontrolled, so a number picked from the list remounts it.
@@ -722,7 +722,7 @@ export function VoiceAgentScreen() {
                 label={m(msg("Provider"))}
                 options={providers.map(([id, provider]) => ({
                   id,
-                  title: `${VOICE_PROVIDER_NAMES[provider.kind]} · ${provider.fromNumber}`,
+                  title: `${voiceProviderName(provider.kind)} · ${provider.fromNumber}`,
                 }))}
                 selected={providerId}
                 onSelect={(id) => change({ providerId: id })}

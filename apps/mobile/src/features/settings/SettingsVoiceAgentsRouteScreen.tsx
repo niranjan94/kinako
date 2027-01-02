@@ -7,7 +7,7 @@ import {
   phoneCallMachineProblems,
   providerEntries,
   TRIGGER_MINUTE_CHOICES,
-  VOICE_PROVIDER_NAMES,
+  voiceProviderName,
   voiceAgentStatus,
   voiceAgentSummary,
 } from "@t3tools/client-runtime/phone-calls";
@@ -243,7 +243,7 @@ export function SettingsVoiceAgentsRouteScreen() {
                   {providers.map(([id, provider]) => (
                     <ListRow
                       key={id}
-                      label={VOICE_PROVIDER_NAMES[provider.kind]}
+                      label={voiceProviderName(provider.kind)}
                       description={gt`Calls from ${{ number: provider.fromNumber }}`}
                       disabled={readOnly}
                       onPress={() => setOpen({ kind: "provider", id })}

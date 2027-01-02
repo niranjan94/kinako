@@ -170,7 +170,7 @@ export function phoneCallMachineProblems(
               kind: "needs-key",
               providerId,
               title: resolve(
-                msg`${{ machine: label }} needs your ${{ provider: VOICE_PROVIDER_NAMES[provider.kind] }} key`,
+                msg`${{ machine: label }} needs your ${{ provider: voiceProviderName(provider.kind) }} key`,
               ),
               detail: resolve(msg("Threads there can't call you yet.")),
             },
@@ -190,10 +190,11 @@ export function phoneCallMachineProblems(
   ]);
 }
 
-export const VOICE_PROVIDER_NAMES: Readonly<Record<VoiceProviderConnection["kind"], string>> = {
+const VOICE_PROVIDER_NAMES: Readonly<Record<string, string>> = {
   smallest: "Smallest AI",
 };
-export const VOICE_PROVIDER_KEYS_URL: Readonly<Record<VoiceProviderConnection["kind"], string>> = {
+export const voiceProviderName = (kind: string) => VOICE_PROVIDER_NAMES[kind] ?? kind;
+export const VOICE_PROVIDER_KEYS_URL: Readonly<Record<string, string>> = {
   smallest: "https://app.smallest.ai/dashboard/api-keys",
 };
 export const VOICE_PROVIDER_NUMBERS_URL: typeof VOICE_PROVIDER_KEYS_URL = {
@@ -529,6 +530,23 @@ export function phoneCallMenu(
       call,
     ],
   };
+}
+
+/** The menu's two everyday choices, for a command palette, which has no place for checkmarks. */
+export function phoneCallPaletteActions(
+  thread: PhoneCallThread,
+  config: PhoneCallConfig | null | undefined,
+  resolve: M = mSource,
+) {
+  return (phoneCallMenu(thread, config, resolve)?.children ?? [])
+    .filter(
+      ({ id, disabled }) =>
+        id === "phone-calls:allow" || (id === "phone-calls:call-now" && !disabled),
+    )
+    .map(({ id, label, checked }) => ({
+      id,
+      title: checked ? resolve(msg("Stop allowing phone calls")) : label,
+    }));
 }
 
 /** What choosing an item does: new settings for the thread, or a call. */

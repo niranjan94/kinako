@@ -46,13 +46,15 @@ function mergeNewest<Id extends string, Item extends Stamped>(
   return next;
 }
 
-const withoutRemoved = <Id extends string, Item extends Stamped>(
+/** Ids are never used again, so a removal also beats an edit made later on an offline machine. */
+const withoutRemoved = <Id extends string, Item>(
   items: Readonly<Record<Id, Item>>,
   removals: Readonly<Record<string, string>>,
 ) =>
-  Object.fromEntries(
-    entries(items).filter(([id, item]) => !((removals[id] ?? "") >= item.updatedAt)),
-  ) as Record<Id, Item>;
+  Object.fromEntries(entries(items).filter(([id]) => removals[id] === undefined)) as Record<
+    Id,
+    Item
+  >;
 
 /** The newest edit wins per item, so machines that see the same edits in any order agree. */
 export function mergePhoneCallSettings(
@@ -74,9 +76,7 @@ export function mergePhoneCallSettings(
   return {
     providers: withoutRemoved(providers, removals),
     agents,
-    publications: Object.fromEntries(
-      entries(publications).filter(([id]) => removals[id] === undefined),
-    ),
+    publications: withoutRemoved(publications, removals),
     preferences:
       patch.preferences !== undefined && isNewer(patch.preferences, current.preferences)
         ? patch.preferences
@@ -98,13 +98,13 @@ export function phoneCallSettingsCatchUp(
     entries(from).filter(
       ([id, item]) =>
         isNewer(item, Object.hasOwn(to, id) ? to[id] : undefined) &&
-        !((target.removals[id] ?? "") >= item.updatedAt),
+        target.removals[id] === undefined,
     );
   const providers = entries(source.providers).flatMap(
     ([id, connection]): Array<[VoiceProviderId, VoiceProviderConnectionWrite]> => {
       const { apiKey, ...fields } = connection;
       const held = Object.hasOwn(target.providers, id) ? target.providers[id] : undefined;
-      if ((target.removals[id] ?? "") >= fields.updatedAt) return [];
+      if (target.removals[id] !== undefined) return [];
       const reference =
         isSecretReference(apiKey) &&
         targetHasSecretProvider(apiKey.provider) &&
@@ -246,7 +246,10 @@ export function phoneCallsReady(settings: PhoneCallSettings | undefined): boolea
 export function voiceAgentCallable(settings: PhoneCallSettings, id: VoiceAgentId): boolean {
   const agent = Object.hasOwn(settings.agents, id) ? settings.agents[id] : undefined;
   const publication = settings.publications[id];
-  const provider = agent === undefined ? undefined : settings.providers[agent.providerId];
+  const provider =
+    agent === undefined
+      ? undefined
+      : settings.providers[publication?.providerId ?? agent.providerId];
   return (
     publication != null &&
     publication.liveVersion !== null &&

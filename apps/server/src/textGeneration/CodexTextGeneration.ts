@@ -49,6 +49,15 @@ const CODEX_NO_PLUGIN_ARGS = [
   "--config",
   "features.apps=false",
 ] as const;
+// Its prompt carries a phone caller's words and its answer is read out to them, so nothing but the
+// prompt may feed it. The read-only sandbox still reads every file.
+const CODEX_NO_TOOL_ARGS = [
+  "shell_tool",
+  "unified_exec",
+  "view_image",
+  "image_generation",
+  "multi_agent",
+].flatMap((feature) => ["--config", `features.${feature}=false`]);
 const CodexMcpServers = Schema.fromJsonString(
   Schema.Array(Schema.Struct({ name: Schema.String, enabled: Schema.Boolean })),
 );
@@ -386,6 +395,9 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
           "features.codex_hooks=false",
           "--config",
           "features.hooks=false",
+          ...(operation === "generateThreadAnswer"
+            ? [...CODEX_NO_TOOL_ARGS, "--config", 'web_search="disabled"']
+            : []),
           ...(disableDaybreak ? ["--config", "daybreak=false"] : []),
           ...(serviceTier ? ["--config", `service_tier="${serviceTier}"`] : []),
           "--output-schema",

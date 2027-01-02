@@ -62,7 +62,8 @@ describe("keeping machines equal", () => {
   it("deletes on a machine that was offline instead of bringing the agent back", () => {
     const vps = mergePhoneCallSettings(empty, { agents: { [quick]: agent("Quick", 1) } });
     const desk = mergePhoneCallSettings(vps, { removals: { [quick]: at(2) } });
-    const [a, b] = sync(desk, vps);
+    const edited = mergePhoneCallSettings(vps, { agents: { [quick]: agent("Quicker", 3) } });
+    const [a, b] = sync(desk, edited);
     expect(a.agents).toEqual({});
     expect(b.agents).toEqual({});
   });

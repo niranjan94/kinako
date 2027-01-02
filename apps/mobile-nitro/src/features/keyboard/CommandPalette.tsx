@@ -1,5 +1,6 @@
 import { supportsAgentSessionHistoryImport } from "@t3tools/client-runtime/agentSessionHistoryImport";
 import { supportsAgentSessionImport } from "@t3tools/client-runtime/agentSessionImport";
+import { phoneCallPaletteActions } from "@t3tools/client-runtime/phone-calls";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { canShareWithGuest } from "@t3tools/client-runtime/state/guest-share";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
@@ -62,6 +63,7 @@ import {
   ViewController,
 } from "nitro-ui-renderer";
 
+import { runPhoneCallMenuAction } from "../home/threadListActions";
 import { m as mNow, type MessageResolver, useMessages } from "../../i18n/messages.ts";
 import {
   activeNavigationRouteAtom,
@@ -655,6 +657,18 @@ function OpenCommandPaletteContent() {
           searchTerms: ["share", "guest", "invite", "link", "teammate"],
           run: () => openTabDetail("Chats", "ThreadGuestShare", activeThreadRef),
         });
+      }
+      if (canMoveWorkspace && activeThread != null) {
+        const phoneConfig = serverConfigs.get(activeThread.environmentId);
+        for (const { id, title } of phoneCallPaletteActions(activeThread, phoneConfig, m)) {
+          actions.push({
+            key: id,
+            kind: "action",
+            title,
+            searchTerms: ["phone", "call", "voice agent", "ring"],
+            run: () => void runPhoneCallMenuAction(activeThread, id),
+          });
+        }
       }
       if (
         canMoveWorkspace &&

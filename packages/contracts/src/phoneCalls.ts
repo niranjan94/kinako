@@ -19,7 +19,8 @@ export const EditStamp = Schema.String.check(
 
 export const isPhoneNumber = (value: string) => /^\+[1-9]\d{6,14}$/.test(value);
 
-export const VoiceProviderKind = Schema.Literals(["smallest"]);
+/** Open, so a provider a newer version added survives in older copies of the shared settings. */
+export const VoiceProviderKind = TrimmedNonEmptyString;
 export type VoiceProviderKind = typeof VoiceProviderKind.Type;
 
 const voiceProviderFields = {

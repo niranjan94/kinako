@@ -1,4 +1,8 @@
-import type { AuthEnvironmentScope } from "@t3tools/contracts/auth";
+import {
+  AuthProvidersManageScope,
+  AuthSettingsWriteScope,
+  type AuthEnvironmentScope,
+} from "@t3tools/contracts/auth";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ServerConfig } from "@t3tools/contracts/server";
 import type {
@@ -60,10 +64,20 @@ export function createPhoneCallActions(options: {
   readonly registry: AtomRegistry.AtomRegistry;
   readonly commands: Commands;
   readonly machines: () => ReadonlyArray<PhoneCallMachine>;
+  readonly mayWrite: (environmentId: EnvironmentId, scope: AuthEnvironmentScope) => boolean;
   readonly now: () => number;
 }) {
   const { registry, commands } = options;
   const quiet = { reportFailure: false } as const;
+  /** Machines this app may change. One it can only look at must not stand in the way. */
+  const writable = (...scopes: ReadonlyArray<AuthEnvironmentScope>) =>
+    options
+      .machines()
+      .filter(({ environmentId }) =>
+        [AuthSettingsWriteScope, ...scopes].every((scope) =>
+          options.mayWrite(environmentId, scope),
+        ),
+      );
   // A machine's settings come back after its reply. The next edit must not undo this one meanwhile.
   let written: PhoneCallSettingsPatch = {};
   const shared = (): PhoneCallSettings =>
@@ -106,7 +120,7 @@ export function createPhoneCallActions(options: {
   };
 
   const publish = async (agentId: VoiceAgentId, m: M): Promise<PhoneCallResult<unknown>> => {
-    const machine = machineForProvider(options.machines(), shared().agents[agentId]?.providerId);
+    const machine = machineForProvider(writable(), shared().agents[agentId]?.providerId);
     if (machine === undefined) return offline(m);
     return settle(
       await runAtomCommand(
@@ -126,7 +140,7 @@ export function createPhoneCallActions(options: {
       change: Partial<Omit<PhoneCallPreferences, "updatedAt">>,
       m: M,
     ): Promise<PhoneCallResult<unknown>> => {
-      const machine = options.machines()[0];
+      const machine = writable()[0];
       if (machine === undefined) return offline(m);
       return write(
         machine.environmentId,
@@ -183,7 +197,7 @@ export function createPhoneCallActions(options: {
       },
       m: M,
     ): Promise<PhoneCallResult<unknown>> => {
-      const machines = options.machines();
+      const machines = writable(AuthProvidersManageScope);
       const patch = providerPatch(id, shared().providers[id], change, options.now());
       const results = await Promise.all(
         (change.apiKey ? machines : machines.slice(0, 1)).map(({ environmentId }) =>
@@ -194,7 +208,7 @@ export function createPhoneCallActions(options: {
       return results.find(({ ok }) => ok) ?? results[0] ?? offline(m);
     },
     removeProvider: async (id: VoiceProviderId, m: M): Promise<PhoneCallResult<unknown>> => {
-      const machine = options.machines()[0];
+      const machine = writable()[0];
       if (machine === undefined) return offline(m);
       const at = nextEditStamp(options.now(), shared().providers[id]?.updatedAt);
       return write(machine.environmentId, { removals: { [id]: at } }, m);
@@ -205,7 +219,7 @@ export function createPhoneCallActions(options: {
       draft: VoiceAgentDraft,
       m: M,
     ): Promise<PhoneCallResult<unknown>> => {
-      const machine = machineForProvider(options.machines(), draft.providerId);
+      const machine = machineForProvider(writable(), draft.providerId);
       if (machine === undefined) return offline(m);
       const current = shared();
       const first = current.preferences.defaultAgentId === null;
@@ -235,7 +249,7 @@ export function createPhoneCallActions(options: {
       replacementId: VoiceAgentId | null,
       m: M,
     ): Promise<PhoneCallResult<unknown>> => {
-      const machine = machineForProvider(options.machines(), shared().agents[agentId]?.providerId);
+      const machine = machineForProvider(writable(), shared().agents[agentId]?.providerId);
       if (machine === undefined) return offline(m);
       return settle(
         await runAtomCommand(
@@ -251,7 +265,7 @@ export function createPhoneCallActions(options: {
       input: VoiceProviderOptionsInput,
       m: M,
     ): Promise<PhoneCallResult<VoiceProviderOptions>> => {
-      const machine = machineForProvider(options.machines(), input.providerId);
+      const machine = machineForProvider(writable(), input.providerId);
       if (machine === undefined) return offline(m);
       return settle(
         await runAtomCommand(
@@ -284,7 +298,7 @@ export function createPhoneCallActions(options: {
     ): Promise<
       PhoneCallResult<{ readonly environmentId: EnvironmentId; readonly call: PhoneCall }>
     > => {
-      const machine = machineForProvider(options.machines(), shared().agents[agentId]?.providerId);
+      const machine = machineForProvider(writable(), shared().agents[agentId]?.providerId);
       if (machine === undefined) return offline(m);
       const { environmentId } = machine;
       const result = settle(
