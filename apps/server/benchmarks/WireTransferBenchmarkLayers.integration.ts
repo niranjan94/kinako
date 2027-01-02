@@ -336,7 +336,7 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
           diskTotalBytes: null,
         }),
         pressure: Stream.never,
-        readPressure: Effect.succeed(CALM_HOST_PRESSURE),
+        readPressure: Effect.succeed({ ...CALM_HOST_PRESSURE, unmeasured: [] }),
         readLive: Effect.fn("wireBench.HostResources.readLive")(() => Effect.die("unused")),
         history: Effect.fn("wireBench.HostResources.history")(() => Effect.die("unused")),
       }),

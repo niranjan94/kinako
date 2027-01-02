@@ -215,7 +215,10 @@ async function perform(request: IntentRequest, expiresAt: number | undefined): P
       // The project's file may still replace the environment's default.
       const workspaceMode = await waitForValue(
         Atom.map(
-          defaultWorkspaceModeAtom(request.environmentId)(request.projectId),
+          defaultWorkspaceModeAtom({
+            environmentId: request.environmentId,
+            projectId: request.projectId,
+          }),
           ({ mode, settled }) => (settled ? mode : null),
         ),
       );

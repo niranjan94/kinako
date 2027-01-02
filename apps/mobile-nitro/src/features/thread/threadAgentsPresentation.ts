@@ -22,7 +22,7 @@ import { msg } from "gt-i18n";
 
 import { m, type MessageResolver } from "../../i18n/messages.ts";
 
-export type SubagentRowTone = "working" | "completed" | "failed" | "stopped";
+export type SubagentRowTone = "needsYou" | "working" | "completed" | "failed" | "stopped";
 
 export function orderAgentsSheetRows<T extends Pick<OrchestrationV2Subagent, "status">>(
   subagents: ReadonlyArray<T>,
@@ -113,7 +113,7 @@ export function resolveSubagentRowPresentation(
   };
 }
 
-export type WorkflowRailTone = SubagentRowTone | "queued";
+export type WorkflowRailTone = Exclude<SubagentRowTone, "needsYou"> | "queued";
 
 export interface WorkflowRailItem {
   readonly key: string;

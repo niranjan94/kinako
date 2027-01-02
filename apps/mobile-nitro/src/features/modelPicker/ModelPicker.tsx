@@ -1095,7 +1095,7 @@ function ModelPickerContent() {
         });
       },
       setOption: (id, value) => {
-        if (selection) applySelection(withOption(selection, id, value));
+        if (selection) applySelection(withOption(current, selection, id, value));
       },
       setRuntimeMode: applyRuntimeMode,
       // A new-thread draft keeps its engagement locally until the thread is created. The row's shown

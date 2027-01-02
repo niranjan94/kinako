@@ -1,9 +1,9 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { FORK_CLI_NAME } from "@t3tools/shared/forkBrand";
 import { msg, T, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { APP_BASE_NAME } from "../../branding";
+import { ipcErrorMessage } from "~/lib/ipcError";
 import {
   desktopCliCommandStateAtom,
   getDesktopCliCommandBridge,
@@ -40,9 +40,7 @@ export function useDesktopCliCommand() {
             type: "error",
             title: m(FAILURE_TITLES[action]),
             description:
-              error instanceof Error
-                ? (thrownErrorMessage(error, m) ?? error.message)
-                : m(msg("Something went wrong.")),
+              error instanceof Error ? ipcErrorMessage(error) : m(msg("Something went wrong.")),
           }),
         );
       })

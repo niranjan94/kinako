@@ -19,7 +19,7 @@ Install Git and sign in on the machine running your agents. Enable the host in *
 
 Update all clients first. On web or desktop select a `gh` account per owner in **Source control & issues → GitHub** or per repository in project **Source control**. Saved tokens and `GH_TOKEN` override these choices. Otherwise Kinako tries repository, owner, host, then active `gh` login.
 
-Restart agent sessions after switching and verify the account before writing. Explicit provider credentials, external OpenCode, Grok Build, Copilot and Enterprise Server can use different logins. See [Copilot](./providers-copilot.md).
+Restart agent sessions after switching and verify the account before writing. Explicit provider credentials, external OpenCode, Copilot and Enterprise Server can use different logins. See [Copilot](./providers-copilot.md).
 
 ### Bitbucket tokens
 
@@ -61,7 +61,7 @@ An idle, unarchived thread can [move](./thread-sidebar.md#move-an-existing-threa
 Use **Git actions** to commit, push and open a PR. In **Pull requests**, draft comments stay local until submitted. **Load new commits** before submitting or merging if the branch changed.
 
 - **Hand a PR to an agent**. **Ask** opens a supervised thread that knows which PR you mean and asks before changing anything. **Send to agent** prepares a worktree from its branch and opens a thread on it. Nothing starts until you send the first message. On mobile, use **Work on PR**, or **Ask a question** in its AI helpers menu.
-- Enable **Settings → Source control & issues → Review guides**, then **Guide → Write guide** for a Claude or Codex walkthrough. Use **Rewrite guide** after pushes.
+- Enable **Settings → Source control & issues → Review guides**, then **Guide → Write guide** for a Claude, Codex or Grok Build walkthrough. Use **Rewrite guide** after pushes.
 - To route PRs through another machine signed into the same account, enable **Settings → Environments → Pull request sharing** (**Pull request routing** on mobile) on both. Grant **Read and act** only to machines you control.
 
 ## Linked pull requests and watching

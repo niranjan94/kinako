@@ -76,6 +76,7 @@ import {
 import {
   makeClaudeCapabilitiesCacheKey,
   makeClaudeContinuationGroupKey,
+  makeClaudeCredentialKey,
   makeClaudeEnvironment,
   mergeClaudeProcessEnvironment,
   readClaudeProjectOAuthToken,
@@ -181,9 +182,10 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       hubModels === undefined
         ? yield* makeClaudeContinuationGroupKey(effectiveConfig, processEnv)
         : fallbackContinuationIdentity.continuationKey;
+    const credentialKey = yield* makeClaudeCredentialKey(effectiveConfig, processEnv);
     const configDir = yield* resolveClaudeHomePath(effectiveConfig, processEnv);
     const platform = yield* HostProcess.Platform;
-    const savedLoginKey = platform === "darwin" ? configDir : continuationGroupKey;
+    const savedLoginKey = platform === "darwin" ? configDir : credentialKey;
     const accountConfigPath =
       hubModels === undefined
         ? yield* ClaudeResetCredits.claudeAccountConfigPath(
@@ -630,7 +632,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
 
     const auth = yield* makeClaudeAuth({
       instanceId,
-      credentialKey: continuationGroupKey,
+      credentialKey,
       binaryPath: effectiveConfig.binaryPath,
       environment: yield* makeClaudeEnvironment(effectiveConfig, processEnv),
       onChanged: Cache.invalidateAll(capabilitiesProbeCache).pipe(

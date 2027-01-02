@@ -37,6 +37,7 @@ export interface ProjectThreadStartTurnSpec {
   readonly worktreeRepositories?: ReadonlyArray<string>;
   /** The security engagement the new thread starts in; absent runs it normally. */
   readonly securityMode?: OrchestrationV2SecurityMode;
+  readonly captain?: boolean;
   /** The group the new thread starts in. */
   readonly group?: ThreadGroup;
 }
@@ -76,6 +77,7 @@ export function buildProjectThreadStartTurnInput(
         worktreePath: isWorktree ? null : spec.worktreePath,
         createdAt: spec.createdAt,
         ...(spec.securityMode ? { securityMode: spec.securityMode } : {}),
+        ...(spec.captain ? { captain: true } : {}),
         ...(spec.group ? { group: spec.group } : {}),
       },
       ...(isWorktree

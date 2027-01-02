@@ -65,6 +65,7 @@ const QueuedThreadCreationSchema = Schema.Struct({
   repositories: Schema.optional(Schema.Array(Schema.String)),
   startsFromRepositoryDefaults: Schema.optional(Schema.Boolean),
   securityMode: Schema.optional(OrchestrationV2SecurityMode),
+  captain: Schema.optional(Schema.Boolean),
   group: Schema.optional(ThreadGroup),
 });
 
@@ -107,6 +108,8 @@ export interface QueuedThreadCreation {
   readonly startsFromRepositoryDefaults?: boolean;
   /** The security engagement the new thread starts in, as the draft stored it. */
   readonly securityMode?: OrchestrationV2SecurityModeType;
+  /** The thread starts as a captain. */
+  readonly captain?: boolean;
   /** The group the new thread joins, as the draft stored it. */
   readonly group?: ThreadGroup;
 }

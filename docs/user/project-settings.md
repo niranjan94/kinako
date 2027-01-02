@@ -37,7 +37,7 @@ If you move, rename or restore a project's folder, use **Change project path...*
 
 ## Keep the default branch current
 
-Enable **Settings → Source control & issues → Automatically pull** for clean default branches with an upstream. Local changes or commits block the fast-forward.
+Enable **Settings → Source control & issues → Automatically pull** for clean default branches with an upstream. Local changes or commits block the fast-forward, and so does an ignored file that the new commits would replace.
 
 ## Scheduled tasks and webhooks
 

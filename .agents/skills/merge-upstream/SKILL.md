@@ -123,8 +123,6 @@ Worktree cleanup in `storageCleanup.ts` threads the fork's `WorktreeIncludeSourc
 
 Free disk space for database maintenance goes through the fork's `readDiskSpace` in `apps/server/src/diskSpace.ts`. Carry upstream changes to the calculation in `DatabaseMaintenance.ts` (such as `fileSystemBlockSize`) over to it.
 
-The mobile About screen links the running commit on GitHub under `FORK_REPOSITORY`, since Kinako's commits do not exist upstream.
-
 Copied thread links use `FORK_THREAD_LINK_ORIGIN`: pass `undefined` as `threadChipCopyTarget`'s hosted app URL where upstream passes `configuredHostedAppUrl()`.
 
 Notification sounds come from the fork's `NOTIFICATION_SOUND_THEMES`, preloaded once per theme. On desktop `unlockNotificationAudio` creates no `AudioContext`; the first `playNotificationSound` does, previews included.
@@ -178,6 +176,14 @@ The Claude driver has no `accountConfigPath` for a hub instance (`hubModels`). E
 The fork has no `docs/user/t3-connect-troubleshooting.md`: keep it deleted. `t3ConnectTroubleshootingUrl` links upstream's copy, and the mentions in `ci.yml`, `ci-changes.cjs` and `check-changed.ts` are harmless. `docs/user/prompt-links.md` uses `kinako://new` examples, since released builds have no hosted app.
 
 Upstream's guides use `--home-dir .t3` and `--base-dir .t3` for the worktree-local home. In Kinako it is `.kinako`, in `AGENTS.md`, the test skills and `docs/operations`.
+
+A thread is either a captain (upstream's Labs feature) or a security engagement, never both: a captain reaches the user only through `message_user`, which `SECURITY_THREAD_TOOL_ALLOWLIST` denies. `Orchestrator.ts` refuses the pair in `thread.create`, `thread.captain.set` and `thread.security-mode.set`. Upstream's `delegate_task` can target another project; an engagement's cannot, because its directory is relative to its own project. Both `OrchestratorMcpService.ts` and the `delegated_task.request` handler refuse it. `Orchestrator.control-reads.test.ts` covers these.
+
+In `ProviderSessionManager.ts`, one thread read decides lineage, captain role and security posture, and a failed read fails the prepare. Upstream falls back to the last credential there; keep the fork's refusal, since a fallback could hand an engagement host tools.
+
+Nitro's Android launcher icon is the PNG `scripts/export-brand-icons.ts` writes to `drawable-nodpi`. Upstream draws its own as `drawable/ic_launcher_foreground.xml` and `ic_launcher_monochrome.xml`, which carry T3 Code's mark; keep both files and the `<monochrome>` entries out.
+
+The commit link on every About screen comes from `appCommitUrl` in `packages/client-runtime/src/appCommit.ts`, built from `FORK_REPOSITORY`, since Kinako's commits do not exist upstream.
 
 `ThreadTerminalDrawer` has a fork `view` prop (a panel shown in place of the terminals), so upstream locals named `view` in that component need another name.
 

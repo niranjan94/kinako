@@ -4,6 +4,7 @@ import { pairingShareOptions } from "@t3tools/client-runtime/environment-access"
 import {
   advertisedEndpointsFromDirect,
   isServerNetworkAccessible,
+  parseManualDesktopSshTarget,
   resolveLocalVersionStatusLabel,
 } from "./ConnectionsSettings.logic";
 
@@ -42,6 +43,12 @@ describe("isServerNetworkAccessible", () => {
     { authPolicy: "loopback-browser", directEndpoints: served, expected: true },
   ] as const)("$authPolicy with $directEndpoints.length endpoints", (row) => {
     expect(isServerNetworkAccessible(row)).toBe(row.expected);
+  });
+});
+
+describe("parseManualDesktopSshTarget", () => {
+  it.each(["22", "۲۲", "٢٢"])("reads port %s as 22", (port) => {
+    expect(parseManualDesktopSshTarget({ host: "example.com", username: "", port }).port).toBe(22);
   });
 });
 

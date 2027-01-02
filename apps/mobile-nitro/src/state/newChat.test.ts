@@ -96,7 +96,7 @@ vi.mock("./threadOutbox.ts", () => ({
   threadPendingMessageAtom: (key: string) => (key === "env:queued" ? queued : Atom.make(null)),
 }));
 vi.mock("./threads.ts", () => ({
-  projectHasThreadsAtom: () => () => projectHasThreads,
+  projectHasThreadsAtom: () => projectHasThreads,
   environmentThreadShells: {
     threadShellAtom: ({ threadId }: { threadId: string }) =>
       Atom.make(threadId === "sent" ? {} : null),
@@ -266,6 +266,23 @@ it("keeps the pull request across workspace switches until a base branch is pick
   expect(enqueueNewChat.mock.calls[1]?.[0].pullRequestReference).toBeUndefined();
 });
 
+it("keeps worktree picks only when reselecting the same project on the same environment", async () => {
+  const projectId = ProjectId.make("project");
+  updateNewChat({ baseBranch: "release", repositories: ["api"], pullRequestReference: undefined });
+  selectNewChatProject(EnvironmentId.make("env"), projectId);
+  await send();
+  expect(enqueueNewChat.mock.calls[0]?.[0]).toMatchObject({
+    branch: "release",
+    repositories: ["api"],
+  });
+
+  selectNewChatProject(EnvironmentId.make("other"), projectId);
+  expect(appAtomRegistry.get(newChatDraftAtom)).toMatchObject({
+    baseBranch: null,
+    repositories: null,
+  });
+});
+
 it("drops the pull request when the project cannot take a worktree", async () => {
   await send({ isGitRepo: false });
   expect(enqueueNewChat.mock.calls[0]?.[0]).toMatchObject({ workspaceMode: "local" });
@@ -292,7 +309,10 @@ it("starts a new project's first thread in its folder and later ones in a worktr
 it("takes the workspace default from kinako.json, else from t3.json, and waits for either", () => {
   const read = () =>
     appAtomRegistry.get(
-      defaultWorkspaceModeAtom(EnvironmentId.make("env"))(ProjectId.make("project")),
+      defaultWorkspaceModeAtom({
+        environmentId: EnvironmentId.make("env"),
+        projectId: ProjectId.make("project"),
+      }),
     );
   const worktree = projectFile({ defaultThreadEnvMode: "worktree" });
   appAtomRegistry.set(upstreamFile, worktree);
