@@ -1,6 +1,7 @@
 import {
   isPhoneNumber,
   isReservedVoiceAgentVariable,
+  isSupportedVoiceProvider,
   VOICE_AGENT_VARIABLE_NAME,
   type PhoneCallOverrides,
   type PhoneCallQuietHours,
@@ -69,7 +70,9 @@ export function mergePhoneCallSettings(
   for (const [id, { apiKey, ...fields }] of entries(patch.providers)) {
     const held = Object.hasOwn(providers, id) ? providers[id] : undefined;
     const kept = held !== undefined && !isNewer(fields, held) ? held : fields;
-    providers[id] = { ...kept, apiKey: apiKey || held?.apiKey || "" };
+    // The sync may fill in a missing key. Only a newer edit, a key the user typed, replaces one.
+    const key = held?.apiKey && !isNewer(fields, held) ? held.apiKey : apiKey || held?.apiKey;
+    providers[id] = { ...kept, apiKey: key || "" };
   }
   const agents = withoutRemoved(mergeNewest(current.agents, patch.agents), removals);
   const publications = mergeNewest(current.publications, patch.publications);
@@ -162,7 +165,10 @@ export function quietHoursEnd(
   const quiet = start < end ? minute >= start && minute < end : minute >= start || minute < end;
   if (!quiet) return null;
   const wholeMinute = Math.floor(now / 60_000) * 60_000;
-  return wholeMinute + ((end - minute + 1_440) % 1_440) * 60_000;
+  const ends = wholeMinute + ((end - minute + 1_440) % 1_440) * 60_000;
+  // The clocks may change before then.
+  const reads = minuteOfDay(ends, quietHours.timeZone || machineTimeZone, machineTimeZone);
+  return ends + (((end - reads + 2_160) % 1_440) - 720) * 60_000;
 }
 
 const clockMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
@@ -254,6 +260,7 @@ export function voiceAgentCallable(settings: PhoneCallSettings, id: VoiceAgentId
     publication != null &&
     publication.liveVersion !== null &&
     provider !== undefined &&
+    isSupportedVoiceProvider(provider.kind) &&
     provider.apiKey !== "" &&
     isPhoneNumber(provider.fromNumber)
   );

@@ -2,7 +2,6 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import {
   isPhoneNumber,
-  isReservedVoiceAgentVariable,
   PhoneCallTrigger,
   VoiceAgentId,
   VoiceProviderId,
@@ -11,8 +10,6 @@ import {
   type PhoneCallPreferences,
   type PhoneCallSettings,
   type PhoneCallSettingsPatch,
-  type PhoneCallTriggerRule,
-  type PhoneCallTriggers,
   type ThreadPhoneCalls,
   type VoiceAgent,
   type VoiceProviderConnection,
@@ -44,7 +41,7 @@ export const supportsPhoneCalls = (config: PhoneCallConfig | null | undefined): 
   config?.environment.capabilities.threadPhoneCalls === true;
 
 /** Whether threads there can be allowed to call the user. */
-export const phoneCallsReady = (config: PhoneCallConfig | null | undefined): boolean =>
+const phoneCallsReady = (config: PhoneCallConfig | null | undefined): boolean =>
   supportsPhoneCalls(config) && settingsReady(config?.settings.phoneCalls);
 
 export interface PhoneCallMachine {
@@ -64,7 +61,7 @@ export function sharedPhoneCallSettings(
 }
 
 /** What each connected machine is missing of what the others hold. */
-export function planPhoneCallSync(input: {
+function planPhoneCallSync(input: {
   readonly machines: ReadonlyArray<Pick<PhoneCallMachine, "environmentId" | "settings">>;
   readonly mayWrite: (environmentId: EnvironmentId, scope: AuthEnvironmentScope) => boolean;
 }): ReadonlyArray<{
@@ -77,12 +74,16 @@ export function planPhoneCallSync(input: {
     const patch = phoneCallSettingsCatchUp(newest, settings.phoneCalls, (provider) =>
       Object.hasOwn(settings.secretProviders, provider),
     );
-    return patch !== null &&
-      requiredScopesForServerSettingsPatch({ phoneCalls: patch }).every((scope) =>
+    if (patch === null) return [];
+    const allowed = (part: PhoneCallSettingsPatch) =>
+      Object.keys(part).length > 0 &&
+      requiredScopesForServerSettingsPatch({ phoneCalls: part }).every((scope) =>
         input.mayWrite(environmentId, scope),
-      )
-      ? [{ environmentId, patch }]
-      : [];
+      );
+    // What needs authority over providers must not hold the rest back.
+    const { providers: _providers, publications: _publications, ...rest } = patch;
+    const part = [patch, rest].find(allowed);
+    return part === undefined ? [] : [{ environmentId, patch: part }];
   });
 }
 
@@ -344,8 +345,6 @@ export const KINAKO_VARIABLES: ReadonlyArray<{
   { name: "project_name", label: msg("The project's name") },
   { name: "pending_question", label: msg("The question it is waiting on") },
 ];
-export const isKinakoVariable = isReservedVoiceAgentVariable;
-
 export interface VoiceAgentStatus {
   readonly kind: "unpublished" | "publishing" | "live" | "failed";
   readonly label: string;
@@ -428,12 +427,6 @@ export const PHONE_CALL_TRIGGERS: ReadonlyArray<{
   },
   { trigger: "failed", label: msg("The thread failed"), minutes: false },
 ];
-
-export const withTriggerRule = (
-  triggers: PhoneCallTriggers,
-  trigger: PhoneCallTrigger,
-  change: Partial<PhoneCallTriggerRule>,
-): PhoneCallTriggers => ({ ...triggers, [trigger]: { ...triggers[trigger], ...change } });
 
 export type PhoneCallMenuId = `phone-calls:${string}`;
 
@@ -716,7 +709,7 @@ const LANGUAGE_NAMES: Readonly<Record<string, string>> = {
   vi: "Tiếng Việt",
   zh: "中文",
 };
-export const voiceLanguageName = (code: string) => LANGUAGE_NAMES[code] ?? code;
+const voiceLanguageName = (code: string) => LANGUAGE_NAMES[code] ?? code;
 
 interface VoiceChoice {
   readonly value: string;

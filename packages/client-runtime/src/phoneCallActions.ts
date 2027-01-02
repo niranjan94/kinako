@@ -1,4 +1,5 @@
 import {
+  AuthOrchestrationOperateScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   type AuthEnvironmentScope,
@@ -70,14 +71,13 @@ export function createPhoneCallActions(options: {
   const { registry, commands } = options;
   const quiet = { reportFailure: false } as const;
   /** Machines this app may change. One it can only look at must not stand in the way. */
-  const writable = (...scopes: ReadonlyArray<AuthEnvironmentScope>) =>
+  const permitted = (...scopes: ReadonlyArray<AuthEnvironmentScope>) =>
     options
       .machines()
       .filter(({ environmentId }) =>
-        [AuthSettingsWriteScope, ...scopes].every((scope) =>
-          options.mayWrite(environmentId, scope),
-        ),
+        scopes.every((scope) => options.mayWrite(environmentId, scope)),
       );
+  const writable = () => permitted(AuthSettingsWriteScope);
   // A machine's settings come back after its reply. The next edit must not undo this one meanwhile.
   let written: PhoneCallSettingsPatch = {};
   const shared = (): PhoneCallSettings =>
@@ -197,7 +197,7 @@ export function createPhoneCallActions(options: {
       },
       m: M,
     ): Promise<PhoneCallResult<unknown>> => {
-      const machines = writable(AuthProvidersManageScope);
+      const machines = permitted(AuthSettingsWriteScope, AuthProvidersManageScope);
       const patch = providerPatch(id, shared().providers[id], change, options.now());
       const results = await Promise.all(
         (change.apiKey ? machines : machines.slice(0, 1)).map(({ environmentId }) =>
@@ -298,7 +298,10 @@ export function createPhoneCallActions(options: {
     ): Promise<
       PhoneCallResult<{ readonly environmentId: EnvironmentId; readonly call: PhoneCall }>
     > => {
-      const machine = machineForProvider(writable(), shared().agents[agentId]?.providerId);
+      const machine = machineForProvider(
+        permitted(AuthOrchestrationOperateScope),
+        shared().agents[agentId]?.providerId,
+      );
       if (machine === undefined) return offline(m);
       const { environmentId } = machine;
       const result = settle(

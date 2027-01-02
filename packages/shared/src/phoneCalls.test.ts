@@ -79,6 +79,9 @@ describe("keeping machines equal", () => {
       providers: { [provider]: { ...connection, apiKey: "vps", updatedAt: at(1) } },
     });
     expect(mergePhoneCallSettings(vps, patch!).providers[provider]?.apiKey).toBe("vps");
+    // A sync worked out before the key was typed must not replace it.
+    const late = { providers: { [provider]: { ...connection, apiKey: "late", updatedAt: at(1) } } };
+    expect(mergePhoneCallSettings(vps, late).providers[provider]?.apiKey).toBe("vps");
   });
 
   it("stamps an edit later than the one it replaces when the clock is behind", () => {
@@ -92,6 +95,15 @@ describe("quiet hours", () => {
     // 23:30 in Kolkata.
     const end = quietHoursEnd(hours, Date.parse("2026-01-01T18:00:00Z"), "UTC");
     expect(end).toBe(Date.parse("2026-01-02T02:30:00Z"));
+  });
+  it("ends them on time in a night when the clocks change", () => {
+    const berlin = { ...hours, timeZone: "Europe/Berlin" };
+    expect(quietHoursEnd(berlin, Date.parse("2026-03-28T22:00:00Z"), "UTC")).toBe(
+      Date.parse("2026-03-29T06:00:00Z"),
+    );
+    expect(quietHoursEnd(berlin, Date.parse("2026-10-24T21:00:00Z"), "UTC")).toBe(
+      Date.parse("2026-10-25T07:00:00Z"),
+    );
   });
   it("is over at the end time and not yet begun before the start", () => {
     expect(quietHoursEnd(hours, Date.parse("2026-01-01T02:30:00Z"), "UTC")).toBeNull();

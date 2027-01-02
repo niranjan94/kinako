@@ -4,12 +4,30 @@ import {
   startPhoneCallSync as startSync,
 } from "@t3tools/client-runtime/phone-call-actions";
 import { phoneCallMachines, sharedPhoneCallSettings } from "@t3tools/client-runtime/phone-calls";
-import type { AuthEnvironmentScope } from "@t3tools/contracts/auth";
+import { AuthSettingsWriteScope, type AuthEnvironmentScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "./registry.ts";
-import { environmentSession, readEnvironmentScope, serverEnvironment } from "./server.ts";
+import {
+  environmentSession,
+  readEnvironmentScope,
+  serverEnvironment,
+  sessionHasScope,
+} from "./server.ts";
 import { connectedEnvironmentIdsAtom, environmentServerConfigsAtom } from "./threadList.ts";
+
+/** Connected machines that support calls, those this app may change first. */
+const machinesAtom = Atom.make((get) => {
+  const changeable = (environmentId: EnvironmentId) =>
+    sessionHasScope(
+      get(environmentSession.sessionStateAtom(environmentId)),
+      AuthSettingsWriteScope,
+    );
+  return [
+    ...phoneCallMachines(get(environmentServerConfigsAtom), get(connectedEnvironmentIdsAtom)),
+  ].sort((a, b) => Number(changeable(b.environmentId)) - Number(changeable(a.environmentId)));
+});
 
 // A session still loading its grants is left to the server to authorize.
 const mayWrite = (environmentId: EnvironmentId, scope: AuthEnvironmentScope) =>
@@ -19,11 +37,7 @@ const mayWrite = (environmentId: EnvironmentId, scope: AuthEnvironmentScope) =>
 export const phoneCallActions = createPhoneCallActions({
   registry: appAtomRegistry,
   commands: serverEnvironment,
-  machines: () =>
-    phoneCallMachines(
-      appAtomRegistry.get(environmentServerConfigsAtom),
-      appAtomRegistry.get(connectedEnvironmentIdsAtom),
-    ),
+  machines: () => appAtomRegistry.get(machinesAtom),
   mayWrite,
   now: () => Date.now(),
 });
@@ -39,8 +53,6 @@ export const startPhoneCallSync = () =>
 
 /** Connected machines that support calls, and the one set of voice agents they share. */
 export function usePhoneCallSettings() {
-  const configs = useAtomValue(environmentServerConfigsAtom);
-  const connected = useAtomValue(connectedEnvironmentIdsAtom);
-  const machines = phoneCallMachines(configs, connected);
+  const machines = useAtomValue(machinesAtom);
   return { machines, shared: sharedPhoneCallSettings(machines) };
 }

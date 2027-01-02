@@ -55,6 +55,9 @@ export class VoiceAgents extends Context.Service<
 const notConfigured = (message: string) =>
   new PhoneCallError({ reason: "not-configured", message });
 
+const keptVariables = (held: VoiceAgentPublication | undefined) =>
+  held?.liveVariables === undefined ? {} : { liveVariables: held.liveVariables };
+
 const unsupported = () =>
   notConfigured("This machine needs a newer Kinako to use this voice provider.");
 
@@ -148,12 +151,14 @@ export const layer = Layer.effect(
               state: "live",
               providerAgentId,
               liveVersion: agent.updatedAt,
+              liveVariables: definition.variables,
             }) as const,
           onFailure: (error) =>
             ({
               state: "failed",
               providerAgentId: publication.providerAgentId,
               liveVersion: publication.liveVersion,
+              ...keptVariables(publication),
               problem: error.message,
             }) as const,
         }),
@@ -186,6 +191,7 @@ export const layer = Layer.effect(
         state: "publishing",
         version: agent.updatedAt,
         liveVersion: reusable?.liveVersion ?? null,
+        ...keptVariables(reusable),
       });
       yield* inBackground(agentId).pipe(Effect.forkIn(scope));
     });

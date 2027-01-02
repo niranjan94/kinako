@@ -1859,10 +1859,7 @@ export const layerForkToolkit = servedToolkitRegistration(ForkToolkit, ForkHandl
 
 export const layerMessageToolkit = servedToolkitRegistration(MessageToolkit, MessageHandlers.layer);
 
-export const layerPhoneCallToolkit = servedToolkitRegistration(
-  PhoneCallToolkit,
-  PhoneCallHandlers.layer,
-);
+const layerPhoneCallToolkit = servedToolkitRegistration(PhoneCallToolkit, PhoneCallHandlers.layer);
 
 const layerWorktreeToolkitRegistration = servedToolkitRegistration(
   WorktreeToolkit,

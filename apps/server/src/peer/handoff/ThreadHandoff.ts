@@ -1635,16 +1635,6 @@ const make = Effect.gen(function* () {
           message: stillFenced(thread.id),
         });
       }
-      // The call, its answer and its lookups stay with the machine that placed it.
-      const { turnItems: phoneCalls } = yield* threads
-        .getThreadRecords(input.threadId, ["turnItems"], { turnItemTypes: ["phone_call"] })
-        .pipe(Effect.mapError(notFound));
-      if (phoneCalls.some((item) => item.type === "phone_call" && item.state === "calling")) {
-        return yield* new ThreadHandoffError({
-          reason: "refused",
-          message: "This thread is on the phone with you. Move it after the call.",
-        });
-      }
       const current = thread.handoff?.state ?? null;
       if (current === "pending" || current === "departing" || current === "departed") {
         return yield* new ThreadHandoffError({
@@ -1697,6 +1687,17 @@ const make = Effect.gen(function* () {
       };
       // Once the move starts, the server owns it even if the client stops waiting.
       return yield* Effect.gen(function* () {
+        // The call, its answer and its lookups stay with the machine that placed it. Checked last: one
+        // can start while the other machine is asked about its projects.
+        const { turnItems: phoneCalls } = yield* threads
+          .getThreadRecords(input.threadId, ["turnItems"], { turnItemTypes: ["phone_call"] })
+          .pipe(Effect.mapError(notFound));
+        if (phoneCalls.some((item) => item.type === "phone_call" && item.state === "calling")) {
+          return yield* new ThreadHandoffError({
+            reason: "refused",
+            message: "This thread is on the phone with you. Move it after the call.",
+          });
+        }
         if (busy) {
           // The agent that asked is still in its turn; anything else the user stops first.
           if (request === undefined) {

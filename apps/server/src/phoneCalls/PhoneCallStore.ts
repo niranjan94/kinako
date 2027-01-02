@@ -44,6 +44,13 @@ export const StoredPhoneCall = Schema.Struct({
   /** Epoch milliseconds. */
   startedAt: Schema.optionalKey(Schema.Number),
   hungUpAt: Schema.optionalKey(Schema.Number),
+  /** What the call answers, kept so that sending it again sends the same. Null leaves it open. */
+  answers: Schema.optionalKey(
+    Schema.NullOr(
+      Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Array(Schema.String)])),
+    ),
+  ),
+  cancelRequested: Schema.optionalKey(Schema.Boolean),
 });
 export type StoredPhoneCall = typeof StoredPhoneCall.Type;
 

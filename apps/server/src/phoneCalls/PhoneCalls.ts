@@ -17,7 +17,9 @@ import {
   type PhoneCallMachineStatus,
   type PhoneCallTrigger,
   type StartPhoneCallInput,
+  type VoiceAgent,
   type VoiceAgentId,
+  type VoiceAgentPublication,
   type VoiceAgentVariable,
   type VoiceAgentVariableValue,
 } from "@t3tools/contracts/phoneCalls";
@@ -34,6 +36,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Semaphore from "effect/Semaphore";
@@ -61,6 +64,8 @@ const LOOKUP_TIMEOUT = Duration.seconds(15);
 const CHOICE_TIMEOUT = Duration.minutes(1);
 const LOOKUP_RUNS = 4;
 const MAX_REASON_LENGTH = 1_500;
+/** How long an answer that could not be passed on is tried again. */
+const DELIVERY_RETRY_MS = 5 * 60_000;
 /** How long the provider may take to read the answer out of a finished transcript. */
 const ANALYSIS_GRACE_MS = 45_000;
 /** Time to open the thread before a finished turn rings, and after which it is old news. */
@@ -264,9 +269,10 @@ export const layer = Layer.effect(
       if (!isPhoneNumber(connection.fromNumber)) {
         return yield* refuse("The voice provider has no number to call from.");
       }
-      const filled = fillVoiceAgentVariables(agent, call.variables);
+      const live = withLiveVariables(agent, publication);
+      const filled = fillVoiceAgentVariables(live, call.variables);
       if (!("values" in filled)) {
-        const known = agent.variables.map(({ name }) => name).join(", ") || "none";
+        const known = live.variables.map(({ name }) => name).join(", ") || "none";
         return yield* new PhoneCallError({
           reason: "invalid-variables",
           message: [
@@ -277,10 +283,6 @@ export const layer = Layer.effect(
         });
       }
       const shell = call.threadId === null ? null : yield* readShell(call.threadId);
-      const moving = shell?.handoff?.state;
-      if (moving === "pending" || moving === "departing" || moving === "departed") {
-        return yield* refuse("This thread is moving to another machine.");
-      }
       const project =
         shell === null
           ? undefined
@@ -330,6 +332,23 @@ export const layer = Layer.effect(
       };
       // Shown before it rings, which also keeps the thread from moving away under the call.
       yield* saveAndShow(ringing);
+      const fail = (error: PhoneCallError) =>
+        updateAndShow(call.callId, (current) => ({
+          ...current,
+          state: "ended",
+          outcome: "failed",
+          problem: error.message,
+        }));
+      const moving =
+        call.threadId === null ? undefined : (yield* readShell(call.threadId))?.handoff?.state;
+      if (moving === "pending" || moving === "departing" || moving === "departed") {
+        const error = new PhoneCallError({
+          reason: "unavailable",
+          message: "This thread is moving to another machine.",
+        });
+        yield* fail(error);
+        return yield* error;
+      }
       const placed = yield* ready.connection.provider
         .startCall(ready.connection.access, {
           providerAgentId: ready.providerAgentId,
@@ -342,20 +361,20 @@ export const layer = Layer.effect(
             lookup_token: ready.lookupHost === "" ? "" : token,
           },
         })
-        .pipe(
-          Effect.tapError((error) =>
-            updateAndShow(call.callId, (current) => ({
-              ...current,
-              state: "ended",
-              outcome: "failed",
-              problem: error.message,
-            })),
-          ),
-        );
+        .pipe(Effect.tapError(fail));
       const calling = yield* store.update(call.callId, (current) => ({
         ...current,
         providerCallId: placed,
       }));
+      if (calling?.cancelRequested === true) {
+        yield* ready.connection.provider
+          .cancelCall(ready.connection.access, placed)
+          .pipe(
+            Effect.catch((error) =>
+              Effect.logWarning("Cancelling a phone call failed", { callId: call.callId, error }),
+            ),
+          );
+      }
       return calling ?? ringing;
       // A stopped turn must not lose track of a phone that is already ringing.
     }, Effect.uninterruptible);
@@ -440,7 +459,7 @@ export const layer = Layer.effect(
       const questions = yield* questionsOf(threadId, requestId).pipe(Effect.mapError(unreadable));
       const [only] = questions;
       if (only === undefined) return null;
-      if (questions.length === 1 && only.allowCustomAnswer !== false) {
+      if (questions.length === 1 && only.allowCustomAnswer !== false && only.multiSelect !== true) {
         return { [only.id]: spokenWords(call) };
       }
       const answers: Record<string, string | ReadonlyArray<string>> = {};
@@ -496,6 +515,17 @@ export const layer = Layer.effect(
       }
     });
 
+    /** Whether what the call is about was answered in Kinako, whoever asked for the call. */
+    const settledInKinako = Effect.fn("PhoneCalls.settledInKinako")(function* (
+      call: StoredPhoneCall,
+    ) {
+      const { subject, threadId } = call;
+      if (threadId === null || (subject.type !== "question" && subject.type !== "approval")) {
+        return false;
+      }
+      return (yield* readShell(threadId))?.pendingRuntimeRequest?.id !== subject.requestId;
+    });
+
     /**
      * Passes on what was said and then closes the call, one at a time. Every step can run twice
      * with the same ids, so a restart in between does it again and loses nothing.
@@ -510,7 +540,7 @@ export const layer = Layer.effect(
       const callBackAt =
         result.callBackInMinutes === undefined || call.threadId === null
           ? undefined
-          : isoTime(now + result.callBackInMinutes * 60_000);
+          : isoTime((call.hungUpAt ?? now) + result.callBackInMinutes * 60_000);
       const heard: StoredPhoneCall = {
         ...call,
         state: "ended",
@@ -530,7 +560,13 @@ export const layer = Layer.effect(
         subject.type === "question" &&
         heard.outcome === "answered" &&
         spokenWords(heard) !== "";
-      const answers = settles ? yield* answersFromCall(heard, threadId, subject.requestId) : null;
+      const answers =
+        call.answers !== undefined
+          ? call.answers
+          : settles
+            ? yield* answersFromCall(heard, threadId, subject.requestId)
+            : null;
+      yield* store.update(callId, (current) => ({ ...current, answers }));
       const ended: StoredPhoneCall =
         settles && answers === null
           ? {
@@ -553,12 +589,17 @@ export const layer = Layer.effect(
         yield* saveAndShow({ ...callback, heldUntil: callBackAt });
       }
       // Without a decision they put it off, so nothing they said settles it yet.
-      if (callBackAt === undefined || ended.decision !== undefined) {
-        yield* deliver(ended, answers).pipe(
-          Effect.catchCause((cause) =>
-            Effect.logWarning("Delivering a phone call's answer failed", { callId, cause }),
-          ),
-        );
+      const passesOn = callBackAt === undefined || ended.decision !== undefined;
+      if (passesOn && !(yield* settledInKinako(call))) {
+        const delivered = yield* deliver(ended, answers).pipe(Effect.exit);
+        if (Exit.isFailure(delivered)) {
+          yield* Effect.logWarning("Delivering a phone call's answer failed", {
+            callId,
+            cause: delivered.cause,
+          });
+          // Left open, the next check tries again.
+          if (now - (call.hungUpAt ?? now) < DELIVERY_RETRY_MS) return;
+        }
       }
       yield* updateAndShow(callId, ({ lookups, lookupCount }) => ({
         ...ended,
@@ -668,17 +709,6 @@ export const layer = Layer.effect(
       );
     });
 
-    /** Whether what the call is about was answered in Kinako, whoever asked for the call. */
-    const settledInKinako = Effect.fn("PhoneCalls.settledInKinako")(function* (
-      call: StoredPhoneCall,
-    ) {
-      const { subject, threadId } = call;
-      if (threadId === null || (subject.type !== "question" && subject.type !== "approval")) {
-        return false;
-      }
-      return (yield* readShell(threadId))?.pendingRuntimeRequest?.id !== subject.requestId;
-    });
-
     const isAutomatic = (call: StoredPhoneCall) => call.causeKey !== null && call.cause !== "later";
 
     const pollCalling = Effect.fn("PhoneCalls.pollCalling")(function* (call: StoredPhoneCall) {
@@ -723,14 +753,11 @@ export const layer = Layer.effect(
         }
         return;
       }
-      if (!result.complete && now - (current.hungUpAt ?? now) < ANALYSIS_GRACE_MS) {
-        yield* store.update(call.callId, (latest) =>
-          latest.state === "calling" && latest.hungUpAt === undefined
-            ? { ...latest, hungUpAt: now }
-            : undefined,
-        );
-        return;
-      }
+      // At once, as it also ends what the voice agent may look up.
+      yield* store.update(call.callId, (latest) =>
+        latest.hungUpAt === undefined ? { ...latest, hungUpAt: now } : undefined,
+      );
+      if (!result.complete && now - (current.hungUpAt ?? now) < ANALYSIS_GRACE_MS) return;
       yield* finish(call.callId, result);
     });
 
@@ -822,7 +849,7 @@ export const layer = Layer.effect(
       if (!due) return;
       const causeKey = subjectKey(subject);
       if (yield* store.hasCause(causeKey)) return;
-      const agent = settings.phoneCalls.agents[rule.agentId];
+      const agent = liveAgent(settings, rule.agentId);
       if (agent === undefined || variablesNeedingThread(agent).length > 0) return;
       const quietUntil = quietHoursEnd(
         settings.phoneCalls.preferences.quietHours,
@@ -897,7 +924,7 @@ export const layer = Layer.effect(
     const describe: PhoneCalls["Service"]["describe"] = Effect.fn("PhoneCalls.describe")(
       function* (threadId) {
         const { settings, agentId } = yield* agentRule(threadId);
-        const agent = settings.phoneCalls.agents[agentId];
+        const agent = liveAgent(settings, agentId);
         return {
           voiceAgent: agent?.name ?? "",
           variables: (agent?.variables ?? []).map(({ name, description, required }) => ({
@@ -1009,7 +1036,17 @@ export const layer = Layer.effect(
           yield* updateAndShow(callId, stopHeld);
           return;
         }
-        const connection = call.state === "ended" ? undefined : yield* connectionOf(call);
+        if (call.state === "ended") return;
+        if (call.providerCallId === undefined) {
+          // Still being placed: it is cancelled as soon as the provider names it.
+          const asked = yield* store.update(callId, (current) =>
+            current.providerCallId === undefined
+              ? { ...current, cancelRequested: true }
+              : undefined,
+          );
+          if (asked !== undefined) return;
+        }
+        const connection = yield* connectionOf((yield* store.get(callId)) ?? call);
         if (connection === undefined) return;
         yield* connection.provider.cancelCall(connection.access, connection.providerCallId);
         yield* pollCalling(call);
@@ -1115,6 +1152,17 @@ export const layer = Layer.effect(
     });
   }),
 );
+
+/** The voice agent as its live version is, which an edit not published yet may not match. */
+const withLiveVariables = (agent: VoiceAgent, publication: VoiceAgentPublication): VoiceAgent => ({
+  ...agent,
+  variables: publication.liveVariables ?? agent.variables,
+});
+const liveAgent = ({ phoneCalls }: Settings, id: VoiceAgentId) => {
+  const agent = phoneCalls.agents[id];
+  const publication = phoneCalls.publications[id];
+  return agent === undefined || publication == null ? agent : withLiveVariables(agent, publication);
+};
 
 const stopHeld = (call: StoredPhoneCall): StoredPhoneCall | undefined =>
   call.state === "held" ? { ...call, state: "ended", outcome: "cancelled" } : undefined;

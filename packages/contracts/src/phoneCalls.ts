@@ -21,6 +21,7 @@ export const isPhoneNumber = (value: string) => /^\+[1-9]\d{6,14}$/.test(value);
 
 /** Open, so a provider a newer version added survives in older copies of the shared settings. */
 export const VoiceProviderKind = TrimmedNonEmptyString;
+export const isSupportedVoiceProvider = (kind: string) => kind === "smallest";
 export type VoiceProviderKind = typeof VoiceProviderKind.Type;
 
 const voiceProviderFields = {
@@ -50,7 +51,7 @@ export type VoiceProviderConnectionWrite = typeof VoiceProviderConnectionWrite.T
 export const VOICE_AGENT_VARIABLE_NAME = /^[a-z][a-z0-9_]{0,39}$/;
 
 /** Filled in by Kinako on every call. */
-export const PHONE_CALL_CONTEXT_VARIABLES = [
+const PHONE_CALL_CONTEXT_VARIABLES = [
   "needed_for",
   "thread_title",
   "project_name",
@@ -126,6 +127,8 @@ export const VoiceAgentPublication = Schema.Struct({
   version: EditStamp,
   /** `updatedAt` of the agent calls use. Null until the first publish succeeds. */
   liveVersion: Schema.NullOr(EditStamp),
+  /** What that version takes, which an edit not published yet does not change. */
+  liveVariables: Schema.optionalKey(Schema.Array(VoiceAgentVariable)),
   problem: Schema.optionalKey(Schema.String),
   /** The machine that publishes, which also resumes an interrupted publish. */
   environmentId: EnvironmentId,

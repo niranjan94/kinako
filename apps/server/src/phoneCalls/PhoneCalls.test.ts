@@ -206,6 +206,7 @@ const makeWorld = (change: Parameters<typeof callSettings>[0] = {}) => {
     aborted: 0,
     shown: [] as Array<PhoneCall>,
     answers: [] as Array<unknown>,
+    refuseAnswers: false,
     written: "Two refund tests." as string | ((prompt: string) => string),
     whileWriting: Effect.void as Effect.Effect<unknown>,
   };
@@ -239,6 +240,7 @@ const makeWorld = (change: Parameters<typeof callSettings>[0] = {}) => {
         getThreadShell: () => Effect.sync(() => state.shell),
         dispatch: (command) => {
           if (command.type === "runtime-request.respond") {
+            if (state.refuseAnswers) return Effect.die("The thread could not be written.");
             return Effect.sync(() => {
               state.answers.push(command.answers);
               return { sequence: 1, storedEvents: [] };
@@ -512,6 +514,25 @@ it.effect("calls back once at the time the user asked for", () => {
       yield* TestClock.adjust("2 hours");
       yield* run(due);
       expect(state.dialed).toHaveLength(2);
+    }),
+  );
+});
+
+it.effect("passes an answer on again when the thread could not take it", () => {
+  const world = makeWorld();
+  const { state } = world;
+  return scenario(world, (run) =>
+    Effect.gen(function* () {
+      state.shell = { ...state.shell, ...waitingSince(yield* DateTime.now) };
+      yield* run((calls) => calls.callNow({ threadId }));
+      state.log = answered;
+      state.refuseAnswers = true;
+      yield* run(due);
+      expect(state.shown.at(-1)).toMatchObject({ state: "calling" });
+      state.refuseAnswers = false;
+      yield* run(due);
+      expect(state.answers).toEqual([{ ship: "Yes, go." }]);
+      expect(state.shown.at(-1)).toMatchObject({ state: "ended", outcome: "answered" });
     }),
   );
 });

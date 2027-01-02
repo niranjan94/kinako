@@ -1,3 +1,4 @@
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   VoiceAgentId,
@@ -120,6 +121,19 @@ it("brings a machine that connects later up to date once, and asks there for the
     [desk, "no-lookups"],
     [vps, "needs-key"],
   ]);
+});
+
+it("still sends the user's number to a machine whose providers it may not change", () => {
+  const sent: Array<PhoneCallSettingsPatch> = [];
+  const sync = createPhoneCallSync({
+    mayWrite: (_, scope) => scope !== AuthProvidersManageScope,
+    send: (_, patch) => sent.push(patch),
+  });
+  sync.update([
+    { environmentId: desk, settings: settingsWith(live) },
+    { environmentId: vps, settings: settingsWith() },
+  ]);
+  expect(sent.map((patch) => Object.keys(patch).toSorted())).toEqual([["agents", "preferences"]]);
 });
 
 it("does not repeat a patch a machine refused", () => {
