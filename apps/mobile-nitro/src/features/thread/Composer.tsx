@@ -1792,7 +1792,7 @@ export const Composer = memo(function Composer(props: {
   }, [offeredPromptSuggestion, offerId, suggestionHint, textSize.inlineWidth]);
   const showAttachmentStrip =
     keptAttachments.length > 0 ||
-    (expanded && attachments.length > 0) ||
+    ((expanded || compaction.tokens !== null) && attachments.length > 0) ||
     attachments.some((attachment) => voiceMessageDuration(attachment) !== null);
   const editorHeight = Math.min(MAX_INPUT_HEIGHT, Math.max(BUTTON, textHeight + 2 * TEXT_INSET));
   const editorScrolls = textHeight + 2 * TEXT_INSET > MAX_INPUT_HEIGHT;
@@ -1961,15 +1961,18 @@ export const Composer = memo(function Composer(props: {
         enabled={canOperate}
       />
     );
+  // Beside an attachment or the compaction control, the ring would squeeze the one-row editor shut.
+  const showContextMeter =
+    props.run !== undefined &&
+    phase === "idle" &&
+    (expanded || (compactControl === null && (showAttachmentStrip || attachments.length === 0)));
   const trailingControls = (
     <>
       {compactControl}
       {/* The expanded row spells out the model, as apps/mobile's expanded toolbar does. */}
       <ModelChip threadRef={props.threadRef} compact={!expanded} summary={summary} />
       {expanded ? <View layout={{ flex: 1 }} /> : null}
-      {props.run !== undefined && phase === "idle" ? (
-        <ComposerContextWindowMeter threadRef={props.threadRef} />
-      ) : null}
+      {showContextMeter ? <ComposerContextWindowMeter threadRef={props.threadRef} /> : null}
       {dictation.isAvailable || dictating ? (
         <RoundButton
           icon={phase === "recording" ? "stop.fill" : "mic"}
@@ -2049,19 +2052,17 @@ export const Composer = memo(function Composer(props: {
     }),
     [minHeight, rowPadding, rowPaddingVertical],
   );
-  const hasCompactAttachments = attachments.length > 0 || compactControl !== null;
   const textLayout = useMemo(
     () => ({
       flex: 1,
-      // apps/mobile's INLINE_EDITOR_MIN_WIDTH: the draft keeps its share of the
-      // one-row composer unless attachments or the compaction control need it.
-      minWidth: expanded || hasCompactAttachments ? 0 : ("40%" as const),
+      // The inline controls never shrink, so any floor here pushes Send and Stop off the pill.
+      minWidth: 0,
       height: editorHeight,
       // apps/mobile's inline editor starts 4 pt after the attach button.
       marginLeft: expanded ? EXPANDED_TEXT_INSET - rowPadding : 2,
       marginRight: expanded ? EXPANDED_TEXT_INSET - rowPadding : 0,
     }),
-    [expanded, hasCompactAttachments, editorHeight, rowPadding],
+    [expanded, editorHeight, rowPadding],
   );
   return (
     <View

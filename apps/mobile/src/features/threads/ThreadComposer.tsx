@@ -105,7 +105,6 @@ import {
   COMPOSER_BOTTOM_GUTTER,
   COMPOSER_TRANSITION_DURATION_MS,
   ComposerSurface,
-  INLINE_EDITOR_MIN_WIDTH,
   useComposerChrome,
   useCompactComposerEditor,
 } from "../../components/ComposerSurface";
@@ -655,8 +654,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   // The spoken message is the content, so Send takes the slot an empty draft gives to Stop or Resume.
   const dictationOwnsSend = isRecordingDictation || voiceInput.sendPending;
   const isExpanded = isFocused || settingsSheetPresentation.keepsComposerExpanded;
+  const compactBeforeSend =
+    props.compactBeforeSend && !showResumeAction && queuedEdit === null
+      ? props.compactBeforeSend
+      : null;
   const showAttachmentStrip =
     isExpanded ||
+    (compactBeforeSend !== null && stripAttachments.length > 0) ||
     stripAttachments.some((attachment) => voiceMessageDuration(attachment) !== null) ||
     queuedEditAttachments.some((attachment) => voiceMessageDuration(attachment) !== null);
   const [replacedSuggestion, setReplacedSuggestion] = useState<{
@@ -975,10 +979,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     </View>
   );
 
-  const compactBeforeSend =
-    props.compactBeforeSend && !showResumeAction && queuedEdit === null
-      ? props.compactBeforeSend
-      : null;
   const compactTokens = compactBeforeSend ? formatTokens(compactBeforeSend.tokens) : null;
   const compactControl =
     compactBeforeSend && compactTokens !== null ? (
@@ -1000,6 +1000,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         onPress={compactBeforeSend.toggleKeepFullHistory}
       />
     ) : null;
+  // Beside an attachment or the compaction control, the ring would squeeze the one-row editor shut.
+  const showContextMeter =
+    voiceInput.state.phase === "idle" &&
+    (compactEditor.isExpanded ||
+      (compactControl === null && (showAttachmentStrip || stripAttachments.length === 0)));
 
   return (
     <Animated.View
@@ -1164,19 +1169,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   onClose={() => setAddingSecret(null)}
                 />
               ) : null}
+              {/* The inline controls never shrink, so a minimum width here pushes Send and Stop off the pill. */}
               <Animated.View
                 ref={rowRef}
                 className="min-w-0 flex-1"
                 onLayout={compactEditor.onEditorLayout}
                 style={[
-                  {
-                    minWidth:
-                      compactEditor.isExpanded ||
-                      stripAttachments.length > 0 ||
-                      compactControl !== null
-                        ? 0
-                        : INLINE_EDITOR_MIN_WIDTH,
-                  },
                   compactEditor.containerStyle,
                   compactEditor.isExpanded ? { flex: 0, width: 0 } : undefined,
                 ]}
@@ -1387,7 +1385,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   {compactControl}
                   {modelControl}
                 </Animated.View>
-                {voiceInput.state.phase === "idle" ? (
+                {showContextMeter ? (
                   <ComposerContextWindowMeter
                     environmentId={props.environmentId}
                     threadId={props.selectedThread.id}
