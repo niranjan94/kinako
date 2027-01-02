@@ -79,9 +79,13 @@ describe("keeping machines equal", () => {
       providers: { [provider]: { ...connection, apiKey: "vps", updatedAt: at(1) } },
     });
     expect(mergePhoneCallSettings(vps, patch!).providers[provider]?.apiKey).toBe("vps");
-    // A sync worked out before the key was typed must not replace it.
-    const late = { providers: { [provider]: { ...connection, apiKey: "late", updatedAt: at(1) } } };
-    expect(mergePhoneCallSettings(vps, late).providers[provider]?.apiKey).toBe("vps");
+    // A new key replaces it, also when the edit's other fields were synced first.
+    const typed = { [provider]: { ...connection, apiKey: "new", updatedAt: at(2) } };
+    const synced = mergePhoneCallSettings(vps, patch!);
+    const rotated = mergePhoneCallSettings(synced, { providers: typed });
+    expect(rotated.providers[provider]?.apiKey).toBe("new");
+    const late = { [provider]: { ...connection, apiKey: "late", updatedAt: at(1) } };
+    expect(mergePhoneCallSettings(rotated, { providers: late }).providers).toEqual(typed);
   });
 
   it("stamps an edit later than the one it replaces when the clock is behind", () => {
@@ -103,6 +107,11 @@ describe("quiet hours", () => {
     );
     expect(quietHoursEnd(berlin, Date.parse("2026-10-24T21:00:00Z"), "UTC")).toBe(
       Date.parse("2026-10-25T07:00:00Z"),
+    );
+    // 02:30 is skipped that night.
+    const early = { ...berlin, end: "02:30" };
+    expect(quietHoursEnd(early, Date.parse("2026-03-29T00:45:00Z"), "UTC")).toBe(
+      Date.parse("2026-03-29T01:30:00Z"),
     );
   });
   it("is over at the end time and not yet begun before the start", () => {

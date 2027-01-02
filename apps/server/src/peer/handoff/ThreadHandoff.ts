@@ -1685,19 +1685,21 @@ const make = Effect.gen(function* () {
           ? {}
           : { continuationPrompt: request.continuationPrompt }),
       };
-      // Once the move starts, the server owns it even if the client stops waiting.
-      return yield* Effect.gen(function* () {
-        // The call, its answer and its lookups stay with the machine that placed it. Checked last: one
-        // can start while the other machine is asked about its projects.
-        const { turnItems: phoneCalls } = yield* threads
+      // The call, its answer and its lookups stay with the machine that placed it. Asked right
+      // before the move is recorded, as a call can start during everything above.
+      const notOnThePhone = Effect.gen(function* () {
+        const { turnItems } = yield* threads
           .getThreadRecords(input.threadId, ["turnItems"], { turnItemTypes: ["phone_call"] })
           .pipe(Effect.mapError(notFound));
-        if (phoneCalls.some((item) => item.type === "phone_call" && item.state === "calling")) {
+        if (turnItems.some((item) => item.type === "phone_call" && item.state === "calling")) {
           return yield* new ThreadHandoffError({
             reason: "refused",
             message: "This thread is on the phone with you. Move it after the call.",
           });
         }
+      });
+      // Once the move starts, the server owns it even if the client stops waiting.
+      return yield* Effect.gen(function* () {
         if (busy) {
           // The agent that asked is still in its turn; anything else the user stops first.
           if (request === undefined) {
@@ -1711,6 +1713,7 @@ const make = Effect.gen(function* () {
             ...base,
             acceptedAt: DateTime.formatIso(yield* DateTime.now),
           };
+          yield* notOnThePhone;
           yield* setHandoff(input.threadId, current, pending, "pending", undefined, request.id);
           // The turn may have ended while the other machine was asked about its projects.
           yield* settle(input.threadId);
@@ -1732,6 +1735,7 @@ const make = Effect.gen(function* () {
           });
         }
         const moving: OrchestrationV2ThreadHandoff = { state: "departing", ...base };
+        yield* notOnThePhone;
         yield* setHandoff(input.threadId, current, moving, "departing", undefined, request?.id);
         if (request === undefined) {
           yield* closeOpenRequests(input.threadId).pipe(Effect.ignoreCause({ log: true }));

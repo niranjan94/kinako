@@ -70,8 +70,9 @@ export function mergePhoneCallSettings(
   for (const [id, { apiKey, ...fields }] of entries(patch.providers)) {
     const held = Object.hasOwn(providers, id) ? providers[id] : undefined;
     const kept = held !== undefined && !isNewer(fields, held) ? held : fields;
-    // The sync may fill in a missing key. Only a newer edit, a key the user typed, replaces one.
-    const key = held?.apiKey && !isNewer(fields, held) ? held.apiKey : apiKey || held?.apiKey;
+    // Another app may sync an edit's other fields here before its key arrives with the same stamp.
+    const outdated = held !== undefined && held.updatedAt > fields.updatedAt;
+    const key = held?.apiKey && outdated ? held.apiKey : apiKey || held?.apiKey;
     providers[id] = { ...kept, apiKey: key || "" };
   }
   const agents = withoutRemoved(mergeNewest(current.agents, patch.agents), removals);
@@ -168,7 +169,9 @@ export function quietHoursEnd(
   const ends = wholeMinute + ((end - minute + 1_440) % 1_440) * 60_000;
   // The clocks may change before then.
   const reads = minuteOfDay(ends, quietHours.timeZone || machineTimeZone, machineTimeZone);
-  return ends + (((end - reads + 2_160) % 1_440) - 720) * 60_000;
+  const corrected = ends + (((end - reads + 2_160) % 1_440) - 720) * 60_000;
+  // An end in the skipped hour never comes, so they end that much later.
+  return corrected > now ? corrected : ends;
 }
 
 const clockMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));

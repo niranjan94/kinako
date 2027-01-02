@@ -116,11 +116,48 @@ const shipQuestion: Questions = [
   },
 ];
 
+const writeQuestion = Effect.fn("writeQuestion")(function* (
+  questions: Questions,
+  status: "waiting" | "completed",
+) {
+  const events = yield* EventSink.EventSinkV2;
+  const now = yield* DateTime.now;
+  const instanceId = ProviderInstanceId.make("codex");
+  yield* events.write({
+    events: [
+      {
+        id: EventId.make(`question-${status}`),
+        type: "turn-item.updated",
+        threadId,
+        providerInstanceId: instanceId,
+        occurredAt: now,
+        payload: {
+          type: "user_input_request",
+          id: TurnItemId.make("item-question"),
+          threadId,
+          runId: null,
+          nodeId: null,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: 1,
+          status,
+          title: null,
+          startedAt: now,
+          completedAt: null,
+          updatedAt: now,
+          requestId,
+          questions,
+        },
+      },
+    ],
+  });
+});
+
 /** The thread as the server stores it, allowed to call, with a question in it. */
 const seedThread = Effect.fn("seedThread")(function* (questions: Questions) {
   const threads = yield* ThreadManagementService.ThreadManagementService;
-  const events = yield* EventSink.EventSinkV2;
-  const now = yield* DateTime.now;
   const instanceId = ProviderInstanceId.make("codex");
   yield* threads.dispatch({
     type: "thread.create",
@@ -142,36 +179,7 @@ const seedThread = Effect.fn("seedThread")(function* (questions: Questions) {
     threadId,
     phoneCalls: { allowed: true },
   });
-  yield* events.write({
-    events: [
-      {
-        id: EventId.make("seed-question"),
-        type: "turn-item.updated",
-        threadId,
-        providerInstanceId: instanceId,
-        occurredAt: now,
-        payload: {
-          type: "user_input_request",
-          id: TurnItemId.make("item-question"),
-          threadId,
-          runId: null,
-          nodeId: null,
-          providerThreadId: null,
-          providerTurnId: null,
-          nativeItemRef: null,
-          parentItemId: null,
-          ordinal: 1,
-          status: "waiting",
-          title: null,
-          startedAt: now,
-          completedAt: null,
-          updatedAt: now,
-          requestId,
-          questions,
-        },
-      },
-    ],
-  });
+  yield* writeQuestion(questions, "waiting");
 });
 
 const metrics = (values: Record<string, unknown>) => ({
@@ -207,6 +215,8 @@ const makeWorld = (change: Parameters<typeof callSettings>[0] = {}) => {
     shown: [] as Array<PhoneCall>,
     answers: [] as Array<unknown>,
     refuseAnswers: false,
+    sent: [] as Array<string>,
+    refuseMessages: false,
     written: "Two refund tests." as string | ((prompt: string) => string),
     whileWriting: Effect.void as Effect.Effect<unknown>,
   };
@@ -238,6 +248,11 @@ const makeWorld = (change: Parameters<typeof callSettings>[0] = {}) => {
       ThreadManagementService.ThreadManagementService.of({
         ...real,
         getThreadShell: () => Effect.sync(() => state.shell),
+        sendToThread: (input) => {
+          if (state.refuseMessages) return Effect.die("The thread could not be written.");
+          state.sent.push(input.text);
+          return Effect.succeed({} as never);
+        },
         dispatch: (command) => {
           if (command.type === "runtime-request.respond") {
             if (state.refuseAnswers) return Effect.die("The thread could not be written.");
@@ -310,7 +325,7 @@ const scenario = <E>(
   body: (
     run: <A, F>(use: (calls: Calls) => Effect.Effect<A, F>) => Effect.Effect<A, F>,
     store: PhoneCallStore.PhoneCallStore["Service"],
-  ) => Effect.Effect<void, E>,
+  ) => Effect.Effect<void, E, EventSink.EventSinkV2>,
   questions = shipQuestion,
 ) =>
   Effect.gen(function* () {
@@ -518,22 +533,35 @@ it.effect("calls back once at the time the user asked for", () => {
   );
 });
 
-it.effect("passes an answer on again when the thread could not take it", () => {
+it.effect("passes an answer and its instructions on again until the thread takes both", () => {
   const world = makeWorld();
   const { state } = world;
-  return scenario(world, (run) =>
-    Effect.gen(function* () {
-      state.shell = { ...state.shell, ...waitingSince(yield* DateTime.now) };
-      yield* run((calls) => calls.callNow({ threadId }));
-      state.log = answered;
-      state.refuseAnswers = true;
-      yield* run(due);
-      expect(state.shown.at(-1)).toMatchObject({ state: "calling" });
-      state.refuseAnswers = false;
-      yield* run(due);
-      expect(state.answers).toEqual([{ ship: "Yes, go." }]);
-      expect(state.shown.at(-1)).toMatchObject({ state: "ended", outcome: "answered" });
-    }),
+  return scenario(
+    world,
+    (run) =>
+      Effect.gen(function* () {
+        state.shell = { ...state.shell, ...waitingSince(yield* DateTime.now) };
+        state.written = "Yes";
+        yield* run((calls) => calls.callNow({ threadId }));
+        state.log = {
+          ...answered,
+          postCallAnalytics: metrics({ decision: "Yes", instructions: "Tell the team." }),
+        };
+        state.refuseAnswers = true;
+        state.refuseMessages = true;
+        yield* run(due);
+        expect(state.answers).toEqual([]);
+        state.refuseAnswers = false;
+        yield* run(due);
+        expect(state.answers).toEqual([{ ship: "Yes" }]);
+        expect(state.shown.at(-1)).toMatchObject({ state: "calling" });
+        yield* writeQuestion(shipQuestion, "completed");
+        state.refuseMessages = false;
+        yield* run(due);
+        expect(state.sent).toEqual(["Tell the team."]);
+        expect(state.shown.at(-1)).toMatchObject({ state: "ended", outcome: "answered" });
+      }),
+    shipQuestion.map((question) => ({ ...question, allowCustomAnswer: false })),
   );
 });
 
@@ -604,7 +632,7 @@ it.effect(
         yield* run((calls) => calls.callNow({ threadId }));
         yield* run(due);
         expect(state.aborted).toBe(0);
-        state.shell = { ...state.shell, pendingRuntimeRequest: null };
+        yield* writeQuestion(shipQuestion, "completed");
         yield* run(due);
         expect(state.aborted).toBe(1);
       }),

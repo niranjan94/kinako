@@ -19,6 +19,7 @@ import type {
   VoiceProviderOptions,
   VoiceProviderOptionsInput,
 } from "@t3tools/contracts/phoneCalls";
+import { isSecretReference } from "@t3tools/contracts/settingsSecretValue";
 import { mergePhoneCallSettings, nextEditStamp } from "@t3tools/shared/phoneCalls";
 import * as Cause from "effect/Cause";
 import type * as Atom from "effect/reactivity/Atom";
@@ -265,7 +266,13 @@ export function createPhoneCallActions(options: {
       input: VoiceProviderOptionsInput,
       m: M,
     ): Promise<PhoneCallResult<VoiceProviderOptions>> => {
-      const machine = machineForProvider(writable(), input.providerId);
+      const key = input.unsaved?.apiKey;
+      const machine = machineForProvider(
+        isSecretReference(key)
+          ? permitted(AuthSettingsWriteScope, AuthProvidersManageScope)
+          : writable(),
+        input.providerId,
+      );
       if (machine === undefined) return offline(m);
       return settle(
         await runAtomCommand(

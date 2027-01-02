@@ -216,18 +216,23 @@ export const layer = Layer.effect(
         .update(...args)
         .pipe(Effect.tap((saved) => (saved === undefined ? Effect.void : show(saved))));
 
-    const questionsOf = Effect.fn("PhoneCalls.questionsOf")(function* (
+    const requestItem = Effect.fn("PhoneCalls.requestItem")(function* (
       threadId: ThreadId,
       requestId: RuntimeRequestId,
     ) {
       const { turnItems } = yield* projections.getThreadRecords(threadId, ["turnItems"], {
-        turnItemTypes: ["user_input_request"],
+        turnItemTypes: ["user_input_request", "approval_request"],
       });
-      const item = turnItems.find(
-        (entry) => entry.type === "user_input_request" && entry.requestId === requestId,
+      return turnItems.find(
+        (item) =>
+          (item.type === "user_input_request" || item.type === "approval_request") &&
+          item.requestId === requestId,
       );
-      return item?.type === "user_input_request" ? item.questions : [];
     });
+    const questionsOf = (threadId: ThreadId, requestId: RuntimeRequestId) =>
+      requestItem(threadId, requestId).pipe(
+        Effect.map((item) => (item?.type === "user_input_request" ? item.questions : [])),
+      );
 
     const makeCall = Effect.fn("PhoneCalls.makeCall")(function* (input: {
       readonly threadId: ThreadId | null;
@@ -481,6 +486,23 @@ export const layer = Layer.effect(
       return answers;
     });
 
+    /** Whether what the call is about was answered in Kinako, whoever asked for the call. */
+    const settledInKinako = Effect.fn("PhoneCalls.settledInKinako")(function* (
+      call: StoredPhoneCall,
+    ) {
+      const { subject, threadId } = call;
+      if (threadId === null || (subject.type !== "question" && subject.type !== "approval")) {
+        return false;
+      }
+      const item = yield* requestItem(threadId, subject.requestId).pipe(
+        Effect.mapError(unreadable),
+      );
+      return (
+        item !== undefined &&
+        ["completed", "failed", "cancelled", "interrupted"].includes(item.status)
+      );
+    });
+
     const deliver = Effect.fn("PhoneCalls.deliver")(function* (
       call: StoredPhoneCall,
       answers: Record<string, string | ReadonlyArray<string>> | null,
@@ -490,15 +512,23 @@ export const layer = Layer.effect(
       switch (subject.type) {
         case "question": {
           if (answers === null) return;
-          yield* threads.dispatch({
-            type: "runtime-request.respond",
-            commandId: CommandId.make(`phone-call:${call.callId}:answer`),
-            threadId,
-            requestId: subject.requestId,
-            answers,
-            createdBy: "user",
-            creationSource: "server",
-          });
+          // Sending it again after it was taken succeeds, and goes on to what follows.
+          const responded = yield* threads
+            .dispatch({
+              type: "runtime-request.respond",
+              commandId: CommandId.make(`phone-call:${call.callId}:answer`),
+              threadId,
+              requestId: subject.requestId,
+              answers,
+              createdBy: "user",
+              creationSource: "server",
+            })
+            .pipe(Effect.exit);
+          if (Exit.isFailure(responded)) {
+            // Answered in Kinako first, so what was said on the phone no longer counts.
+            if (yield* settledInKinako(call)) return;
+            return yield* Effect.failCause(responded.cause);
+          }
           // Only an answer in their own words already holds everything they asked for.
           if (!Object.values(answers).includes(spokenWords(call))) {
             yield* sendToThread(call, threadId, instructions);
@@ -513,17 +543,6 @@ export const layer = Layer.effect(
         case "test":
           return;
       }
-    });
-
-    /** Whether what the call is about was answered in Kinako, whoever asked for the call. */
-    const settledInKinako = Effect.fn("PhoneCalls.settledInKinako")(function* (
-      call: StoredPhoneCall,
-    ) {
-      const { subject, threadId } = call;
-      if (threadId === null || (subject.type !== "question" && subject.type !== "approval")) {
-        return false;
-      }
-      return (yield* readShell(threadId))?.pendingRuntimeRequest?.id !== subject.requestId;
     });
 
     /**
@@ -590,7 +609,7 @@ export const layer = Layer.effect(
       }
       // Without a decision they put it off, so nothing they said settles it yet.
       const passesOn = callBackAt === undefined || ended.decision !== undefined;
-      if (passesOn && !(yield* settledInKinako(call))) {
+      if (passesOn) {
         const delivered = yield* deliver(ended, answers).pipe(Effect.exit);
         if (Exit.isFailure(delivered)) {
           yield* Effect.logWarning("Delivering a phone call's answer failed", {
@@ -745,9 +764,10 @@ export const layer = Layer.effect(
       if (current.state !== "calling") return;
       if (result.state !== "ended") {
         if (
-          result.state === "ringing" &&
-          ((yield* settledInKinako(current)) ||
-            (isAutomatic(current) && !(yield* stillWanted(current))))
+          current.cancelRequested === true ||
+          (result.state === "ringing" &&
+            ((yield* settledInKinako(current)) ||
+              (isAutomatic(current) && !(yield* stillWanted(current)))))
         ) {
           yield* connection.provider.cancelCall(connection.access, connection.providerCallId);
         }
