@@ -105,7 +105,6 @@ import {
   COMPOSER_BOTTOM_GUTTER,
   COMPOSER_TRANSITION_DURATION_MS,
   ComposerSurface,
-  INLINE_EDITOR_MIN_WIDTH,
   useComposerChrome,
   useCompactComposerEditor,
 } from "../../components/ComposerSurface";
@@ -1000,6 +999,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         onPress={compactBeforeSend.toggleKeepFullHistory}
       />
     ) : null;
+  // One row has no width left for the ring beside both an attachment and the compaction control.
+  const showContextMeter =
+    voiceInput.state.phase === "idle" &&
+    (showAttachmentStrip || stripAttachments.length === 0 || compactControl === null);
 
   return (
     <Animated.View
@@ -1164,19 +1167,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   onClose={() => setAddingSecret(null)}
                 />
               ) : null}
+              {/* The inline controls never shrink, so a minimum width here pushes Send and Stop off the pill. */}
               <Animated.View
                 ref={rowRef}
                 className="min-w-0 flex-1"
                 onLayout={compactEditor.onEditorLayout}
                 style={[
-                  {
-                    minWidth:
-                      compactEditor.isExpanded ||
-                      stripAttachments.length > 0 ||
-                      compactControl !== null
-                        ? 0
-                        : INLINE_EDITOR_MIN_WIDTH,
-                  },
                   compactEditor.containerStyle,
                   compactEditor.isExpanded ? { flex: 0, width: 0 } : undefined,
                 ]}
@@ -1387,7 +1383,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   {compactControl}
                   {modelControl}
                 </Animated.View>
-                {voiceInput.state.phase === "idle" ? (
+                {showContextMeter ? (
                   <ComposerContextWindowMeter
                     environmentId={props.environmentId}
                     threadId={props.selectedThread.id}
