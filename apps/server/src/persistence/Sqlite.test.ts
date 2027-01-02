@@ -13,6 +13,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerOwnership from "../serverOwnership.ts";
+import { forkMigrationManifest } from "./ForkMigrations.ts";
 import { BUILD_MIGRATION_HEAD, migrationManifest, runMigrations } from "./Migrations.ts";
 import * as SqlitePersistence from "./Sqlite.ts";
 
@@ -100,6 +101,29 @@ it.effect("upgrades an existing database on a read-write worker connection", () 
         (config) => config.filename === dbPath && config.writerWorker === true && !config.readonly,
       ),
     ).toBe(true);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("runs fork migrations when every upstream migration is already recorded", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-sqlite-fork-upgrade-" });
+    const dbPath = path.join(tempDir, "state.sqlite");
+    yield* runMigrations({ toMigrationInclusive: BUILD_MIGRATION_HEAD }).pipe(
+      Effect.provide(NodeSqliteClient.layer({ filename: dbPath })),
+    );
+
+    const rows = yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      return yield* sql<{ readonly migration_id: number; readonly name: string }>`
+        SELECT migration_id, name FROM fork_sql_migrations ORDER BY migration_id
+      `;
+    }).pipe(Effect.provide(SqlitePersistence.layerFromPath(dbPath)));
+    assert.deepStrictEqual(
+      rows.map((row) => [row.migration_id, row.name] as const),
+      forkMigrationManifest,
+    );
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
