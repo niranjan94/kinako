@@ -11,6 +11,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlError from "effect/sql/SqlError";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 
+import { hasPendingForkMigrations } from "./ForkMigrations.ts";
 import {
   BUILD_MIGRATION_HEAD,
   checkMigrations,
@@ -114,12 +115,13 @@ const makeLayerSetup = <E, R>(
       // CLI and server write from separate processes; wait rather than fail with SQLITE_BUSY.
       yield* sql`PRAGMA busy_timeout = 5000;`;
       const { latest } = yield* checkMigrations();
+      const pending = latest < BUILD_MIGRATION_HEAD || (yield* hasPendingForkMigrations());
       yield* sql`PRAGMA foreign_keys = ON;`;
       // FULL fsyncs every event commit; NORMAL syncs only at WAL checkpoints.
       // App crashes lose nothing; OS crashes or power loss can roll back post-checkpoint commits without corruption.
       yield* sql`PRAGMA synchronous = NORMAL;`;
       if (cli) {
-        if (latest < BUILD_MIGRATION_HEAD) {
+        if (pending) {
           yield* sql`PRAGMA temp_store = FILE;`;
           yield* migrate;
         } else {
@@ -138,7 +140,7 @@ const makeLayerSetup = <E, R>(
         yield* sql`PRAGMA checkpoint_fullfsync = ON;`;
         // PASSIVE checkpoints retain peak WAL size until the last connection closes.
         yield* sql.unsafe(`PRAGMA journal_size_limit = ${WAL_SIZE_LIMIT_BYTES};`);
-        if (latest < BUILD_MIGRATION_HEAD) {
+        if (pending) {
           // Index builds sort the entire history. Let SQLite spill to disk on the writer worker.
           yield* sql`PRAGMA temp_store = FILE;`;
           yield* migrate;
@@ -153,7 +155,7 @@ const makeLayerSetup = <E, R>(
         }
       }
       lastSetup.durationMs = Math.max(0, (yield* Clock.currentTimeMillis) - startedAtMs);
-      lastSetup.migrated = latest < BUILD_MIGRATION_HEAD;
+      lastSetup.migrated = pending;
     }).pipe(Effect.withSpan("Sqlite.setup")),
   );
 

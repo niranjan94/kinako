@@ -750,8 +750,9 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   yield* splitForkMigrationLedger();
   const progress = yield* Effect.serviceOption(DatabaseMigrationProgress.DatabaseMigrationProgress);
   const { latest: latestRecordedId, preview } = yield* checkMigrations(toMigrationInclusive);
+  const forkPending = toMigrationInclusive === undefined && (yield* hasPendingForkMigrations());
   // The desktop waits past its readiness budget until the finished line follows this one.
-  if (preview || latestRecordedId < (toMigrationInclusive ?? BUILD_MIGRATION_HEAD)) {
+  if (preview || forkPending || latestRecordedId < (toMigrationInclusive ?? BUILD_MIGRATION_HEAD)) {
     yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
   }
   const previewMigrations = preview ? yield* reconcileV2PreviewMigration() : [];
@@ -788,15 +789,16 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
       if (index === 0 && prefetch) yield* prefetch;
       executedMigrations.push(...(yield* run({ loader: makeMigrationLoader(id) })));
     }
+    if (forkPending) {
+      if (Option.isSome(progress)) yield* Ref.set(progress.value.current, { current: 1, total: 1 });
+      yield* runForkMigrations();
+    }
   }).pipe(
     Effect.scoped,
     Effect.ensuring(Option.isSome(progress) ? Ref.set(progress.value.current, null) : Effect.void),
   );
-  if (toMigrationInclusive === undefined && (yield* hasPendingForkMigrations())) {
-    yield* runForkMigrations();
-  }
   const migrations = executedMigrations.map(([id, name]) => `${id}_${name}`);
-  yield* migrations.length === 0
+  yield* migrations.length === 0 && !forkPending
     ? Effect.logDebug("Database schema is current")
     : Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE).pipe(Effect.annotateLogs({ migrations }));
 
