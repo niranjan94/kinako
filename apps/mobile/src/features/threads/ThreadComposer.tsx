@@ -654,8 +654,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   // The spoken message is the content, so Send takes the slot an empty draft gives to Stop or Resume.
   const dictationOwnsSend = isRecordingDictation || voiceInput.sendPending;
   const isExpanded = isFocused || settingsSheetPresentation.keepsComposerExpanded;
+  const compactBeforeSend =
+    props.compactBeforeSend && !showResumeAction && queuedEdit === null
+      ? props.compactBeforeSend
+      : null;
   const showAttachmentStrip =
     isExpanded ||
+    (compactBeforeSend !== null && stripAttachments.length > 0) ||
     stripAttachments.some((attachment) => voiceMessageDuration(attachment) !== null) ||
     queuedEditAttachments.some((attachment) => voiceMessageDuration(attachment) !== null);
   const [replacedSuggestion, setReplacedSuggestion] = useState<{
@@ -974,10 +979,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     </View>
   );
 
-  const compactBeforeSend =
-    props.compactBeforeSend && !showResumeAction && queuedEdit === null
-      ? props.compactBeforeSend
-      : null;
   const compactTokens = compactBeforeSend ? formatTokens(compactBeforeSend.tokens) : null;
   const compactControl =
     compactBeforeSend && compactTokens !== null ? (
@@ -999,10 +1000,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         onPress={compactBeforeSend.toggleKeepFullHistory}
       />
     ) : null;
-  // One row has no width left for the ring beside both an attachment and the compaction control.
+  // Beside an attachment or the compaction control, the ring would squeeze the one-row editor shut.
   const showContextMeter =
     voiceInput.state.phase === "idle" &&
-    (showAttachmentStrip || stripAttachments.length === 0 || compactControl === null);
+    (compactEditor.isExpanded ||
+      (compactControl === null && (showAttachmentStrip || stripAttachments.length === 0)));
 
   return (
     <Animated.View

@@ -1792,7 +1792,7 @@ export const Composer = memo(function Composer(props: {
   }, [offeredPromptSuggestion, offerId, suggestionHint, textSize.inlineWidth]);
   const showAttachmentStrip =
     keptAttachments.length > 0 ||
-    (expanded && attachments.length > 0) ||
+    ((expanded || compaction.tokens !== null) && attachments.length > 0) ||
     attachments.some((attachment) => voiceMessageDuration(attachment) !== null);
   const editorHeight = Math.min(MAX_INPUT_HEIGHT, Math.max(BUTTON, textHeight + 2 * TEXT_INSET));
   const editorScrolls = textHeight + 2 * TEXT_INSET > MAX_INPUT_HEIGHT;
@@ -1961,11 +1961,11 @@ export const Composer = memo(function Composer(props: {
         enabled={canOperate}
       />
     );
-  // One row has no width left for the ring beside both an attachment and the compaction control.
+  // Beside an attachment or the compaction control, the ring would squeeze the one-row editor shut.
   const showContextMeter =
     props.run !== undefined &&
     phase === "idle" &&
-    (showAttachmentStrip || attachments.length === 0 || compactControl === null);
+    (expanded || (compactControl === null && (showAttachmentStrip || attachments.length === 0)));
   const trailingControls = (
     <>
       {compactControl}
