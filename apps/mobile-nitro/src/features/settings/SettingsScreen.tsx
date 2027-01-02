@@ -415,6 +415,20 @@ function settingsSections(input: {
           open: openPage("ScheduledTasks"),
         },
         {
+          id: "voice-agents",
+          icon: "iphone",
+          title: m(msg("Voice agents")),
+          terms: [
+            msg("Phone calls"),
+            msg("Call me now"),
+            msg("Quiet hours"),
+            msg("Your phone number"),
+            msg("When to call"),
+            "Smallest AI",
+          ],
+          open: openPage("VoiceAgents"),
+        },
+        {
           id: "tools",
           icon: "wrench.and.screwdriver",
           title: m(msg("Tools")),

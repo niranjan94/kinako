@@ -368,6 +368,8 @@ import * as SourceControlDiscovery from "./sourceControl/SourceControlDiscovery.
 import * as OtlpEndpointCheck from "./observability/OtlpEndpointCheck.ts";
 import * as TextGenerators from "./textGeneration/TextGenerators.ts";
 import * as DecisionApis from "./autoReview/DecisionApis.ts";
+import * as PhoneCalls from "./phoneCalls/PhoneCalls.ts";
+import * as VoiceAgents from "./phoneCalls/VoiceAgents.ts";
 import * as SourceControlRepositoryService from "./sourceControl/SourceControlRepositoryService.ts";
 import * as SourceControlSignIn from "./sourceControl/SourceControlSignIn.ts";
 import * as SourceControlBuiltInDrivers from "./sourceControl/builtInDrivers.ts";
@@ -3576,6 +3578,8 @@ const layerWsRpc = (
         const otlpEndpointCheck = yield* OtlpEndpointCheck.OtlpEndpointCheck;
         const textGenerators = yield* TextGenerators.TextGenerators;
         const decisionApis = yield* DecisionApis.DecisionApis;
+        const voiceAgents = yield* VoiceAgents.VoiceAgents;
+        const phoneCalls = yield* PhoneCalls.PhoneCalls;
         const sourceControlRepositories =
           yield* SourceControlRepositoryService.SourceControlRepositoryService;
         const sourceControlSignIn = yield* SourceControlSignIn.SourceControlSignIn;
@@ -4548,6 +4552,13 @@ const layerWsRpc = (
           [WS_METHODS.serverCheckOtlpEndpoint]: (input) => otlpEndpointCheck.check(input),
           [WS_METHODS.serverListTextGeneratorModels]: (input) => textGenerators.listModels(input),
           [WS_METHODS.serverListDecisionApiModels]: (input) => decisionApis.listModels(input),
+          [WS_METHODS.phoneCallsPublishAgent]: (input) => voiceAgents.publish(input),
+          [WS_METHODS.phoneCallsRemoveAgent]: (input) => voiceAgents.remove(input),
+          [WS_METHODS.phoneCallsProviderOptions]: (input) => voiceAgents.options(input),
+          [WS_METHODS.phoneCallsMachineStatus]: () => phoneCalls.machineStatus,
+          [WS_METHODS.phoneCallsStart]: (input) => phoneCalls.callNow(input),
+          [WS_METHODS.phoneCallsGet]: ({ callId }) => phoneCalls.get(callId),
+          [WS_METHODS.phoneCallsCancel]: ({ callId }) => phoneCalls.cancel(callId),
           [WS_METHODS.serverPrepareTriage]: (input) => triage.prepare(input),
           [WS_METHODS.serverSignalProcess]: (input) => processDiagnostics.signal(input),
           [WS_METHODS.cloudGetRelayClientStatus]: (_input) => relayClient.resolve,

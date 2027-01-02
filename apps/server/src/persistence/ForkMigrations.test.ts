@@ -42,6 +42,7 @@ const firstRanAfterUpstream: Readonly<Record<number, number>> = {
   6: 127,
   7: 133,
   8: 191,
+  9: 192,
 };
 
 const schema = Effect.gen(function* () {

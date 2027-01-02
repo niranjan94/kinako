@@ -126,6 +126,7 @@ import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
+import type { PhoneCall } from "@t3tools/contracts/phoneCalls";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -1612,6 +1613,21 @@ function withoutWebhookSigningSecret(toolInput: unknown): unknown {
 
 const COMMAND_PREFIX = "$ ";
 
+function phoneCallText(call: PhoneCall): string {
+  if (call.state !== "ended") {
+    return call.state === "held"
+      ? `Phone call to the user, waiting until ${call.heldUntil ?? "they can be called"}.`
+      : "Phone call to the user, in progress.";
+  }
+  return [
+    `Phone call to the user: ${call.outcome?.replace("_", " ") ?? "ended"}.`,
+    ...(call.problem === undefined ? [] : [call.problem]),
+    ...(call.decision === undefined ? [] : [`Decision: ${call.decision}`]),
+    ...(call.instructions === undefined ? [] : [`Instructions: ${call.instructions}`]),
+    ...call.transcript.map(({ role, content }) => `${role}: ${content}`),
+  ].join("\n");
+}
+
 function turnItemText(item: OrchestrationV2TurnItem): string | null {
   switch (item.type) {
     case "notification":
@@ -1698,6 +1714,8 @@ function turnItemText(item: OrchestrationV2TurnItem): string | null {
       return `Suggested follow-up "${item.label}" (${item.followUpStatus}): ${item.prompt}`;
     case "feedback_request":
       return `Asked the user to approve a ${item.preview.kind} report about ${item.preview.subject} for the T3 team: ${item.feedbackStatus}.`;
+    case "phone_call":
+      return phoneCallText(item);
     case "handoff_request":
       return `Asked the user to move this thread${item.label === undefined ? "" : ` to ${item.label}`}: ${
         item.failure === undefined

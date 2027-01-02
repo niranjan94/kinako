@@ -111,6 +111,14 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`new line`,
     msg({ context: "settings search keyword" })`hardware keyboard`,
   ],
+  SettingsVoiceAgents: [
+    msg("Phone calls"),
+    msg("Call me now"),
+    msg("Quiet hours"),
+    msg("Your phone number"),
+    msg("When to call"),
+    "Smallest AI",
+  ],
   SettingsVoice: [
     msg("Model memory"),
     msg("Unload now"),

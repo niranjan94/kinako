@@ -4,6 +4,7 @@ import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { SimlockDeviceHostConfig } from "@t3tools/contracts/device";
 import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { VoiceProviderId } from "@t3tools/contracts/phoneCalls";
 import { ProjectScript } from "@t3tools/contracts/project";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { SecretProviderId } from "@t3tools/contracts/secretReference";
@@ -1142,11 +1143,22 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         const quota = UsageLimitSourceId.make("quota");
         const router = ProviderInstanceId.make("openrouter");
         const jev = ProviderInstanceId.make("jev");
+        const voiceProvider = VoiceProviderId.make("smallest");
         const withUsage = yield* serverSettings.updateSettings({
           cloudSpeechCredentials: {
             openai: usageReference,
             xai: "literal-fixture",
             elevenlabs: usageReference,
+          },
+          phoneCalls: {
+            providers: {
+              [voiceProvider]: {
+                kind: "smallest",
+                fromNumber: "+14155550100",
+                apiKey: usageReference,
+                updatedAt: "2026-01-01T00:00:00.000Z",
+              },
+            },
           },
           textGenerators: {
             [router]: {
@@ -1237,6 +1249,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           "http",
         );
         assert.equal(legacy.textGenerators[router]?.apiKey, SECRET_REDACTED);
+        assert.equal(legacy.phoneCalls.providers[voiceProvider]?.apiKey, SECRET_REDACTED);
         assert.equal(legacy.decisionApis[jev]?.apiKey, SECRET_REDACTED);
         assert.equal(legacy.easDeviceHosts[0]?.accessToken, SECRET_REDACTED);
         assert.equal(legacy.simlockDeviceHosts[0]?.agentToken, SECRET_REDACTED);
@@ -1248,6 +1261,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           cloudSpeechCredentials: legacy.cloudSpeechCredentials,
           sourceControlHosts: legacy.sourceControlHosts,
           usageLimitSources: legacy.usageLimitSources,
+          phoneCalls: {
+            providers: {
+              [voiceProvider]: {
+                ...legacy.phoneCalls.providers[voiceProvider]!,
+                fromNumber: "+14155550199",
+                updatedAt: "2026-01-02T00:00:00.000Z",
+              },
+            },
+          },
           textGenerators: legacy.textGenerators,
           decisionApis: legacy.decisionApis,
           easDeviceHosts: legacy.easDeviceHosts,
@@ -1262,6 +1284,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         assert.deepEqual(echoed.usageLimitSources[hub]?.managementKey, usageReference);
         assert.equal(echoed.usageLimitSources[quota]?.kind, "http");
         assert.deepEqual(echoed.textGenerators[router]?.apiKey, usageReference);
+        assert.deepEqual(echoed.phoneCalls.providers[voiceProvider], {
+          kind: "smallest",
+          apiKey: usageReference,
+          fromNumber: "+14155550199",
+          updatedAt: "2026-01-02T00:00:00.000Z",
+        });
         assert.deepEqual(echoed.decisionApis[jev]?.apiKey, usageReference);
         assert.deepEqual(echoed.cloudSpeechCredentials, {
           openai: usageReference,
@@ -1527,6 +1555,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         "usageLimitSources.*.managementKey",
         "textGenerators.*.apiKey",
         "decisionApis.*.apiKey",
+        "phoneCalls.providers.*.apiKey",
       ]);
     }),
   );

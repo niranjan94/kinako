@@ -1,3 +1,5 @@
+import type { PhoneCallConfig } from "@t3tools/client-runtime/phone-calls";
+import { phoneCallMenuActions, runPhoneCallMenuAction } from "./threadPhoneCallActions";
 import { turnRecapPreview } from "@t3tools/client-runtime/state/turn-recap";
 import * as Atom from "effect/reactivity/Atom";
 import {
@@ -1550,6 +1552,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly snoozePresets: ReadonlyArray<SnoozePresetSetting> | undefined;
   readonly pinningSupported: boolean;
   readonly autoSettleOptOutSupported: boolean;
+  readonly phoneCallConfig: PhoneCallConfig | undefined;
   readonly titleRegenerationSupported: boolean;
   readonly canOperateThread: boolean;
   readonly triageOnly: boolean;
@@ -1963,6 +1966,11 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         : [],
     [gt, props.autoSettleOptOutSupported, thread.autoSettleDisabledAt],
   );
+  const { phoneCallConfig } = props;
+  const phoneCallMenuItems = useMemo<MenuAction[]>(
+    () => phoneCallMenuActions(thread, phoneCallConfig, m),
+    [m, phoneCallConfig, thread],
+  );
   const canTurnIntoProject = canTurnThreadIntoProject(thread);
   const groupMenuItems = useMemo<MenuAction[]>(() => {
     if (props.canGroupThreads !== true) return [];
@@ -2143,7 +2151,12 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       secondary: groupsUnderMore ? [...secondaryMetaItems, ...groupMenuItems] : secondaryMetaItems,
       handOff: handOffActions,
     };
-    const trailingWithArchive = [...copyActions, ...autoSettleMenuItems, archiveAction];
+    const trailingWithArchive = [
+      ...copyActions,
+      ...autoSettleMenuItems,
+      ...phoneCallMenuItems,
+      archiveAction,
+    ];
     if (snoozedRow) {
       return layoutThreadListRowMenuActions(
         {
@@ -2220,6 +2233,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     );
   }, [
     autoSettleMenuItems,
+    phoneCallMenuItems,
     canShareWithGuest,
     canContinueElsewhere,
     canMoveWorkspace,
@@ -2264,6 +2278,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       if (nativeEvent.event === "unpin") handleUnpin();
       if (nativeEvent.event === "auto-settle:enabled") handleSetAutoSettle(true);
       if (nativeEvent.event === "auto-settle:disabled") handleSetAutoSettle(false);
+      if (nativeEvent.event.startsWith("phone-calls:")) {
+        void runPhoneCallMenuAction(nativeEvent.event, thread, phoneCallConfig, m);
+      }
       if (nativeEvent.event === "arrange") appAtomRegistry.set(threadArrangementOpenAtom, true);
       if (nativeEvent.event === "move-up") handleMoveUp();
       if (nativeEvent.event === "move-down") handleMoveDown();
@@ -2378,6 +2395,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       markThreadUnread,
       setCustomSnoozeOpen,
       snoozePresets,
+      phoneCallConfig,
       props.snoozePresets,
     ],
   );

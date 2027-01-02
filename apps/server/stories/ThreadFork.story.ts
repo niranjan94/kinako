@@ -106,6 +106,19 @@ describe("Spec: Thread Fork, Side Chats & Merge Back", () => {
     );
   });
 
+  it.effect("does not let a fork phone the user because its parent may", () => {
+    const parent = Thread.ref("fork-calls-parent");
+    const child = Thread.ref("fork-calls-child");
+    return story(
+      Story.runningTurn(parent, "work"),
+      Story.emit(Provider.turnCompleted(parent)),
+      Story.when(Thread.allowPhoneCalls(parent)),
+      Story.when(Thread.fork(parent, child)),
+      Story.projection(parent, (p) => assert.isTrue(p.thread.phoneCalls?.allowed)),
+      Story.projection(child, (p) => assert.isUndefined(p.thread.phoneCalls)),
+    );
+  });
+
   it.effect("leaves PR watching on the parent when a thread is forked", () => {
     const parent = Thread.ref("fork-pr-parent");
     const child = Thread.ref("fork-pr-child");

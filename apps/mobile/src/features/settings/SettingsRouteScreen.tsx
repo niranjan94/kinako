@@ -287,6 +287,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
         serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Providers`),
         serverPage("SettingsThreads", "text.bubble", gt`Threads`),
         page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
+        page("SettingsVoiceAgents", "iphone", gt`Voice agents`),
         serverPage("SettingsTools", "wrench.and.screwdriver", gt`Tools`),
       ],
     },

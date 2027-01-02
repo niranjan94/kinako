@@ -977,6 +977,16 @@ it.effect(
         assert.ok(shell);
         assert.equal(shell.autoSettleDisabledAt == null, enabled);
       }
+      for (const allowed of [true, false]) {
+        yield* orchestrator.dispatch({
+          type: "thread.phone-calls.set",
+          commandId: CommandId.make(`phone-calls-${allowed}`),
+          threadId,
+          phoneCalls: { allowed },
+        });
+        const shell = yield* projections.getThreadShell(threadId);
+        assert.equal(shell?.phoneCalls?.allowed, allowed);
+      }
       yield* sql`INSERT INTO orchestration_v2_projection_messages
       (message_id, thread_id, run_id, node_id, role, streaming, created_at, updated_at, payload_json)
       VALUES ('obsolete', ${threadId}, NULL, NULL, 'assistant', 0, ${DateTime.formatIso(now)}, ${DateTime.formatIso(now)}, '{"obsolete":true}')`;

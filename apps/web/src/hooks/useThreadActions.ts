@@ -1,3 +1,4 @@
+import type { ThreadPhoneCalls } from "@t3tools/contracts/phoneCalls";
 import {
   gitCommandErrorDetail,
   markedTextEnglish,
@@ -390,6 +391,9 @@ export function useThreadActions() {
     reportFailure: false,
   });
   const setThreadAutoSettleMutation = useOrchestrationCommand(threadEnvironment.setAutoSettle, {
+    reportFailure: false,
+  });
+  const setThreadPhoneCallsMutation = useOrchestrationCommand(threadEnvironment.setPhoneCalls, {
     reportFailure: false,
   });
   const reorderPinnedThreadMutation = useOrchestrationCommand(threadEnvironment.reorderPin, {
@@ -964,6 +968,12 @@ export function useThreadActions() {
     });
   };
 
+  const setThreadPhoneCalls = (target: ScopedThreadRef, phoneCalls: ThreadPhoneCalls) =>
+    setThreadPhoneCallsMutation({
+      environmentId: target.environmentId,
+      input: { threadId: target.threadId, phoneCalls },
+    });
+
   const sendPin = async (target: ScopedThreadRef, opts: { orderKey?: string | null } = {}) => {
     if (!readEnvironmentServerConfigLoaded(target.environmentId)) {
       return AsyncResult.failure(
@@ -1310,6 +1320,7 @@ export function useThreadActions() {
     reorderActiveThread,
     markThreadUnread,
     setThreadAutoSettle,
+    setThreadPhoneCalls,
     turnThreadIntoProject: (target: ScopedThreadRef) =>
       createProjectFromThread({
         environmentId: target.environmentId,

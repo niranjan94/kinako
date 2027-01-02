@@ -477,6 +477,7 @@ const THREAD_ONLY = new Set<unknown>([
   McpInvocationContext.hiddenWithoutBackgroundWait,
   McpInvocationContext.securityEngagementsOnly,
   McpInvocationContext.captainsOnly,
+  McpInvocationContext.hiddenUnlessPhoneCalls,
 ]);
 
 /**

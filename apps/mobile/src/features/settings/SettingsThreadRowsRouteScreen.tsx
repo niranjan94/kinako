@@ -426,6 +426,7 @@ export function SettingsThreadRowsRouteScreen() {
                   snoozePresets={undefined}
                   pinningSupported={false}
                   autoSettleOptOutSupported={false}
+                  phoneCallConfig={undefined}
                   titleRegenerationSupported={false}
                   canOperateThread={false}
                   triageOnly={false}

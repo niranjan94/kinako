@@ -31,6 +31,7 @@ type SecretUseSettings = Pick<
   | "easDeviceHosts"
   | "simlockDeviceHosts"
   | "cloudSpeechCredentials"
+  | "phoneCalls"
 >;
 
 interface SecretProviderUse {
@@ -137,5 +138,10 @@ export function secretProviderUses(
           ]
         : [];
     }),
+    ...(Object.values(settings.phoneCalls.providers).some(
+      ({ apiKey }) => isSecretReference(apiKey) && apiKey.provider === providerId,
+    )
+      ? [{ id: "voice-agents", label: resolve(msg("Voice agents")) }]
+      : []),
   ];
 }

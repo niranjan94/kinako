@@ -19,6 +19,17 @@ import {
   DatabaseTestConnectionResult,
 } from "./database.ts";
 import {
+  PhoneCall,
+  PhoneCallError,
+  PhoneCallInput,
+  PhoneCallMachineStatus,
+  PublishVoiceAgentInput,
+  RemoveVoiceAgentInput,
+  StartPhoneCallInput,
+  VoiceProviderOptions,
+  VoiceProviderOptionsInput,
+} from "./phoneCalls.ts";
+import {
   VcsMoveThreadInput,
   VcsMoveThreadResult,
   ThreadWorkspaceError,
@@ -778,6 +789,13 @@ export const WS_METHODS = {
   serverReportClientError: "server.reportClientError",
   serverListTextGeneratorModels: "server.listTextGeneratorModels",
   serverListDecisionApiModels: "server.listDecisionApiModels",
+  phoneCallsPublishAgent: "phoneCalls.publishAgent",
+  phoneCallsRemoveAgent: "phoneCalls.removeAgent",
+  phoneCallsProviderOptions: "phoneCalls.providerOptions",
+  phoneCallsMachineStatus: "phoneCalls.machineStatus",
+  phoneCallsStart: "phoneCalls.start",
+  phoneCallsGet: "phoneCalls.get",
+  phoneCallsCancel: "phoneCalls.cancel",
   serverPrepareTriage: "server.prepareTriage",
   serverSignalProcess: "server.signalProcess",
   serverReportClientActivity: "server.reportClientActivity",
@@ -1473,6 +1491,40 @@ const WsServerListDecisionApiModelsRpc = Rpc.make(WS_METHODS.serverListDecisionA
   payload: ListDecisionApiModelsInput,
   success: ListDecisionApiModelsResult,
   error: Schema.Union([TextGeneratorError, EnvironmentAuthorizationError]),
+});
+
+const phoneCallsError = Schema.Union([PhoneCallError, EnvironmentAuthorizationError]);
+const WsPhoneCallsPublishAgentRpc = Rpc.make(WS_METHODS.phoneCallsPublishAgent, {
+  payload: PublishVoiceAgentInput,
+  error: phoneCallsError,
+});
+const WsPhoneCallsRemoveAgentRpc = Rpc.make(WS_METHODS.phoneCallsRemoveAgent, {
+  payload: RemoveVoiceAgentInput,
+  error: phoneCallsError,
+});
+const WsPhoneCallsProviderOptionsRpc = Rpc.make(WS_METHODS.phoneCallsProviderOptions, {
+  payload: VoiceProviderOptionsInput,
+  success: VoiceProviderOptions,
+  error: phoneCallsError,
+});
+const WsPhoneCallsMachineStatusRpc = Rpc.make(WS_METHODS.phoneCallsMachineStatus, {
+  payload: Schema.Struct({}),
+  success: PhoneCallMachineStatus,
+  error: EnvironmentAuthorizationError,
+});
+const WsPhoneCallsStartRpc = Rpc.make(WS_METHODS.phoneCallsStart, {
+  payload: StartPhoneCallInput,
+  success: PhoneCall,
+  error: phoneCallsError,
+});
+const WsPhoneCallsGetRpc = Rpc.make(WS_METHODS.phoneCallsGet, {
+  payload: PhoneCallInput,
+  success: PhoneCall,
+  error: phoneCallsError,
+});
+const WsPhoneCallsCancelRpc = Rpc.make(WS_METHODS.phoneCallsCancel, {
+  payload: PhoneCallInput,
+  error: phoneCallsError,
 });
 
 const WsServerPrepareTriageRpc = Rpc.make(WS_METHODS.serverPrepareTriage, {
@@ -3218,6 +3270,13 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerReportClientErrorRpc,
   WsServerListTextGeneratorModelsRpc,
   WsServerListDecisionApiModelsRpc,
+  WsPhoneCallsPublishAgentRpc,
+  WsPhoneCallsRemoveAgentRpc,
+  WsPhoneCallsProviderOptionsRpc,
+  WsPhoneCallsMachineStatusRpc,
+  WsPhoneCallsStartRpc,
+  WsPhoneCallsGetRpc,
+  WsPhoneCallsCancelRpc,
   WsServerPrepareTriageRpc,
   WsServerGetUsageSummaryRpc,
   WsServerGetUsageQuotaHistoryRpc,

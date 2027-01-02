@@ -28,6 +28,7 @@ export type SettingsPath =
   | "/settings/general"
   | "/settings/diagnostics"
   | "/settings/voice"
+  | "/settings/voice-agents"
   | "/settings/appearance"
   | "/settings/chat"
   | "/settings/diffs"
@@ -138,6 +139,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string | Msg
   "/settings/labs": msg("Labs"),
   "/settings/about": msg("About"),
   "/settings/voice": msg("Voice"),
+  "/settings/voice-agents": msg("Voice agents"),
   "/settings/archived": msg({
     context: "noun, settings page of archived threads",
   })`Archive`,
@@ -180,6 +182,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/browser",
       "/settings/devices",
       "/settings/scheduled-tasks",
+      "/settings/voice-agents",
     ],
   },
   {
@@ -778,6 +781,30 @@ const SETTINGS_ROWS = [
       msg({ context: "noun, a sample of the voice" })`Preview`,
       msg("Word timing"),
     ],
+  },
+  {
+    id: "voice-agents",
+    title: msg("Voice agents"),
+    to: "/settings/voice-agents",
+    searchTerms: [msg("phone call me ring Smallest AI telephone callback")],
+  },
+  {
+    id: "voice-agents-calling",
+    title: msg("Calling you"),
+    to: "/settings/voice-agents",
+    searchTerms: [msg("your phone number quiet hours do not disturb night")],
+  },
+  {
+    id: "voice-agents-triggers",
+    title: msg("When to call"),
+    to: "/settings/voice-agents",
+    searchTerms: [msg("phone call triggers question approval waiting finished failed minutes")],
+  },
+  {
+    id: "voice-agents-providers",
+    title: msg("Voice providers"),
+    to: "/settings/voice-agents",
+    searchTerms: [msg("Smallest AI API key phone number caller ID")],
   },
   {
     id: "voice-microphone",
@@ -2217,6 +2244,7 @@ const SEARCH_ITEMS_BY_ID = new Map(SETTINGS_SEARCH_ITEMS.map((item) => [item.id,
 
 const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScope | null>> = {
   "/settings/diagnostics": "environment",
+  "/settings/voice-agents": null,
   "/settings/databases": null,
   "/settings/projects": "project",
   "/settings/general": null,

@@ -26,6 +26,8 @@ import {
 
 export const TranscriptionPostProcessingOutput = Schema.Struct({ transcription: Schema.String });
 
+const ThreadAnswerOutput = Schema.Struct({ answer: Schema.String });
+
 const ApprovalReviewOutput = Schema.Struct({
   decision: Schema.Literals(["allow", "escalate"]),
   reason: Schema.String,
@@ -271,6 +273,17 @@ export function fromRunner(
       });
     });
 
+  const generateThreadAnswer: NonNullable<ProviderTextGeneration["generateThreadAnswer"]> =
+    Effect.fn(`${name}.generateThreadAnswer`)(function* (input) {
+      return yield* run({
+        operation: "generateThreadAnswer",
+        cwd: input.cwd,
+        prompt: input.prompt,
+        outputSchema: ThreadAnswerOutput,
+        modelSelection: input.modelSelection,
+      });
+    });
+
   const generateReviewGuide: ProviderTextGeneration["generateReviewGuide"] = Effect.fn(
     `${name}.generateReviewGuide`,
   )(function* (input) {
@@ -304,5 +317,6 @@ export function fromRunner(
     generateReviewGuide,
     generateTranscriptionPostProcessing,
     generateApprovalReview,
+    generateThreadAnswer,
   } satisfies ProviderTextGeneration;
 }

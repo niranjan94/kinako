@@ -14,6 +14,7 @@ import {
   secretSettingsFields,
   type ServerSettings,
 } from "@t3tools/contracts/settings";
+import { VoiceProviderConnection } from "@t3tools/contracts/phoneCalls";
 import {
   type SettingsSecretValue,
   isSecretReference,
@@ -47,6 +48,7 @@ const providerSecretFields = new Map([
 const usageLimitSecretFields = secretSettingsFields(UsageLimitSourceConfig);
 const textGeneratorSecretFields = secretSettingsFields(TextGeneratorConfig);
 const decisionApiSecretFields = secretSettingsFields(DecisionApiConfig);
+const voiceProviderSecretFields = secretSettingsFields(VoiceProviderConnection);
 const voiceSecretFields = secretSettingsFields(CloudSpeechCredentials);
 const easDeviceHostSecretFields = secretSettingsFields(EasDeviceHostConfig);
 const simlockDeviceHostSecretFields = secretSettingsFields(SimlockDeviceHostConfig);
@@ -266,6 +268,19 @@ function mapSecretFieldGroups(
       voiceSecretFields,
       (provider) => `voice-cloud-${provider}`,
     ) as ServerSettings["cloudSpeechCredentials"],
+    phoneCalls: {
+      ...settings.phoneCalls,
+      providers: Object.fromEntries(
+        Object.entries(settings.phoneCalls.providers).map(([id, provider]) => [
+          id,
+          mapFields(
+            provider,
+            voiceProviderSecretFields,
+            (field) => `voice-provider-${encode(id)}-${encode(field)}`,
+          ),
+        ]),
+      ) as ServerSettings["phoneCalls"]["providers"],
+    },
     providerInstances,
     sourceControlHosts,
     usageLimitSources,

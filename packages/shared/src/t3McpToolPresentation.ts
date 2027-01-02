@@ -100,6 +100,7 @@ export type T3McpToolSummaryAction =
   | "html-render"
   | "send-to-user"
   | "status-update"
+  | "call-user"
   | "feedback"
   | "security-shell"
   | "security-finding"
@@ -537,6 +538,7 @@ const T3_MCP_TOOL_DEFINITIONS = {
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
   message_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
   user_status_update: tool(["Update", "Updating", "Updated", "its status"], "status-update"),
+  call_user: tool(["Call", "Calling", "Called", "you"], "call-user"),
   t3_feedback: tool(["Write", "Writing", "Wrote", "T3 feedback"], "feedback"),
   tool_search: tool(["Search", "Searching", "Searched", "T3 tools"], "tool-search"),
 } satisfies Record<string, T3McpToolDefinition>;

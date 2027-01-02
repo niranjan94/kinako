@@ -157,6 +157,10 @@ export type SettingsLinkScreen =
         | "WritingInstructions"
         | "VoiceModels"
         | "CloudVoice"
+        | "VoiceAgent"
+        | "VoiceTestCall"
+        | "VoiceProvider"
+        | "CallingYou"
         | "ScheduledTask"
         | "ScheduledTaskBranch"
         | "ScheduledTaskThread"
@@ -221,6 +225,7 @@ const SETTINGS_PAGES: Readonly<Record<string, SettingsLinkScreen>> = {
   keyboard: { name: "Keyboard" },
   keybindings: { name: "Keyboard" },
   voice: { name: "Voice" },
+  "voice-agents": { name: "VoiceAgents" },
   microphone: { name: "Voice" },
   providers: { name: "Providers" },
   "provider-accounts": { name: "Providers" },

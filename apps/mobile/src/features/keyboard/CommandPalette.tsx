@@ -4,6 +4,7 @@ import { uuidv4 } from "../../lib/uuid";
 import { useNavigation } from "@react-navigation/native";
 import { supportsAgentSessionImport } from "@t3tools/client-runtime/agentSessionImport";
 import { supportsAgentSessionHistoryImport } from "@t3tools/client-runtime/agentSessionHistoryImport";
+import { phoneCallPaletteActions } from "@t3tools/client-runtime/phone-calls";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import {
   filterSearchableThreads,
@@ -62,6 +63,7 @@ import { environmentPresentations } from "../../state/presentation";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useThreadSearch } from "../../state/queries";
 import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
+import { runPhoneCallMenuAction } from "../threads/threadPhoneCallActions";
 import { useCanShareWithGuest } from "../threads/useCanShareWithGuest";
 import { useCanMoveThreads } from "../../state/threadHandoff";
 import { useCanMoveThreadWorkspace } from "../threads/useThreadWorkspace";
@@ -261,6 +263,7 @@ export function CommandPalette(props: {
 }) {
   const navigation = useNavigation();
   const gt = useGT();
+  const m = useMessages();
   const selectTab = useSelectWorkspaceTab();
   const { themeVariables } = useAppearancePreferences();
   const selectDetail = useSelectWorkspaceDetail();
@@ -564,6 +567,18 @@ export function CommandPalette(props: {
           run: () => navigation.navigate("ThreadGuestShare", activeThreadRef),
         });
       }
+      if (canMoveWorkspace && activeThread != null) {
+        const phoneConfig = serverConfigs.get(activeThread.environmentId);
+        for (const { id, title } of phoneCallPaletteActions(activeThread, phoneConfig, m)) {
+          actions.push({
+            key: id,
+            kind: "action",
+            title,
+            searchTerms: ["phone", "call", "voice agent", "ring"],
+            run: () => void runPhoneCallMenuAction(id, activeThread, phoneConfig, m),
+          });
+        }
+      }
       if (
         canMoveWorkspace &&
         activeThread != null &&
@@ -679,6 +694,7 @@ export function CommandPalette(props: {
     threads,
     triageEnvironmentId,
     gt,
+    m,
   ]);
   const rankedMessageKeys = useMemo(() => {
     const subjectByKey = new Map(

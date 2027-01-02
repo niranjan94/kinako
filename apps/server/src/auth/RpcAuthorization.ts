@@ -379,7 +379,8 @@ const requiredScopesForRpcCall = (
     (method === WS_METHODS.deviceSimlockIdentity ||
       method === WS_METHODS.deviceEasAccount ||
       method === WS_METHODS.serverListTextGeneratorModels ||
-      method === WS_METHODS.serverListDecisionApiModels) &&
+      method === WS_METHODS.serverListDecisionApiModels ||
+      method === WS_METHODS.phoneCallsProviderOptions) &&
     containsSecretReference(payload)
   ) {
     return [AuthSettingsWriteScope, AuthProvidersManageScope];

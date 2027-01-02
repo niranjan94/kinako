@@ -30,6 +30,7 @@ import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as PhoneCalls from "../phoneCalls/PhoneCalls.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import { makeScheduledTaskServiceLayer } from "../../testkit/ScheduledTaskHarness.ts";
 import * as RelayDeliveryProof from "./RelayDeliveryProof.ts";
@@ -149,7 +150,20 @@ const makeWebhookRouteHarness = (
       Layer.provide(WebhookRoute.layer),
       Layer.provide(RelayDeliveryProof.layer.pipe(Layer.provide(FetchHttpClient.layer))),
       Layer.provide(layerObservedScheduledTasks),
-      Layer.provide(Layer.mergeAll(layerWorkflows, ManagedPolicy.layerTest())),
+      Layer.provide(
+        Layer.mergeAll(
+          layerWorkflows,
+          ManagedPolicy.layerTest(),
+          Layer.succeed(PhoneCalls.PhoneCallLookups, {
+            lookup: ({ callId, token, question }) =>
+              Effect.succeed(
+                callId === "call-1" && token === "tok"
+                  ? Option.some(`About: ${question}`)
+                  : Option.none(),
+              ),
+          }),
+        ),
+      ),
       Layer.provide(Layer.succeed(ServerSecretStore.ServerSecretStore, secretStore)),
       Layer.provide(Layer.succeed(ServerEnvironment.ServerEnvironment, env)),
       Layer.provide(
@@ -173,6 +187,38 @@ const post = (
 ) => new Request(`http://env.local${path}`, { method: "POST", body, headers });
 
 describe("webhook route", () => {
+  it.effect("a voice agent's question is answered, and every refusal looks the same", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        let tasks = 0;
+        const { handler } = yield* makeWebhookRouteHarness(() => {
+          tasks += 1;
+          return Effect.succeed({ _tag: "not_found" });
+        });
+        const send = (request: Request) =>
+          Effect.promise(async () => {
+            const response = await handler(request);
+            return [response.status, await response.json()] as const;
+          });
+        const question = JSON.stringify({ question: "Which tests failed?" });
+        expect(yield* send(post("/api/hooks/voice_call-1/tok", question))).toEqual([
+          200,
+          { answer: "About: Which tests failed?" },
+        ]);
+        const refused = [404, { error: "hook_not_found" }];
+        for (const request of [
+          post("/api/hooks/voice_call-1/wrong", question),
+          post("/api/hooks/voice_call-2/tok", question),
+          post("/api/hooks/voice_call-1/tok", "not json"),
+          new Request("http://env.local/api/hooks/voice_call-1/tok"),
+        ]) {
+          expect(yield* send(request)).toEqual(refused);
+        }
+        expect(tasks).toBe(0);
+      }),
+    ),
+  );
+
   it.effect("a workflow's hook starts a run and never reaches the scheduled tasks", () =>
     Effect.scoped(
       Effect.gen(function* () {

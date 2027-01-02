@@ -1,3 +1,7 @@
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { environmentServerConfigsAtom } from "../state/server";
+import { phoneCallMenu, phoneCallMenuAction } from "@t3tools/client-runtime/phone-calls";
+import { phoneCallActions } from "../state/phoneCalls";
 import {
   joinableGroups,
   openThreadGroupDialog,
@@ -134,6 +138,7 @@ export function useThreadActionMenu(input: {
     pinThread,
     confirmAndUnpinThread,
     setThreadAutoSettle,
+    setThreadPhoneCalls,
     archiveThread,
     deleteThread,
     markThreadUnread,
@@ -188,6 +193,9 @@ export function useThreadActionMenu(input: {
     if (!thread) return null;
     const now = new Date();
     const configLoaded = readEnvironmentServerConfigLoaded(threadRef.environmentId);
+    const serverConfig = appAtomRegistry
+      .get(environmentServerConfigsAtom)
+      .get(threadRef.environmentId);
     const supports = {
       settlement: configLoaded,
       autoSettleOptOut: readEnvironmentSupportsAutoSettleOptOut(threadRef.environmentId),
@@ -235,6 +243,7 @@ export function useThreadActionMenu(input: {
         isPinned: thread.pinnedAt != null,
         isSettled: supports.settlement && thread.settledOverride === "settled",
         autoSettleEnabled: thread.autoSettleDisabledAt == null,
+        phoneCalls: phoneCallMenu(thread, serverConfig, m),
         isSnoozed: supports.snooze && effectiveSnoozed(thread, { now: now.toISOString() }),
         canSnoozeNow: canSnooze(thread, { now: now.toISOString() }),
         isRegeneratingTitle,
@@ -295,6 +304,28 @@ export function useThreadActionMenu(input: {
       if (action.startsWith("captain:")) {
         const captain = captainOfMenu(action, readCaptainsFor([thread]));
         if (captain) moveToCaptain([threadRef], { to: captain.id });
+        return;
+      }
+      if (action.startsWith("phone-calls:")) {
+        // Read again: another device can change the thread's choices while the menu is open.
+        const choice =
+          serverConfig === undefined
+            ? null
+            : phoneCallMenuAction(action, readThreadShell(threadRef) ?? thread, serverConfig);
+        if (choice === null) return;
+        if (choice === "call-now") {
+          const called = await phoneCallActions.callAboutThread(
+            threadRef.environmentId,
+            threadRef.threadId,
+            m,
+          );
+          if (!called.ok) failureToast(m(msg("Could not call you")), new Error(called.problem), m);
+          return;
+        }
+        const result = await setThreadPhoneCalls(threadRef, choice.phoneCalls);
+        if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+          failureToast(m(msg("Failed to update phone calls")), squashAtomCommandFailure(result), m);
+        }
         return;
       }
       const reportFailure = async (

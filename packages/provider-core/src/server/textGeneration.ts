@@ -159,6 +159,16 @@ export interface ApprovalReviewResult {
   reason: string;
 }
 
+export interface ThreadAnswerInput {
+  cwd: string;
+  prompt: string;
+  modelSelection: ModelSelection;
+}
+
+export interface ThreadAnswerResult {
+  answer: string;
+}
+
 export interface ProviderTextGeneration {
   readonly generateTurnRecap: (
     input: TurnRecapGenerationInput,
@@ -194,4 +204,8 @@ export interface ProviderTextGeneration {
   readonly generateApprovalReview?: (
     input: ApprovalReviewInput,
   ) => Effect.Effect<ApprovalReviewResult, TextGenerationError>;
+  /** Answer a question about a thread aloud. Absent where a driver cannot run a free prompt. */
+  readonly generateThreadAnswer?: (
+    input: ThreadAnswerInput,
+  ) => Effect.Effect<ThreadAnswerResult, TextGenerationError>;
 }

@@ -1,3 +1,4 @@
+import type { VoiceAgentId, VoiceProviderId } from "@t3tools/contracts/phoneCalls";
 import type { GuideDiffFocus } from "@t3tools/client-runtime/review-guide-tour";
 import type { ScheduledTaskTemplate } from "@t3tools/client-runtime/scheduled-task-templates";
 import type { IssueCandidatesTarget } from "@t3tools/client-runtime/state/issues";
@@ -378,6 +379,12 @@ export type SettingsRoutes = {
   VoiceAdvanced: undefined;
   VoiceModels: { readonly environmentId: EnvironmentId };
   CloudVoice: { readonly environmentId: EnvironmentId };
+  VoiceAgents: undefined;
+  VoiceAgent: { readonly agentId: VoiceAgentId };
+  VoiceTestCall: { readonly agentId: VoiceAgentId };
+  /** With `setUpAgentId`, the first setup: it also takes the user's number and creates that agent. */
+  VoiceProvider: { readonly providerId: VoiceProviderId; readonly setUpAgentId?: VoiceAgentId };
+  CallingYou: undefined;
   Providers: undefined;
   /** One provider account on several environments, by the keys of its row. */
   ProviderEnvironments: { readonly accountKeys: ReadonlyArray<string> };

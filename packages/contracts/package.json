@@ -53,6 +53,7 @@
     "./orchestrationV2": "./src/orchestrationV2.ts",
     "./orchestratorMcp": "./src/orchestratorMcp.ts",
     "./peerLink": "./src/peerLink.ts",
+    "./phoneCalls": "./src/phoneCalls.ts",
     "./preview": "./src/preview.ts",
     "./previewAutomation": "./src/previewAutomation.ts",
     "./previewCapture": "./src/previewCapture.ts",

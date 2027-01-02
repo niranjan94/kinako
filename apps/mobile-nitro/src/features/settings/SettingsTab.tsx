@@ -87,6 +87,13 @@ import {
 } from "./SourceControlScreens.tsx";
 import { SourceControlCredentialScreen } from "./SourceControlCredentials.tsx";
 import { WritingInstructionsScreen } from "./SourceControlWriting.tsx";
+import {
+  CallingYouScreen,
+  VoiceAgentScreen,
+  VoiceAgentsScreen,
+  VoiceProviderScreen,
+  VoiceTestCallScreen,
+} from "./VoiceAgentScreens.tsx";
 import { TextSettingScreen } from "./TextSettingScreen.tsx";
 import { ThreadRowsScreen } from "./ThreadRowsScreen.tsx";
 import { TOOLS_TITLE, ToolsScreen } from "./ToolsScreen.tsx";
@@ -126,6 +133,7 @@ const StandardNavigationTabsScreen = standardSettings(NavigationTabsScreen);
 const StandardChatScreen = standardSettings(ChatScreen);
 const StandardKeyboardScreen = standardSettings(KeyboardScreen);
 const StandardVoiceScreen = standardSettings(VoiceScreen);
+const StandardVoiceAgentsScreen = standardSettings(VoiceAgentsScreen);
 const StandardVoiceAdvancedScreen = standardSettings(VoiceAdvancedScreen);
 const StandardVoiceModelsScreen = standardSettings(VoiceModelsScreen);
 const StandardCloudVoiceScreen = standardSettings(CloudVoiceScreen);
@@ -443,6 +451,32 @@ export function SettingsTab() {
         name="TextSetting"
         component={TextSettingScreen}
         options={({ route }) => ({ title: m(TEXT_SETTINGS[route.params.setting].title) })}
+      />
+      <SettingsStack.Screen
+        name="VoiceAgents"
+        component={StandardVoiceAgentsScreen}
+        getId={() => "VoiceAgents"}
+        options={{ title: m(msg("Voice agents")) }}
+      />
+      <SettingsStack.Screen
+        name="VoiceAgent"
+        component={VoiceAgentScreen}
+        options={{ title: m(msg("Voice agent")) }}
+      />
+      <SettingsStack.Screen
+        name="VoiceTestCall"
+        component={VoiceTestCallScreen}
+        options={{ title: m(msg("Call me now")) }}
+      />
+      <SettingsStack.Screen
+        name="VoiceProvider"
+        component={VoiceProviderScreen}
+        options={{ title: m(msg("Voice providers")) }}
+      />
+      <SettingsStack.Screen
+        name="CallingYou"
+        component={CallingYouScreen}
+        options={{ title: m(msg("Calling you")) }}
       />
       <SettingsStack.Screen
         name="SourceControlHost"

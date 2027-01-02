@@ -519,6 +519,19 @@ export const Thread = {
     }),
   }),
 
+  allowPhoneCalls: (threadId: ThreadId): CommandBuilder => ({
+    _tag: "CommandBuilder",
+    label: "thread.phone-calls.set",
+    threadId,
+    build: (ctx, tid) =>
+      Effect.succeed({
+        type: "thread.phone-calls.set",
+        commandId: ctx.nextCommandId("phone-calls"),
+        threadId: tid,
+        phoneCalls: { allowed: true },
+      }),
+  }),
+
   unsettle: (threadId: ThreadId): CommandBuilder => ({
     _tag: "CommandBuilder",
     label: "thread.unsettle",

@@ -1,5 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import { DeviceHostId } from "@t3tools/contracts/device";
+import { VoiceProviderId } from "@t3tools/contracts/phoneCalls";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { SecretProviderId } from "@t3tools/contracts/secretReference";
 import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
@@ -140,6 +142,7 @@ it.effect("reads a collected reference again once it is invalidated", () =>
     ];
     cache.set("cliproxy#key", "stale");
     cache.set("voice#key", "stale");
+    cache.set("calls#key", "stale");
     cache.set("expo#token", "stale");
     cache.set("simlock#token", "stale");
     assert.deepEqual((yield* read()).bitbucket, {
@@ -157,6 +160,17 @@ it.effect("reads a collected reference again once it is invalidated", () =>
           openrouter: "",
           elevenlabs: "",
         },
+        phoneCalls: {
+          ...DEFAULT_SERVER_SETTINGS.phoneCalls,
+          providers: {
+            [VoiceProviderId.make("calls")]: {
+              kind: "smallest",
+              fromNumber: "",
+              apiKey: source("calls#key"),
+              updatedAt: "2026-01-01T00:00:00.000Z",
+            },
+          },
+        },
         usageLimitSources,
         textGenerators: {},
         easDeviceHosts,
@@ -165,6 +179,7 @@ it.effect("reads a collected reference again once it is invalidated", () =>
     );
     assert.isFalse(cache.has("cliproxy#key"));
     assert.isFalse(cache.has("voice#key"));
+    assert.isFalse(cache.has("calls#key"));
     assert.isFalse(cache.has("expo#token"));
     assert.isFalse(cache.has("simlock#token"));
     assert.deepEqual((yield* read()).bitbucket, {

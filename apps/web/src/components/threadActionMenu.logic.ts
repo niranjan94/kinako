@@ -1,4 +1,5 @@
 import { captainMoveMenu, type ListedCaptain } from "@t3tools/client-runtime/state/captain";
+import type { PhoneCallMenuId, PhoneCallMenuItem } from "@t3tools/client-runtime/phone-calls";
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import type { KeybindingCommand } from "@t3tools/contracts/keybindings";
 import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
@@ -21,6 +22,7 @@ export type ThreadActionMenuId =
   | "auto-settle"
   | "auto-settle:enabled"
   | "auto-settle:disabled"
+  | PhoneCallMenuId
   | "snooze"
   | `snooze:${string}`
   | "unsnooze"
@@ -142,6 +144,8 @@ export interface ThreadActionMenuState {
   readonly isPinned: boolean;
   readonly isSettled: boolean;
   readonly autoSettleEnabled: boolean;
+  /** The Phone calls submenu, where calls are set up. */
+  readonly phoneCalls?: PhoneCallMenuItem | null;
   readonly isSnoozed: boolean;
   readonly canSnoozeNow: boolean;
   readonly isRegeneratingTitle: boolean;
@@ -176,7 +180,7 @@ export interface ThreadActionMenuState {
  */
 export type SidebarThreadMenuState = Omit<
   ThreadActionMenuState,
-  "canFind" | "autoSettleEnabled" | "groups" | "supports"
+  "canFind" | "autoSettleEnabled" | "phoneCalls" | "groups" | "supports"
 > & {
   readonly supports: Omit<ThreadActionMenuState["supports"], "autoSettleOptOut">;
   /** Delete asks first only while the confirm setting is on, so only then does it read Delete…. */
@@ -811,6 +815,7 @@ export function buildThreadActionMenuItems(
           },
         ]
       : []),
+    ...(state.phoneCalls ? [{ ...state.phoneCalls, icon: "phone" }] : []),
     {
       id: "copy-thread",
       label: resolve(msg("Copy link")),

@@ -148,6 +148,8 @@
     "./scheduled-task-time-zone": "./src/scheduledTaskTimeZone.ts",
     "./settings-models": "./src/settingsModels.ts",
     "./settings-text": "./src/settingsText.ts",
+    "./phone-calls": "./src/phoneCalls.ts",
+    "./phone-call-actions": "./src/phoneCallActions.ts",
     "./scheduled-task-model": "./src/scheduledTaskModel.ts",
     "./scheduled-task-worktree": "./src/scheduledTaskWorktree.ts",
     "./connection": "./src/connection/index.ts",

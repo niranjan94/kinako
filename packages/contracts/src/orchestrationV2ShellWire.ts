@@ -125,6 +125,7 @@ export const THREAD_SHELL_WIRE_POLICY = {
   group: "keep",
   captain: "keep",
   toolOverrides: "keep",
+  phoneCalls: "keep",
   lastResultAt: "null",
   lastVisitedAt: "null",
   opens: "null",

@@ -69,6 +69,7 @@
     "./Struct": "./src/Struct.ts",
     "./serverSettings": "./src/serverSettings.ts",
     "./agentTools": "./src/agentTools.ts",
+    "./phoneCalls": "./src/phoneCalls.ts",
     "./backgroundActivitySettings": "./src/backgroundActivitySettings.ts",
     "./scriptNumber": "./src/scriptNumber.ts",
     "./graphemes": "./src/graphemes.ts",
