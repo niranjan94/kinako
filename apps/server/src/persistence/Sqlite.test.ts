@@ -2,10 +2,15 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, expect, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import {
+  DATABASE_MIGRATIONS_FINISHED_MESSAGE,
+  DATABASE_MIGRATIONS_STARTED_MESSAGE,
+} from "@t3tools/shared/databaseMigrationLog";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
 import * as CliError from "effect/cli/CliError";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -13,7 +18,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerOwnership from "../serverOwnership.ts";
-import { forkMigrationManifest } from "./ForkMigrations.ts";
+import { forkMigrationManifest, runForkMigrations } from "./ForkMigrations.ts";
 import { BUILD_MIGRATION_HEAD, migrationManifest, runMigrations } from "./Migrations.ts";
 import * as SqlitePersistence from "./Sqlite.ts";
 
@@ -110,20 +115,31 @@ it.effect("runs fork migrations when every upstream migration is already recorde
     const path = yield* Path.Path;
     const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-sqlite-fork-upgrade-" });
     const dbPath = path.join(tempDir, "state.sqlite");
-    yield* runMigrations({ toMigrationInclusive: BUILD_MIGRATION_HEAD }).pipe(
-      Effect.provide(NodeSqliteClient.layer({ filename: dbPath })),
-    );
+    yield* Effect.gen(function* () {
+      yield* runMigrations({ toMigrationInclusive: BUILD_MIGRATION_HEAD });
+      yield* runForkMigrations({ toMigrationInclusive: forkMigrationManifest.length - 1 });
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
+    const logged: Array<string> = [];
+    const logger = Logger.make(({ message }) => {
+      logged.push(String(message));
+    });
 
     const rows = yield* Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       return yield* sql<{ readonly migration_id: number; readonly name: string }>`
         SELECT migration_id, name FROM fork_sql_migrations ORDER BY migration_id
       `;
-    }).pipe(Effect.provide(SqlitePersistence.layerFromPath(dbPath)));
+    }).pipe(
+      Effect.provide(
+        SqlitePersistence.layerFromPath(dbPath).pipe(Layer.provideMerge(Logger.layer([logger]))),
+      ),
+    );
     assert.deepStrictEqual(
       rows.map((row) => [row.migration_id, row.name] as const),
       forkMigrationManifest,
     );
+    assert.equal(logged[0], DATABASE_MIGRATIONS_STARTED_MESSAGE);
+    assert.equal(logged.at(-1), DATABASE_MIGRATIONS_FINISHED_MESSAGE);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
